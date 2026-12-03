@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { carrierOptions } from "@/lib/carriers";
 import { MARKET_COUNTRY } from "@/lib/market";
+import { useI18n } from "@/components/I18nProvider";
 
 /** Couriers with automatic EasyPost tracking (US). */
 const EASYPOST_CARRIERS = ["USPS", "UPS", "FEDEX", "DHL"];
@@ -19,6 +20,7 @@ export function VendorShipmentForm({ orderId, carrier = "", trackingNumber = "" 
   carrier?: string;
   trackingNumber?: string;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,12 +55,12 @@ export function VendorShipmentForm({ orderId, carrier = "", trackingNumber = "" 
   }
 
   return <form onSubmit={submit} style={{ display: "flex", flexWrap: "wrap", alignItems: "end", gap: 8, marginTop: 12 }}>
-    <div className="form-field" style={{ margin: 0 }}><label htmlFor={`carrier-${orderId}`}>Carrier</label><select id={`carrier-${orderId}`} name="carrier" required value={selectedCarrier} onChange={(event) => setSelectedCarrier(event.target.value)}>{easyPostCarrierOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
-    <div className="form-field" style={{ margin: 0 }}><label htmlFor={`tracking-${orderId}`}>Tracking number</label><input id={`tracking-${orderId}`} name="trackingNumber" required minLength={4} maxLength={120} defaultValue={trackingNumber} /></div>
-    <div className="form-field" style={{ margin: 0 }}><label htmlFor={`courier-${orderId}`}>Courier name{selectedCarrier === "OTHER" ? " (required)" : " (optional)"}</label><input id={`courier-${orderId}`} name="courierName" required={selectedCarrier === "OTHER"} maxLength={120} /></div>
-    <div className="form-field" style={{ margin: 0 }}><label htmlFor={`notes-${orderId}`}>Shipping notes (visible to customer)</label><textarea id={`notes-${orderId}`} name="shippingNotes" maxLength={1000} /></div>
-    {(selectedCarrier === "OTHER" || isLocalCourier(selectedCarrier)) && <p>Automatic tracking is unavailable for this courier. An administrator must confirm delivery.</p>}
-    <button className="button-primary" disabled={busy}>{busy ? "Registering tracking…" : "Mark as Shipped"}</button>
-    {error && <span role="alert" className="form-error">{error}</span>}
+    <div className="form-field" style={{ margin: 0 }}><label htmlFor={`carrier-${orderId}`}>{t("Carrier")}</label><select id={`carrier-${orderId}`} name="carrier" required value={selectedCarrier} onChange={(event) => setSelectedCarrier(event.target.value)}>{easyPostCarrierOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
+    <div className="form-field" style={{ margin: 0 }}><label htmlFor={`tracking-${orderId}`}>{t("Tracking number")}</label><input id={`tracking-${orderId}`} name="trackingNumber" required minLength={4} maxLength={120} defaultValue={trackingNumber} /></div>
+    <div className="form-field" style={{ margin: 0 }}><label htmlFor={`courier-${orderId}`}>{t("Courier name")}{selectedCarrier === "OTHER" ? t(" (required)") : t(" (optional)")}</label><input id={`courier-${orderId}`} name="courierName" required={selectedCarrier === "OTHER"} maxLength={120} /></div>
+    <div className="form-field" style={{ margin: 0 }}><label htmlFor={`notes-${orderId}`}>{t("Shipping notes (visible to customer)")}</label><textarea id={`notes-${orderId}`} name="shippingNotes" maxLength={1000} /></div>
+    {(selectedCarrier === "OTHER" || isLocalCourier(selectedCarrier)) && <p>{t("Automatic tracking is unavailable for this courier. An administrator must confirm delivery.")}</p>}
+    <button className="button-primary" disabled={busy}>{busy ? t("Registering tracking…") : t("Mark as Shipped")}</button>
+    {error && <span role="alert" className="form-error">{t(error)}</span>}
   </form>;
 }

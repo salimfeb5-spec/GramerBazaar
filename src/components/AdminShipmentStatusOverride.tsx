@@ -4,11 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ShipmentStatus } from "@prisma/client";
 import { adminShipmentStatuses, adminShipmentStatusLabels } from "@/lib/admin-shipment-status";
+import { useI18n } from "@/components/I18nProvider";
 
 export function AdminShipmentStatusOverride({ shipmentId, status }: {
   shipmentId: string;
   status: ShipmentStatus;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const initialStatus = adminShipmentStatuses.includes(status as typeof adminShipmentStatuses[number]) ? status : "";
   const [selectedStatus, setSelectedStatus] = useState(initialStatus);
@@ -42,19 +44,19 @@ export function AdminShipmentStatusOverride({ shipmentId, status }: {
 
   return <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", alignItems: "end", gap: 8, marginTop: 10 }}>
     <div className="form-field" style={{ margin: 0 }}>
-      <label htmlFor={`shipment-status-${shipmentId}`}>Manual shipment status</label>
+      <label htmlFor={`shipment-status-${shipmentId}`}>{t("Manual shipment status")}</label>
       <select
         id={`shipment-status-${shipmentId}`}
         value={selectedStatus}
         onChange={(event) => setSelectedStatus(event.target.value as typeof adminShipmentStatuses[number] | "")}
         required
       >
-        <option value="" disabled>Choose a status</option>
-        {adminShipmentStatuses.map((option) => <option key={option} value={option}>{adminShipmentStatusLabels[option]}</option>)}
+        <option value="" disabled>{t("Choose a status")}</option>
+        {adminShipmentStatuses.map((option) => <option key={option} value={option}>{t(adminShipmentStatusLabels[option])}</option>)}
       </select>
     </div>
     <div className="form-field" style={{ margin: 0 }}>
-      <label htmlFor={`shipment-reason-${shipmentId}`}>Reason for change</label>
+      <label htmlFor={`shipment-reason-${shipmentId}`}>{t("Reason for change")}</label>
       <input
         id={`shipment-reason-${shipmentId}`}
         value={reason}
@@ -62,7 +64,7 @@ export function AdminShipmentStatusOverride({ shipmentId, status }: {
         minLength={5}
         maxLength={1000}
         required
-        placeholder="Explain the status override"
+        placeholder={t("Explain the status override")}
       />
     </div>
     <button
@@ -71,8 +73,8 @@ export function AdminShipmentStatusOverride({ shipmentId, status }: {
       disabled={busy || !selectedStatus || reason.trim().length < 5}
       onClick={saveStatus}
     >
-      {busy ? "Saving…" : "Save Status"}
+      {busy ? t("Saving…") : t("Save Status")}
     </button>
-    {error && <span role="alert" className="form-error">{error}</span>}
+    {error && <span role="alert" className="form-error">{t(error)}</span>}
   </div>;
 }

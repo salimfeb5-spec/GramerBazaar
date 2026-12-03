@@ -2,6 +2,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { isOwnerRole } from "@/lib/admin-roles";
 import { earningsHiddenForCurrentUser } from "@/lib/earnings-visibility";
+import { getT } from "@/lib/i18n/server";
 
 const vendorRoutes = [
   ["/vendor", "Overview"],
@@ -49,10 +50,11 @@ const ownerOnlyRoutes: ReadonlySet<string> = new Set(["/admin/payouts"]);
 
 export async function PortalNavigation({ type }: { type: "vendor" | "admin" }) {
   // An admin can hide Earnings (and with it payouts, Stripe and PayPal settings) for a vendor.
+  const t = await getT();
   const hideEarnings = type === "vendor" && await earningsHiddenForCurrentUser();
   const owner = type === "admin" && isOwnerRole((await auth())?.user?.role);
   const routes = type === "vendor" ? vendorRoutes.filter(([href]) => !(hideEarnings && href === "/vendor/earnings")) : adminRoutes.filter(([href]) => owner || !ownerOnlyRoutes.has(href));
-  return <nav aria-label={`${type} dashboard`} style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "16px 0 24px" }}>
-    {routes.map(([href, label]) => <Link className="button-outline" href={href} key={href}>{label}</Link>)}
+  return <nav aria-label={type === "vendor" ? t("Vendor dashboard") : t("Admin dashboard")} style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "16px 0 24px" }}>
+    {routes.map(([href, label]) => <Link className="button-outline" href={href} key={href}>{t(label)}</Link>)}
   </nav>;
 }

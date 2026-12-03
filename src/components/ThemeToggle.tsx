@@ -3,6 +3,7 @@
 import { Moon, Sun } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 
 type Theme = "light" | "dark";
 const themeKey = "gramerbazaar-theme";
@@ -12,6 +13,7 @@ function applyTheme(theme: Theme) {
 }
 
 export function ThemeToggle() {
+  const { t } = useI18n();
   const { data: session, status } = useSession();
   const [theme, setTheme] = useState<Theme>("light");
   const [busy, setBusy] = useState(false);
@@ -71,9 +73,9 @@ export function ThemeToggle() {
   }
 
   return <div className="theme-control">
-    <button className="header-action theme-toggle" type="button" onClick={toggle} disabled={busy || status === "loading" || Boolean(session?.user?.id && loadedAccount !== session.user.id)} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"}>
-      {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}<span>{theme === "dark" ? "Light" : "Dark"} mode</span>
+    <button className="header-action theme-toggle" type="button" onClick={toggle} disabled={busy || status === "loading" || Boolean(session?.user?.id && loadedAccount !== session.user.id)} aria-label={theme === "dark" ? t("Switch to light mode") : t("Switch to dark mode")} title={theme === "dark" ? t("Light mode") : t("Dark mode")}>
+      {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}<span>{theme === "dark" ? t("Light") : t("Dark")}{" "}{t("mode")}</span>
     </button>
-    {error && <span className="theme-error" role="alert">{error} {session?.user?.id && loadedAccount !== session.user.id && <button type="button" onClick={() => setRetry((value) => value + 1)}>Retry</button>}</span>}
+    {error && <span className="theme-error" role="alert">{t(error)} {session?.user?.id && loadedAccount !== session.user.id && <button type="button" onClick={() => setRetry((value) => value + 1)}>{t("Retry")}</button>}</span>}
   </div>;
 }

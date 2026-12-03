@@ -3,7 +3,7 @@
   "name": "GramerBazaar",
   "short_name": "GramerBazaar",
   "description": "Bangladesh's online village marketplace. Shop local sellers with cash on delivery.",
-  "lang": "en-BD",
+  "lang": "bn-BD",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

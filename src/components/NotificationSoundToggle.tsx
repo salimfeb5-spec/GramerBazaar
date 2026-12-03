@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { playNotificationSound } from "@/lib/notification-sound";
+import { useI18n } from "@/components/I18nProvider";
 
 export function NotificationSoundToggle() {
+  const { t } = useI18n();
   const [enabled, setEnabled] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -45,12 +47,12 @@ export function NotificationSoundToggle() {
 
   return <div className="notification-sound-setting">
     <label>
-      <span>Notification Sound</span>
-      <select value={enabled ? "on" : "off"} disabled={!loaded || saving} onChange={(event) => void change(event.target.value === "on")} aria-label="Notification sound">
-        <option value="on">ON</option>
-        <option value="off">OFF</option>
+      <span>{t("Notification Sound")}</span>
+      <select value={enabled ? "on" : "off"} disabled={!loaded || saving} onChange={(event) => void change(event.target.value === "on")} aria-label={t("Notification sound")}>
+        <option value="on">{t("ON")}</option>
+        <option value="off">{t("OFF")}</option>
       </select>
     </label>
-    {error && <p role="alert" className="form-error">{error}</p>}
+    {error && <p role="alert" className="form-error">{t(error)}</p>}
   </div>;
 }

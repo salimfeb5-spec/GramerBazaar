@@ -5,7 +5,7 @@ export type ProductContentFlags = {
 
 const emailPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/giu;
 const websitePattern = /\b(?:https?:\/\/|www\.)[^\s<>"']+|\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\b(?:\/[^\s<>"']*)?/giu;
-const phonePattern = /(?<!\d)\+?1?[\s.-]?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g;
+const phonePattern = /(?<!\d)(?:\+?1?[\s.-]?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}|(?:\+?880[\s.-]?|0)1[3-9]\d{2}[\s.-]?\d{6})(?!\d)/g;
 const adultPattern = /\b(?:sex(?:ual)?|porn(?:ography|ographic)?|xxx|adult\s+(?:video|content|film|toys?)|explicit|nude|nudity|erotic|hentai)\b/giu;
 
 function uniqueMatches(values: string[]) {

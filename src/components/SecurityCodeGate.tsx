@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 type Props = {
   /** Why verification is needed (new device, expired, email/password changed). */
@@ -16,6 +17,7 @@ function messageFrom(body: unknown, fallback: string) {
 
 /** Email OTP step before Earnings / payout settings. Mobile friendly (one-time-code autofill). */
 export function SecurityCodeGate({ reason, maskedEmail, endpoint = "/api/security/payout-access" }: Props) {
+  const { t } = useI18n();
   const router = useRouter();
   const [sent, setSent] = useState(false);
   const [sentTo, setSentTo] = useState(maskedEmail);
@@ -75,26 +77,25 @@ export function SecurityCodeGate({ reason, maskedEmail, endpoint = "/api/securit
   }
 
   return <section className="portal-card security-gate" aria-labelledby="security-gate-heading" style={{ maxWidth: 460 }}>
-    <h2 id="security-gate-heading">Verify it&apos;s you</h2>
+    <h2 id="security-gate-heading">{t("Verify it's you")}</h2>
     <p>{reason}</p>
     {!sent ? <>
-      <p>{busy ? <>Sending a 6-digit code to <strong>{sentTo}</strong>…</> : <>We&apos;ll email a 6-digit code to <strong>{sentTo}</strong>.</>}</p>
-      {!busy && <button className="button-primary" type="button" onClick={() => void send()} style={{ width: "100%" }}>Email me a code</button>}
+      <p>{busy ? <>{t("Sending a 6-digit code to")}{" "}<strong>{sentTo}</strong>…</> : <>{t("We'll email a 6-digit code to")}{" "}<strong>{sentTo}</strong>.</>}</p>
+      {!busy && <button className="button-primary" type="button" onClick={() => void send()} style={{ width: "100%" }}>{t("Email me a code")}</button>}
     </> : <form onSubmit={verify}>
-      <p>Enter the code sent to <strong>{sentTo}</strong>.</p>
+      <p>{t("Enter the code sent to")}{" "}<strong>{sentTo}</strong>.</p>
       <div className="form-field">
-        <label htmlFor="security-code">6-digit code</label>
+        <label htmlFor="security-code">{t("6-digit code")}</label>
         <input id="security-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required
           value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
           style={{ fontSize: 24, letterSpacing: 8, textAlign: "center" }} autoFocus />
       </div>
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> Remember this device for 30 days
-      </label>
-      <button className="button-primary" type="submit" disabled={busy || code.length !== 6} style={{ width: "100%", marginTop: 12 }}>{busy ? "Verifying…" : "Verify"}</button>
-      <button className="button-link" type="button" onClick={() => void send()} disabled={busy} style={{ marginTop: 8 }}>Send a new code</button>
+        <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />{" "}{t("Remember this device for 30 days")}</label>
+      <button className="button-primary" type="submit" disabled={busy || code.length !== 6} style={{ width: "100%", marginTop: 12 }}>{busy ? t("Verifying…") : t("Verify")}</button>
+      <button className="button-link" type="button" onClick={() => void send()} disabled={busy} style={{ marginTop: 8 }}>{t("Send a new code")}</button>
     </form>}
-    {notice && !error && <p role="status">{notice}</p>}
-    {error && <p role="alert" className="form-error">{error}</p>}
+    {notice && !error && <p role="status">{t(notice)}</p>}
+    {error && <p role="alert" className="form-error">{t(error)}</p>}
   </section>;
 }

@@ -4,6 +4,7 @@ import { PortalNavigation } from "@/components/PortalNavigation";
 import { CjAdminNav } from "@/components/CjAdminNav";
 import { prisma } from "@/lib/prisma";
 import { fmtEt } from "@/lib/cj/labels";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ const KINDS = ["AUDIT", "ORDER", "PAYMENT", "TRACKING", "WEBHOOK", "JOB", "CRON"
 const LEVELS = ["ERROR", "WARN", "INFO"] as const;
 
 export default async function CjLogsPage({ searchParams }: { searchParams: Promise<{ kind?: string; level?: string; page?: string }> }) {
+  const t = await getT();
   await requireAdmin();
   const params = await searchParams;
   const kind = KINDS.find((value) => value === params.kind);
@@ -29,26 +31,26 @@ export default async function CjLogsPage({ searchParams }: { searchParams: Promi
     return `/admin/cj/logs${query ? `?${query}` : ""}`;
   };
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Admin · CJ Integration</span>
-    <h1>Logs</h1>
-    <p className="subpage-lead">Sync logs, error logs and the audit trail of admin actions (approve, pay, cancel, settings, emergency stop). Secrets are never logged.</p>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Admin · CJ Integration")}</span>
+    <h1>{t("Logs")}</h1>
+    <p className="subpage-lead">{t("Sync logs, error logs and the audit trail of admin actions (approve, pay, cancel, settings, emergency stop). Secrets are never logged.")}</p>
     <PortalNavigation type="admin" />
     <CjAdminNav current="/admin/cj/logs" />
-    <nav aria-label="Log level" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-      <Link href={link({ level: undefined, page: undefined })} className={!level ? "button-primary" : "button-outline"}>All levels</Link>
-      {LEVELS.map((value) => <Link key={value} href={link({ level: value, page: undefined })} className={level === value ? "button-primary" : "button-outline"}>{value === "ERROR" ? "Error logs" : value}</Link>)}
+    <nav aria-label={t("Log level")} style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+      <Link href={link({ level: undefined, page: undefined })} className={!level ? "button-primary" : "button-outline"}>{t("All levels")}</Link>
+      {LEVELS.map((value) => <Link key={value} href={link({ level: value, page: undefined })} className={level === value ? "button-primary" : "button-outline"}>{value === "ERROR" ? t("Error logs") : value}</Link>)}
     </nav>
-    <nav aria-label="Log type" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
-      <Link href={link({ kind: undefined, page: undefined })} className={!kind ? "button-primary" : "button-outline"}>All types</Link>
-      {KINDS.map((value) => <Link key={value} href={link({ kind: value, page: undefined })} className={kind === value ? "button-primary" : "button-outline"}>{value === "AUDIT" ? "Audit" : value}</Link>)}
+    <nav aria-label={t("Log type")} style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+      <Link href={link({ kind: undefined, page: undefined })} className={!kind ? "button-primary" : "button-outline"}>{t("All types")}</Link>
+      {KINDS.map((value) => <Link key={value} href={link({ kind: value, page: undefined })} className={kind === value ? "button-primary" : "button-outline"}>{value === "AUDIT" ? t("Audit") : value}</Link>)}
     </nav>
-    <p>{total.toLocaleString("en-US")} entries · page {page}</p>
-    {logs.length ? <table className="admin-payments-table"><thead><tr><th>When</th><th>Type</th><th>Level</th><th>Message</th><th>Reference</th><th>By</th></tr></thead><tbody>
-      {logs.map((log) => <tr key={log.id}><td>{fmtEt(log.createdAt)}</td><td>{log.kind}</td><td style={{ color: log.level === "ERROR" ? "#b42318" : undefined }}>{log.level}</td><td>{log.message}</td><td><small>{log.ref ?? "—"}</small></td><td><small>{log.actorId ? actorEmail.get(log.actorId) ?? "admin" : "system"}</small></td></tr>)}
-    </tbody></table> : <p>No log entries.</p>}
+    <p>{t.num(total)}{" "}{t("entries · page")}{" "}{t.num(page)}</p>
+    {logs.length ? <table className="admin-payments-table"><thead><tr><th>{t("When")}</th><th>{t("Type")}</th><th>{t("Level")}</th><th>{t("Message")}</th><th>{t("Reference")}</th><th>{t("By")}</th></tr></thead><tbody>
+      {logs.map((log) => <tr key={log.id}><td>{fmtEt(log.createdAt)}</td><td>{t.status(log.kind)}</td><td style={{ color: log.level === "ERROR" ? "#b42318" : undefined }}>{log.level}</td><td>{log.message}</td><td><small>{log.ref ?? "—"}</small></td><td><small>{log.actorId ? actorEmail.get(log.actorId) ?? t("admin") : t("system")}</small></td></tr>)}
+    </tbody></table> : <p>{t("No log entries.")}</p>}
     <p style={{ display: "flex", gap: 8 }}>
-      {page > 1 && <Link className="button-outline" href={link({ page: String(page - 1) })}>Newer</Link>}
-      {page * 100 < total && <Link className="button-outline" href={link({ page: String(page + 1) })}>Older</Link>}
+      {page > 1 && <Link className="button-outline" href={link({ page: String(page - 1) })}>{t("Newer")}</Link>}
+      {page * 100 < total && <Link className="button-outline" href={link({ page: String(page + 1) })}>{t("Older")}</Link>}
     </p>
   </main>;
 }

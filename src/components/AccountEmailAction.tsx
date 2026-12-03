@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { PasswordField } from "@/components/PasswordField";
+import { useI18n } from "@/components/I18nProvider";
 
 /** welcome: guest checkout customer creating their account (first password). */
 export function AccountEmailAction({ token, welcome = false }: { token: string; welcome?: boolean }) {
+  const { t } = useI18n();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -17,7 +19,7 @@ export function AccountEmailAction({ token, welcome = false }: { token: string; 
     setMessage("");
     const form = new FormData(event.currentTarget);
     if (form.get("password") !== form.get("confirmPassword")) {
-      setError("The passwords do not match.");
+      setError(t("The passwords do not match."));
       setBusy(false);
       return;
     }
@@ -49,15 +51,15 @@ export function AccountEmailAction({ token, welcome = false }: { token: string; 
 
   return <main className="subpage" style={{ paddingTop: 32 }}>
     <form className="form-card" onSubmit={submit}>
-      <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Your GramerBazaar account</span>
-      <h1>{welcome ? "Create your password" : "Choose a new password"}</h1>
+      <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Your GramerBazaar account")}</span>
+      <h1>{welcome ? t("Create your password") : t("Choose a new password")}</h1>
       {!message && <>
-        <div className="form-field"><label htmlFor="password">New password</label><PasswordField id="password" name="password" required minLength={10} maxLength={128} autoComplete="new-password" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{10,}" /><small>At least 10 characters, with uppercase, lowercase, and a number.</small></div>
-        <div className="form-field"><label htmlFor="confirmPassword">Confirm new password</label><PasswordField id="confirmPassword" name="confirmPassword" required minLength={10} maxLength={128} autoComplete="new-password" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{10,}" /></div>
+        <div className="form-field"><label htmlFor="password">{t("New password")}</label><PasswordField id="password" name="password" required minLength={10} maxLength={128} autoComplete="new-password" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{10,}" /><small>{t("At least 10 characters, with uppercase, lowercase, and a number.")}</small></div>
+        <div className="form-field"><label htmlFor="confirmPassword">{t("Confirm new password")}</label><PasswordField id="confirmPassword" name="confirmPassword" required minLength={10} maxLength={128} autoComplete="new-password" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{10,}" /></div>
       </>}
-      {error && <div role="alert" className="form-error">{error}</div>}
-      {message && <div role="status" className="notice">{message} <Link href="/login">Sign in</Link></div>}
-      {!message && <button className="button-primary" disabled={busy}>{busy ? "Working…" : welcome ? "Create account" : "Update password"}</button>}
+      {error && <div role="alert" className="form-error">{t(error)}</div>}
+      {message && <div role="status" className="notice">{t(message)} <Link href="/login">{t("Sign in")}</Link></div>}
+      {!message && <button className="button-primary" disabled={busy}>{busy ? t("Working…") : welcome ? t("Create account") : t("Update password")}</button>}
     </form>
   </main>;
 }

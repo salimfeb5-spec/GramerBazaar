@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 type Scope = "stock" | "price" | "details";
 const labels: Record<Scope, string> = { stock: "Sync Stock", price: "Sync Prices", details: "Sync Product Details" };
@@ -56,6 +57,7 @@ export function CjSyncControls({ productIds, count }: { productIds?: string[]; c
 
 /** Admin-only price control: fixed price (locked against price sync) or back to the markup rule. */
 export function CjPriceEditor({ productId, price, locked }: { productId: string; price: number; locked: boolean }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [value, setValue] = useState(price.toFixed(2));
   const [busy, setBusy] = useState(false);
@@ -73,10 +75,10 @@ export function CjPriceEditor({ productId, price, locked }: { productId: string;
     }
   }
   return <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
-    <input aria-label="Selling price" type="number" min="0.01" step="0.01" value={value} onChange={(event) => setValue(event.target.value)} style={{ width: 90 }} />
-    <button type="button" className="button-outline" disabled={busy || Number(value) === price} onClick={() => save({ price: Math.round(Number(value) * 100) / 100 })}>Set</button>
-    {locked && <button type="button" className="button-outline" disabled={busy} onClick={() => save({ reset: true })} title="Back to (cost + shipping) × markup">Use markup</button>}
-    {locked && <small>🔒 locked</small>}
-    {error && <small className="form-error">{error}</small>}
+    <input aria-label={t("Selling price")} type="number" min="0.01" step="0.01" value={value} onChange={(event) => setValue(event.target.value)} style={{ width: 90 }} />
+    <button type="button" className="button-outline" disabled={busy || Number(value) === price} onClick={() => save({ price: Math.round(Number(value) * 100) / 100 })}>{t("Set")}</button>
+    {locked && <button type="button" className="button-outline" disabled={busy} onClick={() => save({ reset: true })} title={t("Back to (cost + shipping) × markup")}>{t("Use markup")}</button>}
+    {locked && <small>{t("🔒 locked")}</small>}
+    {error && <small className="form-error">{t(error)}</small>}
   </div>;
 }

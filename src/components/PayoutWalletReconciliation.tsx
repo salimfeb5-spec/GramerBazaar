@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 export function PayoutWalletReconciliation({ payoutId }: { payoutId: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -23,5 +25,5 @@ export function PayoutWalletReconciliation({ payoutId }: { payoutId: string }) {
     }
   }
 
-  return <div><button className="button-outline" disabled={busy} onClick={() => void reconcile()}>Reconcile held wallet balance</button>{error && <p role="alert" className="form-error">{error}</p>}</div>;
+  return <div><button className="button-outline" disabled={busy} onClick={() => void reconcile()}>{t("Reconcile held wallet balance")}</button>{error && <p role="alert" className="form-error">{t(error)}</p>}</div>;
 }

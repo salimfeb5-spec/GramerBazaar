@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 
 type Dependency = { code: string; label: string; count: number; kind: "active" | "history" };
 type Report = { dependencies: Dependency[]; activeCount: number; canHardDelete: boolean };
@@ -16,6 +17,7 @@ export function AccountActions({ id, label, status, approvedVendor, showProfileL
   showProfileLinks?: boolean;
   returnHref?: string;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<Mode>(null);
@@ -73,42 +75,42 @@ export function AccountActions({ id, label, status, approvedVendor, showProfileL
 
   return <div className="account-actions">
     {showProfileLinks && <>
-      <Link className="button-outline" href={`/admin/database/${id}`}>View Profile</Link>
-      {status !== "DELETED" && <Link className="button-outline" href={`/admin/database/${id}#edit`}>Edit</Link>}
+      <Link className="button-outline" href={`/admin/database/${id}`}>{t("View Profile")}</Link>
+      {status !== "DELETED" && <Link className="button-outline" href={`/admin/database/${id}#edit`}>{t("Edit")}</Link>}
     </>}
-    {status === "ACTIVE" && <button type="button" className="button-outline" onClick={() => open("disable")}>Disable</button>}
-    {status === "DISABLED" && <button type="button" className="button-outline" disabled={busy} onClick={() => run("enable")}>Enable</button>}
-    {status === "DELETED" && <button type="button" className="button-outline" disabled={busy} onClick={() => run("restore")}>Restore</button>}
-    {status !== "DELETED" && <button type="button" className="button-outline account-danger" onClick={() => open("delete")}>Delete</button>}
-    {error && !mode && <p role="alert" className="form-error">{error}</p>}
+    {status === "ACTIVE" && <button type="button" className="button-outline" onClick={() => open("disable")}>{t("Disable")}</button>}
+    {status === "DISABLED" && <button type="button" className="button-outline" disabled={busy} onClick={() => run("enable")}>{t("Enable")}</button>}
+    {status === "DELETED" && <button type="button" className="button-outline" disabled={busy} onClick={() => run("restore")}>{t("Restore")}</button>}
+    {status !== "DELETED" && <button type="button" className="button-outline account-danger" onClick={() => open("delete")}>{t("Delete")}</button>}
+    {error && !mode && <p role="alert" className="form-error">{t(error)}</p>}
     <dialog ref={dialog} className="account-dialog" onClose={() => { setMode(null); setReport(null); }} aria-labelledby={`dialog-${id}`}>
-      <h2 id={`dialog-${id}`}>{mode === "disable" ? "Disable account?" : "Delete account?"}</h2>
-      <p><strong>{label}</strong></p>
+      <h2 id={`dialog-${id}`}>{mode === "disable" ? t("Disable account?") : t("Delete account?")}</h2>
+      <p><strong>{t(label)}</strong></p>
       {mode === "disable" && <>
-        <p>They will be signed out and unable to log in.{approvedVendor !== null && approvedVendor !== undefined ? " Vendor products are hidden and the vendor must be re-approved after enabling." : ""}</p>
+        <p>{t("They will be signed out and unable to log in.")}{approvedVendor !== null && approvedVendor !== undefined ? t(" Vendor products are hidden and the vendor must be re-approved after enabling.") : ""}</p>
         <div className="account-dialog-actions">
-          <button type="button" className="button-outline" onClick={close}>Cancel</button>
-          <button type="button" className="button-primary" disabled={busy} onClick={() => run("disable")}>{busy ? "Working…" : "Disable account"}</button>
+          <button type="button" className="button-outline" onClick={close}>{t("Cancel")}</button>
+          <button type="button" className="button-primary" disabled={busy} onClick={() => run("disable")}>{busy ? t("Working…") : t("Disable account")}</button>
         </div>
       </>}
       {mode === "delete" && <>
-        {!report && !error && <p>Checking orders, payouts, affiliate and social records…</p>}
+        {!report && !error && <p>{t("Checking orders, payouts, affiliate and social records…")}</p>}
         {report && active.length > 0 && <div role="alert" className="account-warning">
-          <strong>Active dependencies</strong>
-          <ul>{active.map((item) => <li key={item.code}>{item.label}: {item.count}</li>)}</ul>
-          <p>Cancel or settle these first. Or soft delete, which disables the account and keeps every record linked.</p>
+          <strong>{t("Active dependencies")}</strong>
+          <ul>{active.map((item) => <li key={item.code}>{item.label}: {t.num(item.count)}</li>)}</ul>
+          <p>{t("Cancel or settle these first. Or soft delete, which disables the account and keeps every record linked.")}</p>
         </div>}
         {report && history.length > 0 && <div className="account-warning">
-          <strong>Records that must be kept</strong>
-          <ul>{history.map((item) => <li key={item.code}>{item.label}: {item.count}</li>)}</ul>
-          <p>Permanent delete is blocked. Soft delete keeps order, payment and audit history.</p>
+          <strong>{t("Records that must be kept")}</strong>
+          <ul>{history.map((item) => <li key={item.code}>{item.label}: {t.num(item.count)}</li>)}</ul>
+          <p>{t("Permanent delete is blocked. Soft delete keeps order, payment and audit history.")}</p>
         </div>}
-        {report && !report.dependencies.length && <p>No linked records. This account can be permanently deleted. This cannot be undone.</p>}
-        {error && <p role="alert" className="form-error">{error}</p>}
+        {report && !report.dependencies.length && <p>{t("No linked records. This account can be permanently deleted. This cannot be undone.")}</p>}
+        {error && <p role="alert" className="form-error">{t(error)}</p>}
         <div className="account-dialog-actions">
-          <button type="button" className="button-outline" onClick={close}>Cancel</button>
-          {report && <button type="button" className="button-outline" disabled={busy} onClick={() => run("soft_delete", report.activeCount > 0)}>{busy ? "Working…" : report.activeCount > 0 ? "Soft delete anyway" : "Soft delete"}</button>}
-          {report?.canHardDelete && <button type="button" className="button-primary account-danger" disabled={busy} onClick={() => run("hard_delete")}>Delete permanently</button>}
+          <button type="button" className="button-outline" onClick={close}>{t("Cancel")}</button>
+          {report && <button type="button" className="button-outline" disabled={busy} onClick={() => run("soft_delete", report.activeCount > 0)}>{busy ? t("Working…") : report.activeCount > 0 ? t("Soft delete anyway") : t("Soft delete")}</button>}
+          {report?.canHardDelete && <button type="button" className="button-primary account-danger" disabled={busy} onClick={() => run("hard_delete")}>{t("Delete permanently")}</button>}
         </div>
       </>}
     </dialog>

@@ -4,10 +4,12 @@ import { SocialDrafts, type DraftView } from "@/components/SocialDrafts";
 import { requireAdmin } from "@/lib/portal-access";
 import { prisma } from "@/lib/prisma";
 import { getDraftPreview, listDrafts } from "@/lib/social-drafts";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function SocialDraftsPage() {
+  const t = await getT();
   await requireAdmin();
   const [templates, accounts, drafts] = await Promise.all([
     prisma.socialTemplate.findMany({ where: { isActive: true }, orderBy: [{ kind: "asc" }, { name: "asc" }], select: { id: true, name: true, kind: true, platform: true } }),
@@ -22,9 +24,9 @@ export default async function SocialDraftsPage() {
     freshness: draft.freshness, captionProblems: draft.captionProblems
   }));
   return <main className="subpage">
-    <h1>Social drafts</h1>
+    <h1>{t("Social drafts")}</h1>
     <PortalNavigation type="admin" />
-    <p><Link href="/admin/social">Social media</Link> · <Link href="/admin/social/templates">Templates</Link></p>
+    <p><Link href="/admin/social">{t("Social media")}</Link> · <Link href="/admin/social/templates">{t("Templates")}</Link></p>
     <SocialDrafts templates={templates} accounts={accounts} drafts={views} />
   </main>;
 }

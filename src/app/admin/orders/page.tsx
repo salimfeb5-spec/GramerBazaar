@@ -10,8 +10,10 @@ import { getCarrierLabel, resolveTrackingUrl } from "@/lib/carriers";
 import { requireAdmin } from "@/lib/portal-access";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/currency";
+import { getT } from "@/lib/i18n/server";
 
 export default async function AdminOrdersPage() {
+  const t = await getT();
   await requireAdmin();
   const orders = await prisma.order.findMany({
     include: {
@@ -57,73 +59,73 @@ export default async function AdminOrdersPage() {
   };
   return <main className="subpage">
     <AdminOrdersAutoRefresh />
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Marketplace operations</span>
-    <h1>Orders</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Marketplace operations")}</span>
+    <h1>{t("Orders")}</h1>
     <PortalNavigation type="admin" />
-    <section className="portal-card" aria-label="Shipment monitoring">
-      <h2>Shipment monitoring</h2>
-      <p>Pending shipments: {shipmentCounts.pending} · In transit: {shipmentCounts.inTransit} · Delivered: {shipmentCounts.delivered}</p>
-      <p>Return window active: {shipmentCounts.returnWindow} · Payouts ready: {shipmentCounts.payoutReady} · Payouts released: {shipmentCounts.payoutReleased}</p>
-      {shipments.length > 0 && <p>Showing shipments from the latest 100 orders.</p>}
+    <section className="portal-card" aria-label={t("Shipment monitoring")}>
+      <h2>{t("Shipment monitoring")}</h2>
+      <p>{t("Pending shipments:")}{" "}{t.num(shipmentCounts.pending)}{" "}{t("· In transit:")}{" "}{t.num(shipmentCounts.inTransit)}{" "}{t("· Delivered:")}{" "}{t.num(shipmentCounts.delivered)}</p>
+      <p>{t("Return window active:")}{" "}{t.num(shipmentCounts.returnWindow)}{" "}{t("· Payouts ready:")}{" "}{t.num(shipmentCounts.payoutReady)}{" "}{t("· Payouts released:")}{" "}{t.num(shipmentCounts.payoutReleased)}</p>
+      {shipments.length > 0 && <p>{t("Showing shipments from the latest 100 orders.")}</p>}
       {shipments.length > 0 && <div style={{ display: "grid", gap: 12 }}>
         {shipments.map((shipment) => <div key={shipment.id} className="portal-card">
           <p>
-            {shipment.order.orderNumber} · {shipment.vendor.name} · {shipment.carrier ?? "Carrier unavailable"} · {shipment.trackingNumber ?? "No tracking number"} · {adminShipmentStatusLabels[shipment.status as keyof typeof adminShipmentStatusLabels] ?? shipment.status.replaceAll("_", " ")}
-            {shipment.deliveredAt ? ` · Delivered ${shipment.deliveredAt.toLocaleString()}` : ""}
-            {shipment.estimatedDeliveryAt ? ` · Estimated ${shipment.estimatedDeliveryAt.toLocaleDateString()}` : ""}
-            {shipment.order.returnWindowEndsAt ? ` · Return window ends ${shipment.order.returnWindowEndsAt.toLocaleString()}` : ""}
+            {shipment.order.orderNumber} · {shipment.vendor.name} · {shipment.carrier ?? t("Carrier unavailable")} · {shipment.trackingNumber ?? t("No tracking number")} · {adminShipmentStatusLabels[shipment.status as keyof typeof adminShipmentStatusLabels] ?? shipment.status.replaceAll("_", " ")}
+            {shipment.deliveredAt ? ` · Delivered ${t.date(shipment.deliveredAt, { dateStyle: "short", timeStyle: "medium" })}` : ""}
+            {shipment.estimatedDeliveryAt ? ` · Estimated ${t.date(shipment.estimatedDeliveryAt, { year: "numeric", month: "numeric", day: "numeric" })}` : ""}
+            {shipment.order.returnWindowEndsAt ? ` · Return window ends ${t.date(shipment.order.returnWindowEndsAt, { dateStyle: "short", timeStyle: "medium" })}` : ""}
             {` · Payout ${shipment.order.payouts.find((payout) => payout.vendorId === shipment.vendorId)?.status ?? "HELD"}`}
           </p>
           <AdminShipmentStatusOverride key={`${shipment.id}-${shipment.status}`} shipmentId={shipment.id} status={shipment.status} />
           {shipment.statusAudits.length > 0 && <details style={{ marginTop: 10 }}>
-            <summary>Manual status audit history</summary>
+            <summary>{t("Manual status audit history")}</summary>
             {shipment.statusAudits.map((audit) => <p key={audit.id}>
-              {audit.actor.name ?? audit.actor.email ?? "Admin"} · {audit.oldStatus.replaceAll("_", " ")} → {audit.newStatus.replaceAll("_", " ")} · {audit.createdAt.toLocaleString()} · Reason: {audit.reason}
+              {audit.actor.name ?? audit.actor.email ?? t("Admin")} · {audit.oldStatus.replaceAll("_", " ")} → {audit.newStatus.replaceAll("_", " ")} · {t.date(audit.createdAt, { dateStyle: "short", timeStyle: "medium" })}{" "}{t("· Reason:")}{" "}{t.status(audit.reason)}
             </p>)}
           </details>}
         </div>)}
       </div>}
     </section>
-    {orders.length > 0 && <section className="portal-card" aria-label="Payments" style={{ overflowX: "auto" }}>
-      <h2>Payments</h2>
+    {orders.length > 0 && <section className="portal-card" aria-label={t("Payments")} style={{ overflowX: "auto" }}>
+      <h2>{t("Payments")}</h2>
       <table className="admin-payments-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
         <thead>
           <tr style={{ textAlign: "left" }}>
-            <th scope="col">Order #</th>
-            <th scope="col">Customer</th>
-            <th scope="col">Vendor</th>
-            <th scope="col">Payment Method</th>
-            <th scope="col">Payment Provider</th>
-            <th scope="col">Transaction ID</th>
-            <th scope="col">Payment Status</th>
-            <th scope="col">Total</th>
+            <th scope="col">{t("Order #")}</th>
+            <th scope="col">{t("Customer")}</th>
+            <th scope="col">{t("Vendor")}</th>
+            <th scope="col">{t("Payment Method")}</th>
+            <th scope="col">{t("Payment Provider")}</th>
+            <th scope="col">{t("Transaction ID")}</th>
+            <th scope="col">{t("Payment Status")}</th>
+            <th scope="col">{t("Total")}</th>
           </tr>
         </thead>
         <tbody>
           {orders.map((order) => <tr key={order.id} style={{ borderTop: "1px solid #e2e8e4" }}>
             <td>{order.orderNumber}</td>
-            <td>{order.user.name ?? order.recipientName}{order.guestCheckout && <> <small style={{ padding: "1px 8px", borderRadius: 999, background: "#eef4ff", color: "#1d4ed8", fontWeight: 700 }}>Guest</small></>}<br /><small>{order.user.email}</small>{order.phone && <><br /><small>{order.phone}</small></>}</td>
-            <td>{[...new Set(order.items.map((item) => item.vendor?.name).filter(Boolean))].join(", ") || "Marketplace"}</td>
+            <td>{order.user.name ?? order.recipientName}{order.guestCheckout && <> <small style={{ padding: "1px 8px", borderRadius: 999, background: "#eef4ff", color: "#1d4ed8", fontWeight: 700 }}>{t("Guest")}</small></>}<br /><small>{order.user.email}</small>{order.phone && <><br /><small>{order.phone}</small></>}</td>
+            <td>{[...new Set(order.items.map((item) => item.vendor?.name).filter(Boolean))].join(", ") || t("Marketplace")}</td>
             <td>{paymentMethodLabel(order.paymentMethod)}</td>
             <td>{paymentProviderName(order.paymentProvider) ?? "—"}</td>
             <td><code style={{ wordBreak: "break-all" }}>{paymentTransactionReference(order) ?? "—"}</code></td>
             <td>{order.paymentStatus}<br /><small>{paymentStatusLabel(order)}</small></td>
-            <td>{formatCurrency(Number(order.total))}</td>
+            <td>{t.money(Number(order.total))}</td>
           </tr>)}
         </tbody>
       </table>
     </section>}
-    {!orders.length ? <div className="empty-state">No customer orders yet.</div> :
+    {!orders.length ? <div className="empty-state">{t("No customer orders yet.")}</div> :
       <div style={{ display: "grid", gap: 12 }}>{orders.map((order) => <article className="portal-card" key={order.id}>
         <h2>{order.orderNumber}</h2>
-        <p>{order.guestCheckout ? <>Guest checkout{order.user.isGuest ? "" : " (customer has since created an account)"}</> : "Customer account"}: {order.user.name ?? "Name unavailable"} · {order.user.email} · {order.phone || "No phone"}</p>
-        <p>Ship to: {order.recipientName} · {order.phone} · {[order.addressLine, order.addressLine2, order.city, order.district, order.state, order.postalCode, order.country].filter(Boolean).join(", ")}</p>
-        {order.billingAddress && <p>Bill to: {order.billingAddress.name} · {[order.billingAddress.addressLine, order.billingAddress.addressLine2, order.billingAddress.city, order.billingAddress.district, order.billingAddress.state, order.billingAddress.postalCode, order.billingAddress.country].filter(Boolean).join(", ")}</p>}
-        {order.orderNotes && <p>Order notes: {order.orderNotes}</p>}
-        <p>{order.createdAt.toLocaleDateString()} · Subtotal {formatCurrency(Number(order.subtotal))} · Shipping {Number(order.shipping) > 0 ? formatCurrency(Number(order.shipping)) : "Free"}{Number(order.tax) > 0 ? ` · Tax ${formatCurrency(Number(order.tax))}` : ""} · <strong>Total {formatCurrency(Number(order.total))}</strong></p>
+        <p>{order.guestCheckout ? <>{t("Guest checkout")}{order.user.isGuest ? "" : t(" (customer has since created an account)")}</> : t("Customer account")}: {order.user.name ?? t("Name unavailable")} · {order.user.email} · {order.phone || t("No phone")}</p>
+        <p>{t("Ship to:")}{" "}{order.recipientName} · {order.phone} · {[order.addressLine, order.addressLine2, order.city, order.district, order.state, order.postalCode, order.country].filter(Boolean).join(", ")}</p>
+        {order.billingAddress && <p>{t("Bill to:")}{" "}{order.billingAddress.name} · {[order.billingAddress.addressLine, order.billingAddress.addressLine2, order.billingAddress.city, order.billingAddress.district, order.billingAddress.state, order.billingAddress.postalCode, order.billingAddress.country].filter(Boolean).join(", ")}</p>}
+        {order.orderNotes && <p>{t("Order notes:")}{" "}{order.orderNotes}</p>}
+        <p>{t.date(order.createdAt, { year: "numeric", month: "numeric", day: "numeric" })}{" "}{t("· Subtotal")}{" "}{t.money(Number(order.subtotal))}{" "}{t("· Shipping")}{" "}{Number(order.shipping) > 0 ? t.money(Number(order.shipping)) : t("Free")}{Number(order.tax) > 0 ? ` · Tax ${t.money(Number(order.tax))}` : ""} · <strong>{t("Total")}{" "}{t.money(Number(order.total))}</strong></p>
         <p>{order.items.map((item) => `${item.productName} × ${item.quantity}${item.product.sku ? ` (SKU: ${item.product.sku})` : ""}`).join(" · ")}</p>
-        <p>Order status: <strong className="order-shipment-badge">{order.status.replaceAll("_", " ")}</strong> · {paymentStatusLabel(order)}</p>
-        <p>Payment method: {paymentMethodLabel(order.paymentMethod)} · Provider: {paymentProviderName(order.paymentProvider) ?? "—"} · Transaction ID: {paymentTransactionReference(order) ?? "—"}{order.paypalOrderId ? ` · PayPal order ${order.paypalOrderId}` : ""}</p>
+        <p>{t("Order status:")}{" "}<strong className="order-shipment-badge">{t.status(order.status, order.status.replaceAll("_", " "))}</strong> · {paymentStatusLabel(order)}</p>
+        <p>{t("Payment method:")}{" "}{paymentMethodLabel(order.paymentMethod)}{" "}{t("· Provider:")}{" "}{paymentProviderName(order.paymentProvider) ?? "—"}{" "}{t("· Transaction ID:")}{" "}{paymentTransactionReference(order) ?? "—"}{order.paypalOrderId ? ` · PayPal order ${order.paypalOrderId}` : ""}</p>
         {order.payouts.map((payout) => {
           const settled = ["TRANSFERRED", "PARTIALLY_REVERSED", "REVERSED"].includes(payout.status);
           // Paid payouts show what was recorded; open payouts show the vendor's current payout route.
@@ -131,10 +133,9 @@ export default async function AdminOrdersPage() {
             ? { payoutMethod: payout.payoutMethod, payoutProvider: payout.payoutProvider, payoutDestination: payout.payoutDestination }
             : resolvePayoutRoute(payout.vendor, order);
           return <div key={payout.id}>
-            <p>
-              Vendor payout: {payout.vendor.name} · {formatCurrency(Number(payout.amount))} · {payout.status.replaceAll("_", " ")}
-              {" · "}Method: {payoutMethodLabels[route.payoutMethod]} · Provider: {payoutProviderLabels[route.payoutProvider]}
-              {" · "}Destination: {route.payoutDestination ?? "not configured"}
+            <p>{t("Vendor payout:")}{" "}{payout.vendor.name} · {t.money(Number(payout.amount))} · {t.status(payout.status, payout.status.replaceAll("_", " "))}
+              {" · "}{t("Method:")}{" "}{t(payoutMethodLabels[route.payoutMethod])}{" "}{t("· Provider:")}{" "}{t(payoutProviderLabels[route.payoutProvider])}
+              {" · "}{t("Destination:")}{" "}{route.payoutDestination ?? t("not configured")}
               {payout.payoutTransactionId ? ` · Transaction ${payout.payoutTransactionId}` : ""}
             </p>
             {order.status === "PAYOUT_READY" && ["READY", "FAILED"].includes(payout.status) && payout.transferStatus !== "PROCESSING" && <AdminPayoutApproval
@@ -147,18 +148,18 @@ export default async function AdminOrdersPage() {
         {order.shipments.map((shipment) => {
           const trackingUrl = resolveTrackingUrl(shipment);
           return <section key={shipment.id} aria-label={`Tracking for ${shipment.vendor.name}`} style={{ borderTop: "1px solid #e2e8e4", marginTop: 12, paddingTop: 12 }}>
-            <h3>{shipment.vendor.name} shipment</h3>
-            <p>Carrier: {shipment.courierName || getCarrierLabel(shipment.carrier) || "Not available"}</p>
-            <p>Tracking number: {shipment.trackingNumber || "Not available"}</p>
-            <p>Tracking status: <strong className="order-shipment-badge">{shipment.status.replaceAll("_", " ")}</strong>
+            <h3>{shipment.vendor.name}{" "}{t("shipment")}</h3>
+            <p>{t("Carrier:")}{" "}{shipment.courierName || getCarrierLabel(shipment.carrier) || t("Not available")}</p>
+            <p>{t("Tracking number:")}{" "}{shipment.trackingNumber || t("Not available")}</p>
+            <p>{t("Tracking status:")}{" "}<strong className="order-shipment-badge">{t.status(shipment.status, shipment.status.replaceAll("_", " "))}</strong>
               {shipment.easypostTrackerId && shipment.easypostStatus ? ` · EasyPost: ${shipment.easypostStatus.replaceAll("_", " ")}` : ""}
             </p>
-            <p>Last tracking update: {shipment.lastTrackedAt ? shipment.lastTrackedAt.toLocaleString() : "Not available"}</p>
-            {shipment.easypostSyncStatus === "TRACKING_UNAVAILABLE" && <p className="notice">Automatic tracking unavailable. Confirm delivery manually after verification.</p>}
-            {shipment.shippingNotes && <p>Shipping notes: {shipment.shippingNotes}</p>}
-            {shipment.deliveredAt && <p>Delivered: {shipment.deliveredAt.toLocaleString()}</p>}
+            <p>{t("Last tracking update:")}{" "}{shipment.lastTrackedAt ? t.date(shipment.lastTrackedAt, { dateStyle: "short", timeStyle: "medium" }) : t("Not available")}</p>
+            {shipment.easypostSyncStatus === "TRACKING_UNAVAILABLE" && <p className="notice">{t("Automatic tracking unavailable. Confirm delivery manually after verification.")}</p>}
+            {shipment.shippingNotes && <p>{t("Shipping notes:")}{" "}{shipment.shippingNotes}</p>}
+            {shipment.deliveredAt && <p>{t("Delivered:")}{" "}{t.date(shipment.deliveredAt, { dateStyle: "short", timeStyle: "medium" })}</p>}
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-              {trackingUrl && <a className="button-outline" href={trackingUrl} target="_blank" rel="noopener noreferrer">View Tracking</a>}
+              {trackingUrl && <a className="button-outline" href={trackingUrl} target="_blank" rel="noopener noreferrer">{t("View Tracking")}</a>}
               {shipment.trackingNumber && <CopyTrackingNumber trackingNumber={shipment.trackingNumber} />}
             </div>
           </section>;

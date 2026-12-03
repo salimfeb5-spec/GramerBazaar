@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MARKET_LOCALE, MARKET_TIMEZONE } from "@/lib/market";
+import { useI18n } from "@/components/I18nProvider";
 
 export type QueuePost = {
   id: string; caption: string; status: string; mediaUrls: string[]; updatedAt: string; publishedAt: string | null;
@@ -21,6 +22,7 @@ const statusLabel: Record<string, string> = {
 const cancellable = new Set(["PENDING_APPROVAL", "APPROVED", "SCHEDULED", "FAILED", "UNKNOWN"]);
 
 export function SocialQueue({ posts }: { posts: QueuePost[] }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
@@ -30,7 +32,7 @@ export function SocialQueue({ posts }: { posts: QueuePost[] }) {
 
   function schedule(postId: string) {
     const value = times[postId];
-    if (!value) { setError("Pick a date and time first."); return; }
+    if (!value) { setError(t("Pick a date and time first.")); return; }
     void act(postId, { action: "schedule", scheduledAt: new Date(value).toISOString() });
   }
 
@@ -43,7 +45,7 @@ export function SocialQueue({ posts }: { posts: QueuePost[] }) {
       else setMessage(`Post is now ${statusLabel[data.status ?? ""] ?? data.status}.`);
       router.refresh();
     } catch {
-      setError("The request failed.");
+      setError(t("The request failed."));
     } finally { setBusy(""); }
   }
 
@@ -55,38 +57,38 @@ export function SocialQueue({ posts }: { posts: QueuePost[] }) {
   }
 
   return <section className="form-card">
-    <h2>Approval and publishing queue</h2>
-    {posts.length === 0 && <p>Nothing in the queue. Submit a draft for approval first.</p>}
+    <h2>{t("Approval and publishing queue")}</h2>
+    {posts.length === 0 && <p>{t("Nothing in the queue. Submit a draft for approval first.")}</p>}
     {posts.map((post) => <div key={post.id} style={{ borderTop: "1px solid #ddd", padding: "12px 0" }}>
-      <strong>{platformLabel[post.account.platform]} · {post.account.name}</strong> · {statusLabel[post.status] ?? post.status}
-      {post.attempts > 0 && <> · {post.attempts} attempt{post.attempts === 1 ? "" : "s"}</>}
+      <strong>{t(platformLabel[post.account.platform])} · {post.account.name}</strong> · {statusLabel[post.status] ?? post.status}
+      {post.attempts > 0 && <> · {t.num(post.attempts)}{" "}{t("attempt")}{post.attempts === 1 ? "" : "s"}</>}
       <p style={{ whiteSpace: "pre-wrap" }}>{post.caption}</p>
-      {post.scheduledAt && post.status === "SCHEDULED" && <p>Scheduled for {new Date(post.scheduledAt).toLocaleString(MARKET_LOCALE, { timeZone: MARKET_TIMEZONE })}</p>}
-      {post.nextAttemptAt && post.status === "FAILED" && <p>Automatic retry after {new Date(post.nextAttemptAt).toLocaleString(MARKET_LOCALE, { timeZone: MARKET_TIMEZONE })}</p>}
+      {post.scheduledAt && post.status === "SCHEDULED" && <p>{t("Scheduled for")}{" "}{t.date((new Date(post.scheduledAt)), { timeZone: MARKET_TIMEZONE })}</p>}
+      {post.nextAttemptAt && post.status === "FAILED" && <p>{t("Automatic retry after")}{" "}{t.date((new Date(post.nextAttemptAt)), { timeZone: MARKET_TIMEZONE })}</p>}
       {post.lastError && <p role="alert" className="notice">{post.lastError}</p>}
-      {post.status === "UNKNOWN" && <p className="notice">Meta did not confirm this post. Check the account before retrying; retrying can post twice.</p>}
-      {post.permalink && <p><a href={post.permalink} target="_blank" rel="noreferrer">View on {platformLabel[post.account.platform]}</a></p>}
+      {post.status === "UNKNOWN" && <p className="notice">{t("Meta did not confirm this post. Check the account before retrying; retrying can post twice.")}</p>}
+      {post.permalink && <p><a href={post.permalink} target="_blank" rel="noreferrer">{t("View on")}{" "}{t(platformLabel[post.account.platform])}</a></p>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {post.status === "PENDING_APPROVAL" && <>
-          <button className="button" disabled={Boolean(busy)} onClick={() => void act(post.id, { action: "approve" })}>Approve</button>
-          <button className="button-outline" disabled={Boolean(busy)} onClick={() => { const reason = window.prompt("Reason for rejecting this post"); if (reason?.trim()) void act(post.id, { action: "reject", reason }); }}>Reject</button>
+          <button className="button" disabled={Boolean(busy)} onClick={() => void act(post.id, { action: "approve" })}>{t("Approve")}</button>
+          <button className="button-outline" disabled={Boolean(busy)} onClick={() => { const reason = window.prompt("Reason for rejecting this post"); if (reason?.trim()) void act(post.id, { action: "reject", reason }); }}>{t("Reject")}</button>
         </>}
-        {(post.status === "APPROVED" || post.status === "SCHEDULED") && <button className="button" disabled={Boolean(busy)} onClick={() => { if (window.confirm("Publish this post now?")) void act(post.id, { action: "publish" }); }}>Publish now</button>}
+        {(post.status === "APPROVED" || post.status === "SCHEDULED") && <button className="button" disabled={Boolean(busy)} onClick={() => { if (window.confirm(t("Publish this post now?"))) void act(post.id, { action: "publish" }); }}>{t("Publish now")}</button>}
         {(post.status === "APPROVED" || post.status === "SCHEDULED") && <>
-          <input type="datetime-local" aria-label="Schedule time" value={times[post.id] ?? ""} onChange={(event) => setTimes((current) => ({ ...current, [post.id]: event.target.value }))} />
-          <button className="button-outline" disabled={Boolean(busy)} onClick={() => schedule(post.id)}>{post.status === "SCHEDULED" ? "Reschedule" : "Schedule"}</button>
+          <input type="datetime-local" aria-label={t("Schedule time")} value={times[post.id] ?? ""} onChange={(event) => setTimes((current) => ({ ...current, [post.id]: event.target.value }))} />
+          <button className="button-outline" disabled={Boolean(busy)} onClick={() => schedule(post.id)}>{post.status === "SCHEDULED" ? t("Reschedule") : t("Schedule")}</button>
         </>}
-        {post.status === "SCHEDULED" && <button className="button-outline" disabled={Boolean(busy)} onClick={() => void act(post.id, { action: "unschedule" })}>Unschedule</button>}
-        {post.status === "FAILED" && <button className="button" disabled={Boolean(busy)} onClick={() => void act(post.id, { action: "retry" })}>Retry</button>}
-        {post.status === "UNKNOWN" && <button className="button-outline" disabled={Boolean(busy)} onClick={() => { if (window.confirm("Confirm this post is NOT on the account, then retry?")) void act(post.id, { action: "retry", confirmNotPosted: true }); }}>Not posted, retry</button>}
-        {cancellable.has(post.status) && <button className="button-outline" disabled={Boolean(busy)} onClick={() => { if (window.confirm("Cancel this post?")) void act(post.id, { action: "cancel" }); }}>Cancel</button>}
-        <button className="button-outline" onClick={() => void toggleHistory(post.id)}>{events[post.id] ? "Hide history" : "History"}</button>
+        {post.status === "SCHEDULED" && <button className="button-outline" disabled={Boolean(busy)} onClick={() => void act(post.id, { action: "unschedule" })}>{t("Unschedule")}</button>}
+        {post.status === "FAILED" && <button className="button" disabled={Boolean(busy)} onClick={() => void act(post.id, { action: "retry" })}>{t("Retry")}</button>}
+        {post.status === "UNKNOWN" && <button className="button-outline" disabled={Boolean(busy)} onClick={() => { if (window.confirm(t("Confirm this post is NOT on the account, then retry?"))) void act(post.id, { action: "retry", confirmNotPosted: true }); }}>{t("Not posted, retry")}</button>}
+        {cancellable.has(post.status) && <button className="button-outline" disabled={Boolean(busy)} onClick={() => { if (window.confirm(t("Cancel this post?"))) void act(post.id, { action: "cancel" }); }}>{t("Cancel")}</button>}
+        <button className="button-outline" onClick={() => void toggleHistory(post.id)}>{events[post.id] ? t("Hide history") : t("History")}</button>
       </div>
       {events[post.id] && <ul>{events[post.id].map((event) => <li key={event.id}>
-        {new Date(event.createdAt).toLocaleString(MARKET_LOCALE, { timeZone: MARKET_TIMEZONE })} · {event.type}{event.toStatus ? ` → ${event.toStatus}` : ""}{event.detail ? ` · ${event.detail}` : ""}
+        {t.date((new Date(event.createdAt)), { timeZone: MARKET_TIMEZONE })} · {t.status(event.type)}{event.toStatus ? ` → ${event.toStatus}` : ""}{event.detail ? ` · ${event.detail}` : ""}
       </li>)}</ul>}
     </div>)}
-    {message && <p role="status">{message}</p>}
-    {error && <p role="alert" className="notice">{error}</p>}
+    {message && <p role="status">{t(message)}</p>}
+    {error && <p role="alert" className="notice">{t(error)}</p>}
   </section>;
 }

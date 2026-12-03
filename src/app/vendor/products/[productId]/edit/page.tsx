@@ -8,11 +8,13 @@ import { prisma } from "@/lib/prisma";
 import { variantAttributes } from "@/lib/product-variants";
 import { vendorShippingAddressMissingFields } from "@/lib/vendor-shipping-address";
 import { sanitizeProductDescription } from "@/lib/rich-text";
+import { getT } from "@/lib/i18n/server";
 
 // Always load fresh values from the database (never a cached render).
 export const dynamic = "force-dynamic";
 
 export default async function EditVendorProductPage({ params }: { params: Promise<{ productId: string }> }) {
+  const t = await getT();
   const { vendor } = await requireVendor();
   const { productId } = await params;
   const [product, categories, commissionRate] = await Promise.all([
@@ -38,10 +40,10 @@ export default async function EditVendorProductPage({ params }: { params: Promis
   });
   const videoMedia = product.media.find((item) => item.type === "VIDEO");
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Seller studio</span>
-    <h1>Edit product</h1>
-    <p className="subpage-lead">Saving changes sends this product back to admin review before the updated listing is published.</p>
-    <p><Link href="/vendor/products">← Back to products</Link></p>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Seller studio")}</span>
+    <h1>{t("Edit product")}</h1>
+    <p className="subpage-lead">{t("Saving changes sends this product back to admin review before the updated listing is published.")}</p>
+    <p><Link href="/vendor/products">{t("← Back to products")}</Link></p>
     {vendor.isApproved
       ? <VendorProductForm
           categories={categories}
@@ -89,6 +91,6 @@ export default async function EditVendorProductPage({ params }: { params: Promis
             } : {})
           }}
         />
-      : <div className="notice">Your seller profile must be approved before editing products.</div>}
+      : <div className="notice">{t("Your seller profile must be approved before editing products.")}</div>}
   </main>;
 }

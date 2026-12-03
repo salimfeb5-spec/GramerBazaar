@@ -4,10 +4,12 @@ import { SocialQueue, type QueuePost } from "@/components/SocialQueue";
 import { requireAdmin } from "@/lib/portal-access";
 import { prisma } from "@/lib/prisma";
 import { listPostQueue } from "@/lib/social-posts";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function SocialQueuePage() {
+  const t = await getT();
   await requireAdmin();
   const posts = await listPostQueue(prisma);
   const views: QueuePost[] = posts.map((post) => ({
@@ -17,9 +19,9 @@ export default async function SocialQueuePage() {
     lastError: post.lastError, account: { name: post.account.name, platform: post.account.platform }, createdBy: post.createdBy
   }));
   return <main className="subpage">
-    <h1>Social approval queue</h1>
+    <h1>{t("Social approval queue")}</h1>
     <PortalNavigation type="admin" />
-    <p><Link href="/admin/social">Social media</Link> · <Link href="/admin/social/drafts">Drafts</Link></p>
+    <p><Link href="/admin/social">{t("Social media")}</Link> · <Link href="/admin/social/drafts">{t("Drafts")}</Link></p>
     <SocialQueue posts={views} />
   </main>;
 }

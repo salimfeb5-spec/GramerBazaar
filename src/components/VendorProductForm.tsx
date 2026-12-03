@@ -9,6 +9,7 @@ import { ShippingEstimator } from "@/components/ShippingEstimator";
 import { RichTextEditor, descriptionTextLength } from "@/components/RichTextEditor";
 import { PromoBadgePicker } from "@/components/PromoBadgePicker";
 import { formatCurrency } from "@/lib/currency";
+import { useI18n } from "@/components/I18nProvider";
 
 type CategoryOption = { id: string; name: string };
 type ProductVariantDraft = { attributes: Record<string, string>; stock: string; sku: string; priceAdjustment: string };
@@ -188,6 +189,7 @@ async function prepareImage(draft: ProductImageDraft, enhance = false): Promise<
 }
 
 export function VendorProductForm({ categories, commissionRate, product, shippingAddressProblems = [] }: { categories: CategoryOption[]; commissionRate: number; product?: EditableProduct; shippingAddressProblems?: string[] }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [images, setImages] = useState<ProductImageDraft[]>(() => product?.images.map((image, index) => ({
     id: image.id ?? `existing-${index}`,
@@ -290,10 +292,10 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
 
   function addImages(files: File[]) {
     const accepted = files.filter((file) => imageTypes.has(file.type) && file.size > 0 && file.size <= 5 * 1024 * 1024);
-    if (accepted.length !== files.length) setError("Images must be JPG, JPEG, PNG, or WEBP files no larger than 5 MB each.");
+    if (accepted.length !== files.length) setError(t("Images must be JPG, JPEG, PNG, or WEBP files no larger than 5 MB each."));
     if (accepted.length) clearFieldError("images");
     const remaining = Math.max(0, 7 - images.length);
-    if (accepted.length > remaining) setError("You can upload up to 7 product images.");
+    if (accepted.length > remaining) setError(t("You can upload up to 7 product images."));
     const additions = accepted.slice(0, remaining).map((file) => ({
       id: crypto.randomUUID(),
       file,
@@ -335,7 +337,7 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
 
   function removeImage(id: string) {
     const imageToRemove = images.find((image) => image.id === id);
-    if (imageToRemove && !imageToRemove.file && !window.confirm("Remove this existing product image? Save your changes to apply the removal.")) return;
+    if (imageToRemove && !imageToRemove.file && !window.confirm(t("Remove this existing product image? Save your changes to apply the removal."))) return;
     setEditingImageId((current) => current === id ? null : current);
     setImages((current) => {
       const target = current.find((image) => image.id === id);
@@ -372,7 +374,7 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
     setVideoError("");
     setError("");
     if (file.type !== "video/mp4" || !file.name.toLowerCase().endsWith(".mp4") || file.size === 0 || file.size > 10 * 1024 * 1024) {
-      setVideoError("Product videos must be MP4 files no larger than 10 MB.");
+      setVideoError(t("Product videos must be MP4 files no larger than 10 MB."));
       return;
     }
 
@@ -449,7 +451,7 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
     setError("");
     setMessage("");
     if (videoUploading) {
-      setError("Wait for the video upload to finish before saving the product.");
+      setError(t("Wait for the video upload to finish before saving the product."));
       return;
     }
     const form = event.currentTarget;
@@ -584,26 +586,26 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
   }
 
   return <form className="vendor-product-form" noValidate onSubmit={submit}>
-    <h2>{product ? "Edit product" : "Add a product"}</h2>
+    <h2>{product ? t("Edit product") : t("Add a product")}</h2>
     <div className="field-grid">
-      <label>Category<select name="categoryId" required defaultValue={product?.categoryId ?? ""} aria-invalid={Boolean(fieldErrors.categoryId)} aria-describedby={fieldErrors.categoryId ? "categoryId-error" : undefined} onChange={(event) => { setCategoryId(event.currentTarget.value); clearFieldError("categoryId"); }}><option value="" disabled>Select a category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>{fieldErrors.categoryId && <span id="categoryId-error" className="field-error-message">{fieldErrors.categoryId}</span>}</label>
-      <label>Product name<input name="name" required minLength={3} maxLength={120} defaultValue={product?.name ?? ""} aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? "name-error" : undefined} onChange={() => clearFieldError("name")} />{fieldErrors.name && <span id="name-error" className="field-error-message">{fieldErrors.name}</span>}</label>
+      <label>{t("Category")}<select name="categoryId" required defaultValue={product?.categoryId ?? ""} aria-invalid={Boolean(fieldErrors.categoryId)} aria-describedby={fieldErrors.categoryId ? "categoryId-error" : undefined} onChange={(event) => { setCategoryId(event.currentTarget.value); clearFieldError("categoryId"); }}><option value="" disabled>{t("Select a category")}</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>{fieldErrors.categoryId && <span id="categoryId-error" className="field-error-message">{fieldErrors.categoryId}</span>}</label>
+      <label>{t("Product name")}<input name="name" required minLength={3} maxLength={120} defaultValue={product?.name ?? ""} aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? "name-error" : undefined} onChange={() => clearFieldError("name")} />{fieldErrors.name && <span id="name-error" className="field-error-message">{fieldErrors.name}</span>}</label>
       {showApparelFields ? <>
-        <label>Gender<select name="gender" defaultValue={product?.gender ?? ""}><option value="">Not applicable / use category default</option>{["male", "female", "unisex"].map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-        <label>Age group<select name="ageGroup" defaultValue={product?.ageGroup ?? ""}><option value="">Not applicable / use category default</option>{["adult", "kids", "toddler", "infant"].map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label>{t("Gender")}<select name="gender" defaultValue={product?.gender ?? ""}><option value="">{t("Not applicable / use category default")}</option>{["male", "female", "unisex"].map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label>{t("Age group")}<select name="ageGroup" defaultValue={product?.ageGroup ?? ""}><option value="">{t("Not applicable / use category default")}</option>{["adult", "kids", "toddler", "infant"].map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
       </> : <>
         {/* Non-apparel: send the same empty values as "Not applicable" so saving behaves exactly as before. */}
         <input type="hidden" name="gender" value="" />
         <input type="hidden" name="ageGroup" value="" />
       </>}
       <section className="vendor-price-section field-grid-full">
-        <h3>Selling price</h3>
-        <label>Vendor Price<input name="vendorPrice" type="number" min="0.01" step="0.01" required value={vendorPrice} aria-invalid={Boolean(fieldErrors.vendorPrice)} aria-describedby={fieldErrors.vendorPrice ? "vendorPrice-error" : undefined} onChange={(event) => { setVendorPrice(event.currentTarget.value); clearFieldError("vendorPrice"); }} />{fieldErrors.vendorPrice && <span id="vendorPrice-error" className="field-error-message">{fieldErrors.vendorPrice}</span>}</label>
-        <p><span>Vendor Price</span><strong>{formatCurrency(pricing.vendorPrice)} <small>(Shipping Cost by Vendors)</small></strong></p>
-        <p><span>GramerBazaar Fee ({commissionRate}%)</span><strong>{formatCurrency(pricing.platformFee)}</strong></p>
+        <h3>{t("Selling price")}</h3>
+        <label>{t("Vendor Price")}<input name="vendorPrice" type="number" min="0.01" step="0.01" required value={vendorPrice} aria-invalid={Boolean(fieldErrors.vendorPrice)} aria-describedby={fieldErrors.vendorPrice ? "vendorPrice-error" : undefined} onChange={(event) => { setVendorPrice(event.currentTarget.value); clearFieldError("vendorPrice"); }} />{fieldErrors.vendorPrice && <span id="vendorPrice-error" className="field-error-message">{fieldErrors.vendorPrice}</span>}</label>
+        <p><span>{t("Vendor Price")}</span><strong>{t.money(pricing.vendorPrice)} <small>{t("(Shipping Cost by Vendors)")}</small></strong></p>
+        <p><span>{t("GramerBazaar Fee (")}{t.num(commissionRate)}%)</span><strong>{t.money(pricing.platformFee)}</strong></p>
         <hr />
-        <p><strong>Listing Price</strong><strong>{formatCurrency(pricing.listingPrice)}</strong></p>
-        <small>Shipping cost information is provided by the vendor; checkout pricing is unchanged.</small>
+        <p><strong>{t("Listing Price")}</strong><strong>{t.money(pricing.listingPrice)}</strong></p>
+        <small>{t("Shipping cost information is provided by the vendor; checkout pricing is unchanged.")}</small>
       </section>
       <PromoBadgePicker productId={product?.id} initial={product?.promoBadge} />
       <label
@@ -630,19 +632,15 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
           onChange={(event) => { setShippingIncluded(event.currentTarget.checked); clearFieldError("shippingPackage"); }}
           style={{ width: "1.6rem", height: "1.6rem", minWidth: "1.6rem", margin: 0, cursor: "pointer" }}
         />
-        <span>Shipping Cost Included</span>
+        <span>{t("Shipping Cost Included")}</span>
       </label>
       {!shippingIncluded && (
         <div
           role="status"
           className="field-grid-full"
           style={{ padding: "0.75rem 1rem", borderRadius: "0.6rem", border: "2px solid #b54708", background: "#fffaeb", color: "#7a2e0e", fontWeight: 600 }}
-        >
-          ⚠ Package dimensions and weight are required for shipping rate calculation.
-          {(!product?.shippingLength || !product?.shippingWidth || !product?.shippingHeight || !product?.shippingWeight) && product && (
-            <div style={{ fontWeight: 400, marginTop: "0.35rem" }}>
-              This product is missing some of them, so customers can&apos;t buy it until you add the package size and weight below and save.
-            </div>
+        >{t("⚠ Package dimensions and weight are required for shipping rate calculation.")}{(!product?.shippingLength || !product?.shippingWidth || !product?.shippingHeight || !product?.shippingWeight) && product && (
+            <div style={{ fontWeight: 400, marginTop: "0.35rem" }}>{t("This product is missing some of them, so customers can't buy it until you add the package size and weight below and save.")}</div>
           )}
         </div>
       )}
@@ -653,40 +651,34 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
           className="field-grid-full"
           style={{ padding: "0.75rem 1rem", borderRadius: "0.6rem", border: "2px solid #b42318", background: "#fef3f2", color: "#7a271a" }}
         >
-          <strong>⚠ Shipping rates cannot be calculated until your shipping address is completed.</strong>
-          <p style={{ margin: "0.4rem 0 0.1rem", fontWeight: 600 }}>Missing:</p>
+          <strong>{t("⚠ Shipping rates cannot be calculated until your shipping address is completed.")}</strong>
+          <p style={{ margin: "0.4rem 0 0.1rem", fontWeight: 600 }}>{t("Missing:")}</p>
           <ul style={{ margin: "0 0 0.5rem", paddingLeft: "1.2rem" }}>
             {shippingAddressProblems.map((problem) => <li key={problem}>{problem}</li>)}
           </ul>
-          <a className="button-outline" href="/vendor/profile#shipping-address">Update Shipping Address</a>
-          <p style={{ margin: "0.5rem 0 0" }}>You can still save this product with &quot;Shipping Cost Included&quot; ticked.</p>
+          <a className="button-outline" href="/vendor/profile#shipping-address">{t("Update Shipping Address")}</a>
+          <p style={{ margin: "0.5rem 0 0" }}>{t("You can still save this product with \"Shipping Cost Included\" ticked.")}</p>
         </div>
       )}
-      <p>SKU: {product?.sku || "Generated automatically when the product is saved."}</p>
+      <p>{t("SKU:")}{" "}{product?.sku || t("Generated automatically when the product is saved.")}</p>
       <section className="field-grid-full variant-editor">
-        <h3>Inventory</h3>
-        <div role="radiogroup" aria-label="Inventory type" style={{ display: "flex", flexWrap: "wrap", gap: "1.25rem 2rem", margin: "1rem 0" }}>
+        <h3>{t("Inventory")}</h3>
+        <div role="radiogroup" aria-label={t("Inventory type")} style={{ display: "flex", flexWrap: "wrap", gap: "1.25rem 2rem", margin: "1rem 0" }}>
           <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "0.5rem", fontSize: "1.05rem", fontWeight: 600, cursor: "pointer" }}>
-            <input type="radio" name="inventoryType" value="simple" checked={inventoryType === "simple"} onChange={() => chooseInventoryType("simple")} style={{ width: "1.25rem", height: "1.25rem", margin: 0 }} />
-            Simple Product
-          </label>
+            <input type="radio" name="inventoryType" value="simple" checked={inventoryType === "simple"} onChange={() => chooseInventoryType("simple")} style={{ width: "1.25rem", height: "1.25rem", margin: 0 }} />{t("Simple Product")}</label>
           <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "0.5rem", fontSize: "1.05rem", fontWeight: 600, cursor: "pointer" }}>
-            <input type="radio" name="inventoryType" value="variants" checked={inventoryType === "variants"} onChange={() => chooseInventoryType("variants")} style={{ width: "1.25rem", height: "1.25rem", margin: 0 }} />
-            Product With Variants
-          </label>
+            <input type="radio" name="inventoryType" value="variants" checked={inventoryType === "variants"} onChange={() => chooseInventoryType("variants")} style={{ width: "1.25rem", height: "1.25rem", margin: 0 }} />{t("Product With Variants")}</label>
         </div>
 
         {inventoryType === "simple" && (
-          <label style={{ maxWidth: "16rem" }}>
-            Inventory Quantity
-            <input name="stock" type="number" min="0" step="1" inputMode="numeric" defaultValue={product?.stock ?? ""} placeholder="e.g. 25" aria-invalid={Boolean(fieldErrors.stock)} aria-describedby={fieldErrors.stock ? "stock-error" : undefined} onChange={() => clearFieldError("stock")} />
+          <label style={{ maxWidth: "16rem" }}>{t("Inventory Quantity")}<input name="stock" type="number" min="0" step="1" inputMode="numeric" defaultValue={product?.stock ?? ""} placeholder="e.g. 25" aria-invalid={Boolean(fieldErrors.stock)} aria-describedby={fieldErrors.stock ? "stock-error" : undefined} onChange={() => clearFieldError("stock")} />
             {fieldErrors.stock && <span id="stock-error" className="field-error-message">{fieldErrors.stock}</span>}
           </label>
         )}
 
         {inventoryType === "variants" && (
           <>
-            <p>Add one row for each product variation you want to sell. Size, color, SKU and price difference are optional.</p>
+            <p>{t("Add one row for each product variation you want to sell. Size, color, SKU and price difference are optional.")}</p>
             <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", margin: "0.5rem 0" }}>
               <table style={{ width: "100%", minWidth: "760px", borderCollapse: "collapse", tableLayout: "fixed" }}>
                 <colgroup>
@@ -700,13 +692,13 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
                 </colgroup>
                 <thead>
                   <tr style={{ textAlign: "left", borderBottom: "2px solid currentColor" }}>
-                    <th scope="col" style={variantCellStyle}>Design / Model <small>(optional)</small></th>
-                    <th scope="col" style={variantCellStyle}>Size <small>(optional)</small></th>
-                    <th scope="col" style={variantCellStyle}>Color <small>(optional)</small></th>
-                    <th scope="col" style={variantCellStyle}>Stock</th>
-                    <th scope="col" style={variantCellStyle}>SKU <small>(optional)</small></th>
-                    <th scope="col" style={variantCellStyle} title="Added to the listing price; may be negative.">Price Diff <small>(optional)</small></th>
-                    <th scope="col" style={{ ...variantCellStyle, textAlign: "center" }}>Remove</th>
+                    <th scope="col" style={variantCellStyle}>{t("Design / Model")}{" "}<small>{t("(optional)")}</small></th>
+                    <th scope="col" style={variantCellStyle}>{t("Size")}{" "}<small>{t("(optional)")}</small></th>
+                    <th scope="col" style={variantCellStyle}>{t("Color")}{" "}<small>{t("(optional)")}</small></th>
+                    <th scope="col" style={variantCellStyle}>{t("Stock")}</th>
+                    <th scope="col" style={variantCellStyle}>{t("SKU")}{" "}<small>{t("(optional)")}</small></th>
+                    <th scope="col" style={variantCellStyle} title={t("Added to the listing price; may be negative.")}>{t("Price Diff")}{" "}<small>{t("(optional)")}</small></th>
+                    <th scope="col" style={{ ...variantCellStyle, textAlign: "center" }}>{t("Remove")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -717,29 +709,29 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
                       <Fragment key={index}>
                         <tr style={{ borderBottom: rowError ? "none" : "1px solid rgba(127,127,127,0.3)" }}>
                           <td style={variantCellStyle}>
-                            <input aria-label={`Design / Model, ${rowLabel}`} placeholder="Design / Model (optional)" maxLength={80} value={variant.attributes["Design"] ?? ""} onChange={(event) => updateVariantAttribute(index, "Design", event.target.value)} style={variantInputStyle} />
+                            <input aria-label={`Design / Model, ${rowLabel}`} placeholder={t("Design / Model (optional)")} maxLength={80} value={variant.attributes["Design"] ?? ""} onChange={(event) => updateVariantAttribute(index, "Design", event.target.value)} style={variantInputStyle} />
                           </td>
                           <td style={variantCellStyle}>
                             <select aria-label={`Size, ${rowLabel}`} value={variant.attributes["Size"] ?? ""} onChange={(event) => updateVariantAttribute(index, "Size", event.target.value)} style={variantInputStyle}>
-                              <option value="">— None —</option>
+                              <option value="">{t("— None —")}</option>
                               {variant.attributes["Size"] && !defaultSizes.includes(variant.attributes["Size"]) && <option value={variant.attributes["Size"]}>{variant.attributes["Size"]}</option>}
                               {defaultSizes.map((size) => <option key={size} value={size}>{size}</option>)}
                             </select>
                           </td>
                           <td style={variantCellStyle}>
-                            <input aria-label={`Color, ${rowLabel}`} placeholder="Color (optional)" maxLength={80} value={variant.attributes["Color"] ?? ""} onChange={(event) => updateVariantAttribute(index, "Color", event.target.value)} style={variantInputStyle} />
+                            <input aria-label={`Color, ${rowLabel}`} placeholder={t("Color (optional)")} maxLength={80} value={variant.attributes["Color"] ?? ""} onChange={(event) => updateVariantAttribute(index, "Color", event.target.value)} style={variantInputStyle} />
                           </td>
                           <td style={variantCellStyle}>
                             <input aria-label={`Stock, ${rowLabel}`} type="number" min="0" step="1" inputMode="numeric" placeholder="0" value={variant.stock} aria-invalid={Boolean(fieldErrors[`variant-stock-${index}`])} onChange={(event) => updateVariant(index, { stock: event.target.value })} style={variantInputStyle} />
                           </td>
                           <td style={variantCellStyle}>
-                            <input aria-label={`SKU, ${rowLabel}`} placeholder="SKU (optional)" maxLength={80} value={variant.sku} aria-invalid={Boolean(fieldErrors[`variant-sku-${index}`])} onChange={(event) => updateVariant(index, { sku: event.target.value })} style={variantInputStyle} />
+                            <input aria-label={`SKU, ${rowLabel}`} placeholder={t("SKU (optional)")} maxLength={80} value={variant.sku} aria-invalid={Boolean(fieldErrors[`variant-sku-${index}`])} onChange={(event) => updateVariant(index, { sku: event.target.value })} style={variantInputStyle} />
                           </td>
                           <td style={variantCellStyle}>
                             <input aria-label={`Price difference, ${rowLabel}`} type="number" step="0.01" inputMode="decimal" placeholder="0.00" value={variant.priceAdjustment} aria-invalid={Boolean(fieldErrors[`variant-price-${index}`])} onChange={(event) => updateVariant(index, { priceAdjustment: event.target.value })} style={variantInputStyle} />
                           </td>
                           <td style={{ ...variantCellStyle, textAlign: "center" }}>
-                            <button type="button" className="button-light" aria-label={`Remove variant ${index + 1}`} title="Remove row" onClick={() => { setVariants((current) => current.filter((_, row) => row !== index)); setFieldErrors({}); }} style={{ minWidth: "2.25rem", padding: "0.4rem 0.6rem" }}>
+                            <button type="button" className="button-light" aria-label={`Remove variant ${index + 1}`} title={t("Remove row")} onClick={() => { setVariants((current) => current.filter((_, row) => row !== index)); setFieldErrors({}); }} style={{ minWidth: "2.25rem", padding: "0.4rem 0.6rem" }}>
                               <X size={16} aria-hidden="true" />
                             </button>
                           </td>
@@ -757,63 +749,59 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
                 </tbody>
               </table>
             </div>
-            <small>Price Diff is added to the listing price (use a minus sign for cheaper rows).</small>
+            <small>{t("Price Diff is added to the listing price (use a minus sign for cheaper rows).")}</small>
             {fieldErrors.variants && <p role="alert" className="field-error-message">{fieldErrors.variants}</p>}
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", marginTop: "0.75rem" }}>
-              <button type="button" className="button-outline" disabled={variants.length >= 50 || variantAxes.length === 0} onClick={() => { setVariants((current) => [...current, emptyVariantRow()]); clearFieldError("variants"); }}>+ Add Product Row</button>
-              {variants.length > 0 && <strong>Total quantity: {variants.reduce((total, variant) => total + (Number(variant.stock) || 0), 0)}</strong>}
+              <button type="button" className="button-outline" disabled={variants.length >= 50 || variantAxes.length === 0} onClick={() => { setVariants((current) => [...current, emptyVariantRow()]); clearFieldError("variants"); }}>{t("+ Add Product Row")}</button>
+              {variants.length > 0 && <strong>{t("Total quantity:")}{" "}{t.num(variants.reduce((total, variant) => total + (Number(variant.stock) || 0), 0))}</strong>}
             </div>
           </>
         )}
       </section>
 
       <fieldset className="field-grid-full dimension-group">
-        <legend>Item dimensions (optional, for your listing)</legend>
-        <label>
-          Unit
-          <select name="itemUnit" defaultValue="cm">
-            <option value="cm">Centimeter (cm)</option>
-            <option value="ft">Foot (ft)</option>
-            <option value="in">Inch (in)</option>
+        <legend>{t("Item dimensions (optional, for your listing)")}</legend>
+        <label>{t("Unit")}<select name="itemUnit" defaultValue="cm">
+            <option value="cm">{t("Centimeter (cm)")}</option>
+            <option value="ft">{t("Foot (ft)")}</option>
+            <option value="in">{t("Inch (in)")}</option>
           </select>
         </label>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.75rem" }}>
-          <label>Length<input name="itemLength" type="number" min="0.01" step="any" defaultValue={product?.itemLength ?? ""} /></label>
-          <label>Width<input name="itemWidth" type="number" min="0.01" step="any" defaultValue={product?.itemWidth ?? ""} /></label>
-          <label>Height<input name="itemHeight" type="number" min="0.01" step="any" defaultValue={product?.itemHeight ?? ""} /></label>
+          <label>{t("Length")}<input name="itemLength" type="number" min="0.01" step="any" defaultValue={product?.itemLength ?? ""} /></label>
+          <label>{t("Width")}<input name="itemWidth" type="number" min="0.01" step="any" defaultValue={product?.itemWidth ?? ""} /></label>
+          <label>{t("Height")}<input name="itemHeight" type="number" min="0.01" step="any" defaultValue={product?.itemHeight ?? ""} /></label>
         </div>
       </fieldset>
       {/* Package size + weight are what EasyPost rates. Required whenever the vendor does NOT include shipping. */}
       <fieldset className="field-grid-full dimension-group" aria-describedby={fieldErrors.shippingPackage ? "shippingPackage-error" : undefined}>
-        <legend>Package dimensions {shippingIncluded ? "(optional)" : "(required — customers pay shipping)"}</legend>
-        {!shippingIncluded && <p style={{ margin: "0 0 0.5rem" }}>Shipping is calculated at checkout from the package size and weight below, your business address and the customer&apos;s address.</p>}
-        <label>
-          Unit
-          <select name="lengthUnit" defaultValue={normalizeUnit(product?.lengthUnit, ["cm", "ft", "in"], "cm")}>
-            <option value="cm">Centimeter (cm)</option>
-            <option value="ft">Foot (ft)</option>
-            <option value="in">Inch (in)</option>
+        <legend>{t("Package dimensions")}{" "}{shippingIncluded ? t("(optional)") : t("(required — customers pay shipping)")}</legend>
+        {!shippingIncluded && <p style={{ margin: "0 0 0.5rem" }}>{t("Shipping is calculated at checkout from the package size and weight below, your business address and the customer's address.")}</p>}
+        <label>{t("Unit")}<select name="lengthUnit" defaultValue={normalizeUnit(product?.lengthUnit, ["cm", "ft", "in"], "cm")}>
+            <option value="cm">{t("Centimeter (cm)")}</option>
+            <option value="ft">{t("Foot (ft)")}</option>
+            <option value="in">{t("Inch (in)")}</option>
           </select>
         </label>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.75rem" }}>
-          <label>Length<input name="shippingLength" type="number" min="0.01" step="any" required={!shippingIncluded} defaultValue={product?.shippingLength ?? ""} aria-invalid={Boolean(fieldErrors.shippingPackage)} onChange={() => clearFieldError("shippingPackage")} /></label>
-          <label>Width<input name="shippingWidth" type="number" min="0.01" step="any" required={!shippingIncluded} defaultValue={product?.shippingWidth ?? ""} aria-invalid={Boolean(fieldErrors.shippingPackage)} onChange={() => clearFieldError("shippingPackage")} /></label>
-          <label>Height<input name="shippingHeight" type="number" min="0.01" step="any" required={!shippingIncluded} defaultValue={product?.shippingHeight ?? ""} aria-invalid={Boolean(fieldErrors.shippingPackage)} onChange={() => clearFieldError("shippingPackage")} /></label>
+          <label>{t("Length")}<input name="shippingLength" type="number" min="0.01" step="any" required={!shippingIncluded} defaultValue={product?.shippingLength ?? ""} aria-invalid={Boolean(fieldErrors.shippingPackage)} onChange={() => clearFieldError("shippingPackage")} /></label>
+          <label>{t("Width")}<input name="shippingWidth" type="number" min="0.01" step="any" required={!shippingIncluded} defaultValue={product?.shippingWidth ?? ""} aria-invalid={Boolean(fieldErrors.shippingPackage)} onChange={() => clearFieldError("shippingPackage")} /></label>
+          <label>{t("Height")}<input name="shippingHeight" type="number" min="0.01" step="any" required={!shippingIncluded} defaultValue={product?.shippingHeight ?? ""} aria-invalid={Boolean(fieldErrors.shippingPackage)} onChange={() => clearFieldError("shippingPackage")} /></label>
         </div>
       </fieldset>
       <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "0.5rem" }}>
-        <label>Package weight {shippingIncluded ? "(optional)" : "(required)"}<input name="shippingWeight" type="number" min="0.001" step="any" required={!shippingIncluded} defaultValue={product?.shippingWeight ?? ""} aria-invalid={Boolean(fieldErrors.shippingPackage)} onChange={() => clearFieldError("shippingPackage")} /></label>
-        <label>Unit<select name="weightUnit" defaultValue={normalizeUnit(product?.weightUnit, ["g", "kg", "lb"], "g")}><option value="g">Gram</option><option value="kg">Kilogram</option><option value="lb">Pound</option></select></label>
+        <label>{t("Package weight")}{" "}{shippingIncluded ? t("(optional)") : t("(required)")}<input name="shippingWeight" type="number" min="0.001" step="any" required={!shippingIncluded} defaultValue={product?.shippingWeight ?? ""} aria-invalid={Boolean(fieldErrors.shippingPackage)} onChange={() => clearFieldError("shippingPackage")} /></label>
+        <label>{t("Unit")}<select name="weightUnit" defaultValue={normalizeUnit(product?.weightUnit, ["g", "kg", "lb"], "g")}><option value="g">{t("Gram")}</option><option value="kg">{t("Kilogram")}</option><option value="lb">{t("Pound")}</option></select></label>
       </div>
       {fieldErrors.shippingPackage && <p id="shippingPackage-error" role="alert" className="field-error-message field-grid-full">{fieldErrors.shippingPackage}</p>}
       <ShippingEstimator />
       <RichTextEditor
         name="description"
-        label="Description"
+        label={t("Description")}
         required
         initialHtml={product?.description ?? ""}
         maxTextLength={10000}
-        hint="Use headings, lists and tables for specifications, shipping details and size charts. Customers see it exactly like this."
+        hint={t("Use headings, lists and tables for specifications, shipping details and size charts. Customers see it exactly like this.")}
         error={fieldErrors.description}
         onChange={() => clearFieldError("description")}
       />
@@ -824,29 +812,29 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => { event.preventDefault(); addImages(Array.from(event.dataTransfer.files)); }}
     >
-      <h3>Product media</h3>
-      <p>Upload up to 7 JPG, JPEG, PNG, or WEBP images (5 MB max each). MP4 videos up to 10 MB are also supported.</p>
+      <h3>{t("Product media")}</h3>
+      <p>{t("Upload up to 7 JPG, JPEG, PNG, or WEBP images (5 MB max each). MP4 videos up to 10 MB are also supported.")}</p>
       <div className="vendor-upload-buttons">
-        <button className="button-outline" type="button" onClick={() => galleryRef.current?.click()}>Choose File</button>
-        <button className="button-outline" type="button" onClick={() => cameraRef.current?.click()}>Take a Photo</button>
+        <button className="button-outline" type="button" onClick={() => galleryRef.current?.click()}>{t("Choose File")}</button>
+        <button className="button-outline" type="button" onClick={() => cameraRef.current?.click()}>{t("Take a Photo")}</button>
         <input ref={galleryRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple onChange={(event) => { addImages(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ""; }} />
         <input ref={cameraRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" capture="environment" onChange={(event) => { addImages(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ""; }} />
       </div>
-      <p>At least 1 image is required. Product images ({images.length}/7)</p>
-      <label className="product-video-field">Product video (MP4, max 10 MB)<input type="file" accept="video/mp4,.mp4" disabled={busy || videoUploading} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void uploadVideo(file); event.currentTarget.value = ""; }} /></label>
-      {videoUploading && <div className="product-video-progress" role="status"><progress max="100" value={videoProgress ?? 0} /> {videoProgress === 100 ? "Waiting for video upload confirmation…" : `Video upload: ${videoProgress ?? 0}%`}</div>}
+      <p>{t("At least 1 image is required. Product images (")}{t.num(images.length)}/7)</p>
+      <label className="product-video-field">{t("Product video (MP4, max 10 MB)")}<input type="file" accept="video/mp4,.mp4" disabled={busy || videoUploading} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void uploadVideo(file); event.currentTarget.value = ""; }} /></label>
+      {videoUploading && <div className="product-video-progress" role="status"><progress max="100" value={videoProgress ?? 0} /> {videoProgress === 100 ? t("Waiting for video upload confirmation…") : `Video upload: ${videoProgress ?? 0}%`}</div>}
       {videoError && <p role="alert" className="field-error-message">{videoError}</p>}
       {videoPreview && <div className="product-video-preview">
-        <video src={videoPreview} controls playsInline preload="metadata" aria-label="Uploaded product video preview" />
+        <video src={videoPreview} controls playsInline preload="metadata" aria-label={t("Uploaded product video preview")} />
         <p><strong>{videoUpload?.fileName ?? product?.video?.fileName}</strong></p>
-        {videoUpload && <p role="status" className="form-success">Video uploaded securely. Save the product to attach it to this listing.</p>}
-        {!videoUpload && product?.video && !removeExistingVideo && <p role="status">Existing product video</p>}
+        {videoUpload && <p role="status" className="form-success">{t("Video uploaded securely. Save the product to attach it to this listing.")}</p>}
+        {!videoUpload && product?.video && !removeExistingVideo && <p role="status">{t("Existing product video")}</p>}
         <button type="button" className="button-light" disabled={videoUploading} onClick={() => {
-          if (product?.video && !window.confirm("Remove this product video? Save your changes to apply the removal.")) return;
+          if (product?.video && !window.confirm(t("Remove this product video? Save your changes to apply the removal."))) return;
           setVideoUpload(null);
           setRemoveExistingVideo(Boolean(product?.video));
           setVideoProgress(null);
-        }}>Remove video</button>
+        }}>{t("Remove video")}</button>
       </div>}
       {fieldErrors.images && <p id="images-error" role="alert" className="field-error-message">{fieldErrors.images}</p>}
       {images.length > 0 && <div className="vendor-image-grid">{images.map((image, index) => <article className="vendor-image-edit-card" key={image.id} draggable onDragStart={(event) => { event.dataTransfer.setData("text/plain", image.id); event.dataTransfer.effectAllowed = "move"; }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); moveImageTo(event.dataTransfer.getData("text/plain"), image.id); }}>
@@ -854,33 +842,33 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
           <div className="vendor-image-card-actions">
             {image.file && <button type="button" className="button-light" disabled={Boolean(enhancingImageId)} aria-label={`${editingImageId === image.id ? "Close editor for" : "Edit"} image ${index + 1}`} aria-expanded={editingImageId === image.id} onClick={() => setEditingImageId((current) => current === image.id ? null : image.id)}>
               {editingImageId === image.id ? <Check size={14} aria-hidden="true" /> : <Pencil size={14} aria-hidden="true" />}
-              <span>{editingImageId === image.id ? "Done" : "Edit"}</span>
+              <span>{editingImageId === image.id ? t("Done") : t("Edit")}</span>
             </button>}
           </div>
           <button type="button" className="vendor-image-remove" disabled={Boolean(enhancingImageId)} aria-label={`Remove image ${index + 1}`} onClick={() => removeImage(image.id)}><X size={16} aria-hidden="true" /></button>
         </div>
-        <strong>{index === 0 ? "Main / Lead Image" : `Image ${index + 1}`}</strong>
+        <strong>{index === 0 ? t("Main / Lead Image") : `Image ${index + 1}`}</strong>
         <div className="vendor-image-tools">
-          <button type="button" className="button-light" disabled={index === 0} onClick={() => moveImage(index, -1)} aria-label={`Move image ${index + 1} earlier`}>Move earlier</button>
-          <button type="button" className="button-light" disabled={index === images.length - 1} onClick={() => moveImage(index, 1)} aria-label={`Move image ${index + 1} later`}>Move later</button>
+          <button type="button" className="button-light" disabled={index === 0} onClick={() => moveImage(index, -1)} aria-label={`Move image ${index + 1} earlier`}>{t("Move earlier")}</button>
+          <button type="button" className="button-light" disabled={index === images.length - 1} onClick={() => moveImage(index, 1)} aria-label={`Move image ${index + 1} later`}>{t("Move later")}</button>
         </div>
         {image.file && editingImageId === image.id && <fieldset className="vendor-image-editor" disabled={Boolean(enhancingImageId)} aria-label={`Editing image ${index + 1}`}>
           <div className="vendor-image-tools">
-            <button type="button" className="button-light" onClick={() => updateImage(image.id, { rotate: (image.rotate + 90) % 360 })}>Rotate</button>
-            <button type="button" className="button-outline" disabled={Boolean(enhancingImageId)} onClick={() => void enhanceImage(image)}>{enhancingImageId === image.id ? "Enhancing…" : "Enhance to 4K"}</button>
+            <button type="button" className="button-light" onClick={() => updateImage(image.id, { rotate: (image.rotate + 90) % 360 })}>{t("Rotate")}</button>
+            <button type="button" className="button-outline" disabled={Boolean(enhancingImageId)} onClick={() => void enhanceImage(image)}>{enhancingImageId === image.id ? t("Enhancing…") : t("Enhance to 4K")}</button>
           </div>
-          <small>High-quality resizing up to 3840 pixels, within browser and upload limits. No AI detail reconstruction.</small>
+          <small>{t("High-quality resizing up to 3840 pixels, within browser and upload limits. No AI detail reconstruction.")}</small>
           {enhancementMessage?.id === image.id && <p role="status">{enhancementMessage.text}</p>}
-          <label>Crop / zoom<input type="range" min="100" max="200" value={image.cropZoom} onChange={(event) => updateImage(image.id, { cropZoom: Number(event.target.value) })} /></label>
-          <label>Crop horizontal<input type="range" min="0" max="100" value={image.cropX} onChange={(event) => updateImage(image.id, { cropX: Number(event.target.value) })} /></label>
-          <label>Crop vertical<input type="range" min="0" max="100" value={image.cropY} onChange={(event) => updateImage(image.id, { cropY: Number(event.target.value) })} /></label>
-          <label>Brightness<input type="range" min="50" max="150" value={image.brightness} onChange={(event) => updateImage(image.id, { brightness: Number(event.target.value) })} /></label>
-          <label>Contrast<input type="range" min="50" max="150" value={image.contrast} onChange={(event) => updateImage(image.id, { contrast: Number(event.target.value) })} /></label>
+          <label>{t("Crop / zoom")}<input type="range" min="100" max="200" value={image.cropZoom} onChange={(event) => updateImage(image.id, { cropZoom: Number(event.target.value) })} /></label>
+          <label>{t("Crop horizontal")}<input type="range" min="0" max="100" value={image.cropX} onChange={(event) => updateImage(image.id, { cropX: Number(event.target.value) })} /></label>
+          <label>{t("Crop vertical")}<input type="range" min="0" max="100" value={image.cropY} onChange={(event) => updateImage(image.id, { cropY: Number(event.target.value) })} /></label>
+          <label>{t("Brightness")}<input type="range" min="50" max="150" value={image.brightness} onChange={(event) => updateImage(image.id, { brightness: Number(event.target.value) })} /></label>
+          <label>{t("Contrast")}<input type="range" min="50" max="150" value={image.contrast} onChange={(event) => updateImage(image.id, { contrast: Number(event.target.value) })} /></label>
         </fieldset>}
       </article>)}</div>}
     </section>
-    {error && <p role="alert" className="form-error">{error}</p>}
-    {message && <p role="status" className="form-success">{message}</p>}
-    <button className="button-primary" disabled={busy || Boolean(enhancingImageId) || videoUploading}>{busy ? "Saving…" : product ? "Save changes for review" : "Submit product for review"}</button>
+    {error && <p role="alert" className="form-error">{t(error)}</p>}
+    {message && <p role="status" className="form-success">{t(message)}</p>}
+    <button className="button-primary" disabled={busy || Boolean(enhancingImageId) || videoUploading}>{busy ? t("Saving…") : product ? t("Save changes for review") : t("Submit product for review")}</button>
   </form>;
 }

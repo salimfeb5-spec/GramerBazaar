@@ -14,6 +14,8 @@ import { PaymentMethodMark } from "@/components/PaymentMethodMark";
 import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { PAYPAL_UNAVAILABLE_MESSAGE, usePayPalAvailability } from "@/components/usePayPalAvailability";
 import { MARKET_COUNTRY } from "@/lib/market";
+import { useI18n } from "@/components/I18nProvider";
+import { BD_PHONE_PLACEHOLDER, formatBdMobile } from "@/lib/phone";
 
 type CheckoutPaymentMethod = "STRIPE" | "PAYPAL" | "VENMO" | "PAYLATER" | "CASH_ON_DELIVERY";
 type WalletMethod = "PAYPAL" | "VENMO" | "PAYLATER";
@@ -53,6 +55,7 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
   /** Globally enabled customer payment methods (server-side switches). */
   enabledMethods?: CheckoutPaymentMethod[];
 }) {
+  const { t } = useI18n();
   const { data: session, status } = useSession();
   const { items, clearCart, ready: cartReady, error: cartError } = useCart();
   // PayPal / Venmo / Pay Later only when every vendor in the cart has a verified PayPal account.
@@ -284,69 +287,69 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
 
   if (status === "loading") return <LoadingSkeleton type="checkout" />;
   if (!cartReady) return <LoadingSkeleton type="checkout" />;
-  if (!items.length) return <main className="subpage"><div className="empty-state">Your bag is empty. Add a few finds before checkout.</div></main>;
+  if (!items.length) return <main className="subpage"><div className="empty-state">{t("Your bag is empty. Add a few finds before checkout.")}</div></main>;
   // Signed out: choose Sign in or Continue as Guest (no account needed).
   if (!signedIn && !guestMode) return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Almost yours</span>
-    <h1>How would you like to check out?</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Almost yours")}</span>
+    <h1>{t("How would you like to check out?")}</h1>
     <div className="checkout-entry" style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", maxWidth: 760 }}>
       <section className="form-card" style={{ margin: 0 }}>
-        <h2 style={{ marginTop: 0 }}>Sign in</h2>
-        <p>Use your saved addresses and see every order in your account.</p>
-        <button type="button" className="button-outline" style={{ width: "100%" }} onClick={() => signIn(undefined, { callbackUrl: "/checkout" })}>Sign in</button>
+        <h2 style={{ marginTop: 0 }}>{t("Sign in")}</h2>
+        <p>{t("Use your saved addresses and see every order in your account.")}</p>
+        <button type="button" className="button-outline" style={{ width: "100%" }} onClick={() => signIn(undefined, { callbackUrl: "/checkout" })}>{t("Sign in")}</button>
       </section>
       <section className="form-card" style={{ margin: 0 }}>
-        <h2 style={{ marginTop: 0 }}>Continue as guest</h2>
-        <p>No account or password needed. We&apos;ll email your order confirmation and tracking updates.</p>
-        <button type="button" className="button-primary" style={{ width: "100%" }} onClick={() => setGuestMode(true)}>Continue as guest</button>
+        <h2 style={{ marginTop: 0 }}>{t("Continue as guest")}</h2>
+        <p>{t("No account or password needed. We'll email your order confirmation and tracking updates.")}</p>
+        <button type="button" className="button-primary" style={{ width: "100%" }} onClick={() => setGuestMode(true)}>{t("Continue as guest")}</button>
       </section>
     </div>
   </main>;
 
   const page = <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Almost yours</span>
-    <h1>Delivery details</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Almost yours")}</span>
+    <h1>{t("Delivery details")}</h1>
     <TrackEvent type="CHECKOUT_STARTED" />
-    <p className="subpage-lead">{paypalSupported ? "Pay securely by card, Apple Pay, Google Pay, PayPal, Venmo or Pay Later." : "Pay securely by card, Apple Pay or Google Pay."}</p>
-    {paymentCancelled && <div className="notice">Checkout was cancelled. Your order is held for up to one hour while you decide what to do next.</div>}
+    <p className="subpage-lead">{paypalSupported ? t("Pay securely by card, Apple Pay, Google Pay, PayPal, Venmo or Pay Later.") : t("Pay securely by card, Apple Pay or Google Pay.")}</p>
+    {paymentCancelled && <div className="notice">{t("Checkout was cancelled. Your order is held for up to one hour while you decide what to do next.")}</div>}
     <div className="cart-layout">
       <form ref={formRef} className="form-card" style={{ width: "100%", margin: 0 }} onSubmit={submit} onChange={onAddressChange}>
-        {error && <div role="alert" className="form-error">{error}</div>}
-        {notice && <div role="status" className="notice">{notice}</div>}
+        {error && <div role="alert" className="form-error">{t(error)}</div>}
+        {notice && <div role="status" className="notice">{t(notice)}</div>}
         {cartError && <div role="alert" className="form-error">{cartError}</div>}
-        {errorCode === "ACCOUNT_EXISTS" && <p className="notice"><button type="button" className="button-outline" onClick={() => signIn(undefined, { callbackUrl: "/checkout" })}>Sign in</button> <a href="/forgot-password">Forgot password?</a></p>}
-        {!signedIn && <p className="notice" style={{ marginTop: 0 }}>Checking out as a guest. <button type="button" className="link-button" style={{ background: "none", border: 0, padding: 0, color: "var(--primary-dark)", textDecoration: "underline", cursor: "pointer", font: "inherit" }} onClick={() => signIn(undefined, { callbackUrl: "/checkout" })}>Sign in instead</button></p>}
-        <div className="form-field"><label htmlFor="recipientName">Full name{!signedIn && " *"}</label><input id="recipientName" name="recipientName" defaultValue={initialAddress?.recipientName} autoComplete="name" required minLength={2} maxLength={100} /></div>
-        {!signedIn && <div className="form-field"><label htmlFor="guestEmail">Email address *</label><input id="guestEmail" name="guestEmail" type="email" inputMode="email" autoComplete="email" required maxLength={254} /><small>For your order confirmation, shipping, delivery, refund and return updates. Only GramerBazaar sees it — never the seller.</small></div>}
-        <div className="form-field"><label htmlFor="phone">{signedIn ? "Phone number (optional)" : "Phone number *"}</label><input id="phone" name="phone" type="tel" inputMode="tel" defaultValue={initialAddress?.phone} autoComplete="tel" maxLength={30} required={!signedIn} minLength={signedIn ? undefined : 7} />{!signedIn && <small>For delivery help and order issues. Only GramerBazaar sees it — never the seller.</small>}</div>
-        <div className="form-field"><label htmlFor="addressLine">Street address{!signedIn && " *"}</label><AddressAutocomplete id="addressLine" name="addressLine" defaultValue={initialAddress?.addressLine} required minLength={5} maxLength={250} /></div>
-        <div className="form-field"><label htmlFor="addressLine2">Apartment, suite, etc. (optional)</label><input id="addressLine2" name="addressLine2" defaultValue={initialAddress?.addressLine2} autoComplete="address-line2" maxLength={250} /></div>
-        <div className="form-field"><label htmlFor="city">City{!signedIn && " *"}</label><input id="city" name="city" defaultValue={initialAddress?.city} autoComplete="address-level2" required minLength={2} maxLength={100} /></div>
+        {errorCode === "ACCOUNT_EXISTS" && <p className="notice"><button type="button" className="button-outline" onClick={() => signIn(undefined, { callbackUrl: "/checkout" })}>{t("Sign in")}</button> <a href="/forgot-password">{t("Forgot password?")}</a></p>}
+        {!signedIn && <p className="notice" style={{ marginTop: 0 }}>{t("Checking out as a guest.")}{" "}<button type="button" className="link-button" style={{ background: "none", border: 0, padding: 0, color: "var(--primary-dark)", textDecoration: "underline", cursor: "pointer", font: "inherit" }} onClick={() => signIn(undefined, { callbackUrl: "/checkout" })}>{t("Sign in instead")}</button></p>}
+        <div className="form-field"><label htmlFor="recipientName">{t("Full name")}{!signedIn && " *"}</label><input id="recipientName" name="recipientName" defaultValue={initialAddress?.recipientName} autoComplete="name" required minLength={2} maxLength={100} /></div>
+        {!signedIn && <div className="form-field"><label htmlFor="guestEmail">{t("Email address *")}</label><input id="guestEmail" name="guestEmail" type="email" inputMode="email" autoComplete="email" required maxLength={254} /><small>{t("For your order confirmation, shipping, delivery, refund and return updates. Only GramerBazaar sees it — never the seller.")}</small></div>}
+        <div className="form-field"><label htmlFor="phone">{signedIn ? t("Mobile number (optional)") : t("Mobile number *")}</label><input id="phone" name="phone" type="tel" inputMode="tel" placeholder={BD_PHONE_PLACEHOLDER} defaultValue={formatBdMobile(initialAddress?.phone)} autoComplete="tel" maxLength={30} required={!signedIn} minLength={signedIn ? undefined : 10} />{!signedIn && <small>{t("For delivery help and order issues. Only GramerBazaar sees it — never the seller.")}</small>}</div>
+        <div className="form-field"><label htmlFor="addressLine">{t("Street address")}{!signedIn && " *"}</label><AddressAutocomplete id="addressLine" name="addressLine" defaultValue={initialAddress?.addressLine} required minLength={5} maxLength={250} /></div>
+        <div className="form-field"><label htmlFor="addressLine2">{t("Apartment, suite, etc. (optional)")}</label><input id="addressLine2" name="addressLine2" defaultValue={initialAddress?.addressLine2} autoComplete="address-line2" maxLength={250} /></div>
+        <div className="form-field"><label htmlFor="city">{t("City")}{!signedIn && " *"}</label><input id="city" name="city" defaultValue={initialAddress?.city} autoComplete="address-level2" required minLength={2} maxLength={100} /></div>
         {/* Guests: a complete shipping address (division + district) is required — there is no saved address to fall back on. */}
         <AddressRegionFields initialCountry={initialAddress?.country} initialState={initialAddress?.state} initialDistrict={initialAddress?.district} stateRequired={!signedIn} />
-        <div className="form-field"><label htmlFor="postalCode">Postal code (optional)</label><input id="postalCode" name="postalCode" defaultValue={initialAddress?.postalCode} autoComplete="postal-code" inputMode="numeric" maxLength={20} /></div>
-        <fieldset className="form-field"><legend>Billing address</legend>
-          <label><input type="checkbox" checked={sameBilling} onChange={(event) => setSameBilling(event.target.checked)} /> Same as shipping address</label>
+        <div className="form-field"><label htmlFor="postalCode">{t("Postal code (optional)")}</label><input id="postalCode" name="postalCode" defaultValue={initialAddress?.postalCode} autoComplete="postal-code" inputMode="numeric" maxLength={20} /></div>
+        <fieldset className="form-field"><legend>{t("Billing address")}</legend>
+          <label><input type="checkbox" checked={sameBilling} onChange={(event) => setSameBilling(event.target.checked)} />{" "}{t("Same as shipping address")}</label>
           {!sameBilling && <>
-            <div className="form-field"><label htmlFor="billing-name">Full name</label><input id="billing-name" name="billingName" required minLength={2} maxLength={100} autoComplete="billing name" /></div>
-            <div className="form-field"><label htmlFor="billing-line">Street address</label><AddressAutocomplete id="billing-line" name="billingAddressLine" required minLength={5} maxLength={250} fields={{ addressLine2: "billingAddressLine2", city: "billingCity", state: "billingState", district: "billingDistrict", postalCode: "billingPostalCode", country: "billingCountry" }} /></div>
-            <div className="form-field"><label htmlFor="billing-line2">Apartment, suite, etc. (optional)</label><input id="billing-line2" name="billingAddressLine2" maxLength={250} autoComplete="billing address-line2" /></div>
-            <div className="form-field"><label htmlFor="billing-city">City</label><input id="billing-city" name="billingCity" required minLength={2} maxLength={100} autoComplete="billing address-level2" /></div>
+            <div className="form-field"><label htmlFor="billing-name">{t("Full name")}</label><input id="billing-name" name="billingName" required minLength={2} maxLength={100} autoComplete="billing name" /></div>
+            <div className="form-field"><label htmlFor="billing-line">{t("Street address")}</label><AddressAutocomplete id="billing-line" name="billingAddressLine" required minLength={5} maxLength={250} fields={{ addressLine2: "billingAddressLine2", city: "billingCity", state: "billingState", district: "billingDistrict", postalCode: "billingPostalCode", country: "billingCountry" }} /></div>
+            <div className="form-field"><label htmlFor="billing-line2">{t("Apartment, suite, etc. (optional)")}</label><input id="billing-line2" name="billingAddressLine2" maxLength={250} autoComplete="billing address-line2" /></div>
+            <div className="form-field"><label htmlFor="billing-city">{t("City")}</label><input id="billing-city" name="billingCity" required minLength={2} maxLength={100} autoComplete="billing address-level2" /></div>
             <AddressRegionFields countryName="billingCountry" stateName="billingState" districtName="billingDistrict" />
-            <div className="form-field"><label htmlFor="billing-postal">Postal code (optional)</label><input id="billing-postal" name="billingPostalCode" maxLength={20} autoComplete="billing postal-code" /></div>
+            <div className="form-field"><label htmlFor="billing-postal">{t("Postal code (optional)")}</label><input id="billing-postal" name="billingPostalCode" maxLength={20} autoComplete="billing postal-code" /></div>
           </>}
         </fieldset>
-        <div className="form-field"><label htmlFor="orderNotes">Order notes (optional)</label><textarea id="orderNotes" name="orderNotes" rows={3} maxLength={1000} /></div>
-        {!signedIn && <div className="form-field"><label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontWeight: 400 }}><input type="checkbox" name="guestCreateAccount" style={{ width: 20, height: 20, marginTop: 2 }} /><span><strong>Create account after purchase</strong><br /><small>We&apos;ll email you a link to set a password. Your orders will be saved to your new account.</small></span></label></div>}
-        <fieldset className="form-field checkout-payment-methods"><legend>Select payment method</legend>
-          {!availableOptions.length && <p className="form-error" role="alert">Online payment is temporarily unavailable. Please try again later.</p>}
+        <div className="form-field"><label htmlFor="orderNotes">{t("Order notes (optional)")}</label><textarea id="orderNotes" name="orderNotes" rows={3} maxLength={1000} /></div>
+        {!signedIn && <div className="form-field"><label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontWeight: 400 }}><input type="checkbox" name="guestCreateAccount" style={{ width: 20, height: 20, marginTop: 2 }} /><span><strong>{t("Create account after purchase")}</strong><br /><small>{t("We'll email you a link to set a password. Your orders will be saved to your new account.")}</small></span></label></div>}
+        <fieldset className="form-field checkout-payment-methods"><legend>{t("Select payment method")}</legend>
+          {!availableOptions.length && <p className="form-error" role="alert">{t("Online payment is temporarily unavailable. Please try again later.")}</p>}
           {paypalConfigured && paypalAvailability.status === "ready" && !paypalAvailability.paypal && <p className="notice" role="status">{PAYPAL_UNAVAILABLE_MESSAGE}</p>}
           <div className="checkout-payment-options">
             {availableOptions.map((option) => <label key={option.value} className={`checkout-payment-option${paymentMethod === option.value ? " is-selected" : ""}`}>
               <input type="radio" name="paymentMethodChoice" value={option.value} checked={paymentMethod === option.value} onChange={() => { setPaymentMethod(option.value); setError(""); setNotice(""); }} />
               <span className="checkout-payment-text">
-                <strong>{option.label}</strong>
-                <small>{option.hint}</small>
+                <strong>{t(option.label)}</strong>
+                <small>{t(option.hint)}</small>
               </span>
               <PaymentMethodMark method={option.value} />
             </label>)}
@@ -365,43 +368,43 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
               onCancelled={() => { setNotice("Payment was cancelled. Your items were returned to your bag — you can try again or pick another method."); void requestQuote(); }}
               onError={(message) => { setError(message); void requestQuote(); }}
             />
-            : <button className="button-primary" type="button" disabled>{quote.status === "loading" ? "Calculating shipping…" : "Enter a deliverable address to continue"}</button>
-          : <button className="button-primary" disabled={submitting || quote.status !== "ready" || !availableOptions.some((option) => option.value === paymentMethod)}>{submitting ? "Preparing checkout…" : paymentMethod === "STRIPE" ? "Continue to secure card payment" : "Place cash-on-delivery order"}</button>}
+            : <button className="button-primary" type="button" disabled>{quote.status === "loading" ? t("Calculating shipping…") : t("Enter a deliverable address to continue")}</button>
+          : <button className="button-primary" disabled={submitting || quote.status !== "ready" || !availableOptions.some((option) => option.value === paymentMethod)}>{submitting ? t("Preparing checkout…") : paymentMethod === "STRIPE" ? t("Continue to secure card payment") : t("Place cash-on-delivery order")}</button>}
       </form>
       <aside className="summary-card">
-        <h2>Your order</h2>
+        <h2>{t("Your order")}</h2>
         {items.map((item) => {
           const option = item.product.variantInventory?.find((variant) => variant.id === item.variant);
           const unitPrice = item.product.price + (option?.priceAdjustment ?? 0);
           return <div className="summary-line" key={`${item.product.id}:${item.variant ?? ""}`} style={{ alignItems: "flex-start" }}>
             <span style={{ display: "grid", gap: "0.25rem" }}>
-              <span>{item.product.name} × {item.quantity}</span>
-              {freeShippingIds.has(item.product.id) && <ShippingIncludedBadge label="Free Shipping" />}
-              {blockedIds.has(item.product.id) && <small style={{ color: "#b42318", fontWeight: 600 }}>Cannot be shipped. Contact the seller or remove it from your bag.</small>}
-              {paypalConfigured && paypalUnsupportedIds.has(item.product.id) && <small style={{ color: "#6b7280" }}>Seller does not accept PayPal</small>}
+              <span>{item.product.name} × {t.num(item.quantity)}</span>
+              {freeShippingIds.has(item.product.id) && <ShippingIncludedBadge label={t("Free Shipping")} />}
+              {blockedIds.has(item.product.id) && <small style={{ color: "#b42318", fontWeight: 600 }}>{t("Cannot be shipped. Contact the seller or remove it from your bag.")}</small>}
+              {paypalConfigured && paypalUnsupportedIds.has(item.product.id) && <small style={{ color: "#6b7280" }}>{t("Seller does not accept PayPal")}</small>}
             </span>
-            <strong>{formatCurrency(unitPrice * item.quantity)}</strong>
+            <strong>{t.money(unitPrice * item.quantity)}</strong>
           </div>;
         })}
         <hr />
-        <div className="summary-line"><span>Subtotal</span><strong>{formatCurrency(subtotal)}</strong></div>
+        <div className="summary-line"><span>{t("Subtotal")}</span><strong>{t.money(subtotal)}</strong></div>
         <div className="summary-line">
-          <span>Shipping</span>
+          <span>{t("Shipping")}</span>
           <strong aria-live="polite">
-            {quote.status === "loading" ? "Calculating…"
-              : quote.status === "ready" ? (quote.shipping > 0 ? formatCurrency(quote.shipping) : "Free")
-              : quote.status === "address" ? "Enter address"
-              : "Unavailable"}
+            {quote.status === "loading" ? t("Calculating…")
+              : quote.status === "ready" ? (quote.shipping > 0 ? t.money(quote.shipping) : t("Free"))
+              : quote.status === "address" ? t("Enter address")
+              : t("Unavailable")}
           </strong>
         </div>
-        {(quote.status === "address" || quote.status === "error") && <p role="alert" className="form-error" style={{ marginTop: 0 }}>{quote.message}</p>}
-        {tax > 0 && <div className="summary-line"><span>Tax</span><strong>{formatCurrency(tax)}</strong></div>}
-        <div className="summary-line summary-total"><span>Order Total</span><strong>{quote.status === "ready" ? formatCurrency(total) : "—"}</strong></div>
+        {(quote.status === "address" || quote.status === "error") && <p role="alert" className="form-error" style={{ marginTop: 0 }}>{t(quote.message)}</p>}
+        {tax > 0 && <div className="summary-line"><span>{t("Tax")}</span><strong>{t.money(tax)}</strong></div>}
+        <div className="summary-line summary-total"><span>{t("Order Total")}</span><strong>{quote.status === "ready" ? t.money(total) : "—"}</strong></div>
         <div className="notice">{paymentMethod === "STRIPE"
-          ? "Your order is held for up to one hour while you complete secure Stripe Checkout."
+          ? t("Your order is held for up to one hour while you complete secure Stripe Checkout.")
           : isWallet(paymentMethod)
             ? `Your order is confirmed only after ${walletName[paymentMethod]} approves the payment.`
-            : "Your order is reserved after successful placement."}</div>
+            : t("Your order is reserved after successful placement.")}</div>
       </aside>
     </div>
   </main>;

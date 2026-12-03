@@ -10,6 +10,8 @@ import { audienceMembers, AUDIENCES, type Audience } from "@/lib/audiences";
 import { createMarketingUnsubscribeToken } from "@/lib/marketing-unsubscribe";
 import { sendMarketingEmail } from "@/lib/marketing-resend";
 import { pushToSubscribers, pushToUser } from "@/lib/push";
+import { createTranslator, type Translate } from "@/lib/i18n/translate";
+import { emailFont, emailLang, emailTranslator } from "@/lib/i18n/email";
 
 export const CAMPAIGN_CHANNELS = ["EMAIL", "PUSH", "BOTH"] as const;
 export const CAMPAIGN_FREQUENCIES = ["ONCE", "DAILY", "WEEKLY", "BIWEEKLY", "MONTHLY"] as const;
@@ -36,7 +38,7 @@ function trackedUrl(base: URL, url: string | null | undefined, campaignId: strin
   return target.toString();
 }
 
-function emailContent(base: URL, campaign: { id: string; subject: string; body: string; ctaLabel: string | null; ctaUrl: string | null }, userId: string, email: string) {
+function emailContent(base: URL, campaign: { id: string; subject: string; body: string; ctaLabel: string | null; ctaUrl: string | null }, userId: string, email: string, t: Translate = createTranslator("en")) {
   const token = createMarketingUnsubscribeToken(userId, email);
   const unsubscribePage = new URL("/unsubscribe", base);
   unsubscribePage.searchParams.set("token", token);
@@ -48,8 +50,8 @@ function emailContent(base: URL, campaign: { id: string; subject: string; body: 
   return {
     subject: campaign.subject,
     unsubscribeUrl: oneClick.toString(),
-    text: `${paragraphs.join("\n\n")}\n\n${campaign.ctaLabel ?? "Shop now"}: ${cta}\n\nManage preferences: ${preferences}\nUnsubscribe: ${unsubscribePage}`,
-    html: `<div style="font-family:Arial,sans-serif;max-width:560px">${paragraphs.map((part) => `<p>${escapeHtml(part).replace(/\n/g, "<br/>")}</p>`).join("")}<p style="margin:20px 0"><a href="${escapeHtml(cta)}" style="background:#0f6b46;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">${escapeHtml(campaign.ctaLabel ?? "Shop now")}</a></p><p style="font-size:12px;color:#666">You receive this because you have a GramerBazaar account and marketing emails are on. <a href="${escapeHtml(preferences)}">Manage preferences</a> · <a href="${escapeHtml(unsubscribePage.toString())}">Unsubscribe</a></p></div>`
+    text: `${paragraphs.join("\n\n")}\n\n${campaign.ctaLabel ?? t("Shop now")}: ${cta}\n\n${t("Manage preferences")}: ${preferences}\n${t("Unsubscribe")}: ${unsubscribePage}`,
+    html: `<div lang="${emailLang(t)}" style="font-family:${emailFont(t)};max-width:560px">${paragraphs.map((part) => `<p>${escapeHtml(part).replace(/\n/g, "<br/>")}</p>`).join("")}<p style="margin:20px 0"><a href="${escapeHtml(cta)}" style="background:#0f6b46;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">${escapeHtml(campaign.ctaLabel ?? t("Shop now"))}</a></p><p style="font-size:12px;color:#666">${t("You receive this because you have a GramerBazaar account and marketing emails are on.")} <a href="${escapeHtml(preferences)}">${t("Manage preferences")}</a> · <a href="${escapeHtml(unsubscribePage.toString())}">${t("Unsubscribe")}</a></p></div>`
   };
 }
 
@@ -99,7 +101,7 @@ export async function processCampaign(campaignId: string, budget = 200) {
               create: { userId: member.userId, campaign: `CAMPAIGN:${campaign.id}`, deduplicationKey, recipientEmail: member.email },
               update: {}
             });
-            const providerEmailId = await sendMarketingEmail({ ...emailContent(base, campaign, member.userId, member.email), to: member.email, idempotencyKey: deduplicationKey.slice(0, 256), marketingEmailId: record.id });
+            const providerEmailId = await sendMarketingEmail({ ...emailContent(base, campaign, member.userId, member.email, await emailTranslator(member.email)), to: member.email, idempotencyKey: deduplicationKey.slice(0, 256), marketingEmailId: record.id });
             await prisma.marketingEmail.update({ where: { id: record.id }, data: { providerEmailId, acceptedAt: new Date() } }).catch(() => undefined);
             emailsSent++;
           } catch (error) {

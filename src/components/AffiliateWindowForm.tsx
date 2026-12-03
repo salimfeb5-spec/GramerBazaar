@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 /** Admin → Affiliates: how many days after a click an order still credits the affiliate (1–90). */
 export function AffiliateWindowForm({ initialDays }: { initialDays: number }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [days, setDays] = useState(String(initialDays));
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
@@ -34,13 +36,13 @@ export function AffiliateWindowForm({ initialDays }: { initialDays: number }) {
   }
 
   return <form className="portal-card" onSubmit={(event) => void save(event)} style={{ display: "grid", gap: 8, maxWidth: 520 }}>
-    <h2>Attribution window</h2>
-    <label htmlFor="affiliate-window">Days after a click that an order still credits the affiliate</label>
+    <h2>{t("Attribution window")}</h2>
+    <label htmlFor="affiliate-window">{t("Days after a click that an order still credits the affiliate")}</label>
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
       <input id="affiliate-window" type="number" min={1} max={90} step={1} required value={days} onChange={(event) => setDays(event.target.value)} style={{ width: 110 }} />
-      <button className="button-primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+      <button className="button-primary" type="submit" disabled={busy}>{busy ? t("Saving…") : t("Save")}</button>
     </div>
-    <small>Applies to new clicks. Existing click cookies keep the window they were given.</small>
+    <small>{t("Applies to new clicks. Existing click cookies keep the window they were given.")}</small>
     {status && <p className={status.ok ? "form-success" : "form-error"} role={status.ok ? "status" : "alert"}>{status.text}</p>}
   </form>;
 }

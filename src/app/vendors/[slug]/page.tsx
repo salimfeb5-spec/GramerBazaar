@@ -9,10 +9,14 @@ import { absoluteUrl, breadcrumbLd, pageMetadata, siteName, snippet } from "@/li
 import { variantAttributes } from "@/lib/product-variants";
 import { productDescriptionText } from "@/lib/rich-text";
 import { promoBadgeLabel } from "@/lib/promo-badge";
+import { getT } from "@/lib/i18n/server";
+import { localizeMetadata } from "@/lib/seo";
+import { getLocale } from "@/lib/i18n/server";
+import { createTranslator } from "@/lib/i18n/translate";
 
 type VendorRouteProps = { params: Promise<{ slug: string }> };
 
-export async function generateMetadata({ params }: VendorRouteProps): Promise<Metadata> {
+async function baseGenerateMetadata({ params }: VendorRouteProps): Promise<Metadata> {
   const { slug } = await params;
   const vendor = await prisma.vendor.findFirst({
     where: { slug, isApproved: true },
@@ -27,7 +31,13 @@ export async function generateMetadata({ params }: VendorRouteProps): Promise<Me
     absoluteTitle: true
   });
 }
+
+export async function generateMetadata(props: VendorRouteProps): Promise<Metadata> {
+  const locale = await getLocale();
+  return localizeMetadata(await baseGenerateMetadata(props), createTranslator(locale), locale);
+}
 export default async function VendorStorePage({ params }: VendorRouteProps) {
+  const t = await getT();
   const { slug } = await params;
   const vendor = await prisma.vendor.findFirst({
     where: { slug, isApproved: true },
@@ -86,12 +96,12 @@ export default async function VendorStorePage({ params }: VendorRouteProps) {
   const crumbs = breadcrumbLd([{ name: "Home", path: "/" }, { name: "Shops", path: "/vendors" }, { name: vendor.name, path: vendorPath }]);
   return <main className="subpage">
     <JsonLd data={[vendorSchema, crumbs]} />
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Independent maker shop</span>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Independent maker shop")}</span>
     <VendorLogo name={vendor.name} src={vendorLogoUrl(vendor.slug, vendor.user.imageType, vendor.user.updatedAt)} size={72} />
     <h1>{vendor.name}</h1>
     {vendor.description && <p className="subpage-lead">{vendor.description}</p>}
-    <h2 style={{ marginTop: 32 }}>Finds from this shop</h2>
-    {!vendor.products.length ? <div className="empty-state">This shop is getting its next finds ready.</div> :
+    <h2 style={{ marginTop: 32 }}>{t("Finds from this shop")}</h2>
+    {!vendor.products.length ? <div className="empty-state">{t("This shop is getting its next finds ready.")}</div> :
       <div className="product-grid" style={{ marginTop: 16 }}>{vendor.products.map((product) => <ProductCard key={product.id} product={{
         id: product.id,
         name: product.name,

@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
-import { MARKET_LOCALE, MARKET_TIMEZONE } from "@/lib/market";
-import { formatCurrency } from "@/lib/currency";
+import { EMAIL_LOGO_URL } from "@/lib/email-layout";
+import { emailFont, emailLang, emailTranslator } from "@/lib/i18n/email";
 
 export function isEmailDeliveryConfigured() {
   const port = Number(process.env.SMTP_PORT);
@@ -36,12 +36,13 @@ function getTransport() {
 export async function sendAccountEmail(to: string, subject: string, actionUrl: string, action: string) {
   const from = process.env.SMTP_FROM;
   if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
+  const t = await emailTranslator(to);
   await getTransport().sendMail({
     from,
     to,
-    subject,
-    text: `${action}\n\nContinue securely: ${actionUrl}\n\nIf you did not request this, you can ignore this email.`,
-    html: `<p>${action}</p><p><a href="${actionUrl}">Continue securely</a></p><p>If you did not request this, you can ignore this email.</p>`
+    subject: t(subject),
+    text: `${t(action)}\n\n${t("Continue securely")}: ${actionUrl}\n\n${t("If you did not request this, you can ignore this email.")}`,
+    html: `<div lang="${emailLang(t)}" style="font-family:${emailFont(t)}"><p>${t(action)}</p><p><a href="${actionUrl}">${t("Continue securely")}</a></p><p>${t("If you did not request this, you can ignore this email.")}</p></div>`
   });
 }
 
@@ -57,12 +58,16 @@ export async function sendSmtpEmail(input: { to: string; subject: string; html: 
 export async function sendSecurityCodeEmail(to: string, code: string, purpose: string, minutes: number) {
   const from = process.env.SMTP_FROM;
   if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
+  const t = await emailTranslator(to);
+  const usage = t("Use it to {purpose}. It expires in {minutes} minutes and can be used once.", { purpose: t(purpose), minutes });
+  const warning = t("Never share this code. GramerBazaar staff will never ask for it. If you did not request it, change your password.");
   await getTransport().sendMail({
     from,
     to,
-    subject: `${code} is your GramerBazaar security code`,
-    text: `Your GramerBazaar security code is ${code}\n\nUse it to ${purpose}. It expires in ${minutes} minutes and can be used once.\n\nNever share this code. GramerBazaar staff will never ask for it. If you did not request it, change your password.`,
-    html: `<p>Your GramerBazaar security code is</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>Use it to ${purpose}. It expires in ${minutes} minutes and can be used once.</p><p>Never share this code. GramerBazaar staff will never ask for it. If you did not request it, change your password.</p>`
+    // The code itself stays in Latin digits so it can be typed into the form on any keyboard.
+    subject: t("{code} is your GramerBazaar security code", { code: `${code}\u200B` }).replace("\u200B", ""),
+    text: `${t("Your GramerBazaar security code is")} ${code}\n\n${usage}\n\n${warning}`,
+    html: `<div lang="${emailLang(t)}" style="font-family:${emailFont(t)}"><p>${t("Your GramerBazaar security code is")}</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>${usage}</p><p>${warning}</p></div>`
   });
 }
 
@@ -70,12 +75,14 @@ export async function sendSecurityCodeEmail(to: string, code: string, purpose: s
 export async function sendSecurityAlertEmail(to: string, subject: string, message: string) {
   const from = process.env.SMTP_FROM;
   if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
+  const t = await emailTranslator(to);
+  const advice = t("If this was not you, change your password and remove unknown devices in Settings → Security.");
   await getTransport().sendMail({
     from,
     to,
-    subject,
-    text: `${message}\n\nIf this was not you, change your password and remove unknown devices in Settings → Security.`,
-    html: `<p>${message.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`)}</p><p>If this was not you, change your password and remove unknown devices in Settings → Security.</p>`
+    subject: t(subject),
+    text: `${t(message)}\n\n${advice}`,
+    html: `<div lang="${emailLang(t)}" style="font-family:${emailFont(t)}"><p>${t(message).replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`)}</p><p>${advice}</p></div>`
   });
 }
 
@@ -90,22 +97,24 @@ export async function sendVendorOrderEmail(
   const baseUrl = process.env.NEXTAUTH_URL;
   if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
   if (!baseUrl) throw new Error("NEXTAUTH_URL must be configured to send order emails.");
-  const lines = items.map(({ productName, quantity }) => `${productName} — Quantity: ${quantity}`);
+  const t = await emailTranslator(to);
+  const lines = items.map(({ productName, quantity }) => `${productName} — ${t("Quantity")}: ${t.num(quantity)}`);
   const totalQuantity = items.reduce((total, item) => total + item.quantity, 0);
   const dashboardUrl = new URL("/vendor/orders", baseUrl).toString();
-  const date = orderDate.toLocaleString(MARKET_LOCALE, { timeZone: MARKET_TIMEZONE, dateStyle: "medium", timeStyle: "short" });
+  const date = t.date(orderDate, { dateStyle: "medium", timeStyle: "short" });
+  const opening = paid ? t("You have received a new order. Payment is confirmed.") : t("You have received a new order.");
   const text = [
-    paid ? "You have received a new order. Payment is confirmed." : "You have received a new order.",
+    opening,
     "",
-    `Order Number: ${orderNumber}`,
+    `${t("Order Number")}: ${orderNumber}`,
     "",
-    "Products:",
+    `${t("Products")}:`,
     ...lines,
     "",
-    `Total Quantity: ${totalQuantity}`,
-    `Order Date: ${date} UTC`,
+    `${t("Total Quantity")}: ${t.num(totalQuantity)}`,
+    `${t("Order Date")}: ${date} ${t("(Bangladesh time)")}`,
     "",
-    `Please log in to your Vendor Dashboard to manage this order: ${dashboardUrl}`
+    `${t("Please log in to your Vendor Dashboard to manage this order")}: ${dashboardUrl}`
   ].join("\n");
   const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
@@ -117,9 +126,9 @@ export async function sendVendorOrderEmail(
   await getTransport().sendMail({
     from,
     to,
-    subject: paid ? `New Paid Order ${orderNumber} - GramerBazaar` : "New Order Received - GramerBazaar",
+    subject: paid ? t("New Paid Order {orderNumber} - GramerBazaar", { orderNumber }) : t("New Order Received - GramerBazaar"),
     text,
-    html: `<p>You have received a new order.${paid ? " Payment is confirmed." : ""}</p><p><strong>Order Number:</strong> ${escapeHtml(orderNumber)}</p><p><strong>Products:</strong></p><ul>${items.map((item) => `<li>${escapeHtml(item.productName)} — Quantity: ${item.quantity}</li>`).join("")}</ul><p><strong>Total Quantity:</strong> ${totalQuantity}<br><strong>Order Date:</strong> ${escapeHtml(date)} UTC</p><p>Please <a href="${escapeHtml(dashboardUrl)}">log in to your Vendor Dashboard</a> to manage this order.</p>`
+    html: `<div lang="${emailLang(t)}" style="font-family:${emailFont(t)}"><p>${escapeHtml(opening)}</p><p><strong>${t("Order Number")}:</strong> ${escapeHtml(orderNumber)}</p><p><strong>${t("Products")}:</strong></p><ul>${items.map((item) => `<li>${escapeHtml(item.productName)} — ${t("Quantity")}: ${t.num(item.quantity)}</li>`).join("")}</ul><p><strong>${t("Total Quantity")}:</strong> ${t.num(totalQuantity)}<br><strong>${t("Order Date")}:</strong> ${escapeHtml(date)} ${t("(Bangladesh time)")}</p><p><a href="${escapeHtml(dashboardUrl)}">${t("Log in to your Vendor Dashboard")}</a> ${t("to manage this order.")}</p></div>`
   });
 }
 
@@ -127,13 +136,17 @@ export async function sendVendorOrderEmail(
 export async function sendVendorEventEmail(input: { to: string; subject: string; intro: string; orderNumber: string; detail?: string; actionUrl: string | null; actionLabel?: string }) {
   const from = process.env.SMTP_FROM;
   if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
+  const t = await emailTranslator(input.to);
   const escape = (value: string) => value.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+  const intro = t(input.intro);
+  const detail = input.detail ? t(input.detail) : "";
+  const actionLabel = t(input.actionLabel ?? "Open in your Vendor Dashboard");
   await getTransport().sendMail({
     from,
     to: input.to,
-    subject: input.subject,
-    text: [input.intro, ...(input.orderNumber ? ["", `Order Number: ${input.orderNumber}`] : []), ...(input.detail ? ["", input.detail] : []), ...(input.actionUrl ? ["", `${input.actionLabel ?? "Open in your Vendor Dashboard"}: ${input.actionUrl}`] : [])].join("\n"),
-    html: `<p>${escape(input.intro)}</p>${input.orderNumber ? `<p><strong>Order Number:</strong> ${escape(input.orderNumber)}</p>` : ""}${input.detail ? `<p>${escape(input.detail)}</p>` : ""}${input.actionUrl ? `<p><a href="${escape(input.actionUrl)}">${escape(input.actionLabel ?? "Open in your Vendor Dashboard")}</a></p>` : ""}`
+    subject: t(input.subject),
+    text: [intro, ...(input.orderNumber ? ["", `${t("Order Number")}: ${input.orderNumber}`] : []), ...(detail ? ["", detail] : []), ...(input.actionUrl ? ["", `${actionLabel}: ${input.actionUrl}`] : [])].join("\n"),
+    html: `<div lang="${emailLang(t)}" style="font-family:${emailFont(t)}"><p>${escape(intro)}</p>${input.orderNumber ? `<p><strong>${t("Order Number")}:</strong> ${escape(input.orderNumber)}</p>` : ""}${detail ? `<p>${escape(detail)}</p>` : ""}${input.actionUrl ? `<p><a href="${escape(input.actionUrl)}">${escape(actionLabel)}</a></p>` : ""}</div>`
   });
 }
 
@@ -154,19 +167,21 @@ export async function sendCustomerOrderConfirmationEmail(input: {
   const baseUrl = process.env.NEXTAUTH_URL;
   if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
   if (!baseUrl) throw new Error("NEXTAUTH_URL must be configured to send order emails.");
+  const t = await emailTranslator(input.to);
 
+  // Bangladesh working week: Friday is the weekly holiday.
   const addBusinessDays = (date: Date, count: number) => {
     const result = new Date(date);
     let remaining = 0;
     while (remaining < count) {
       result.setDate(result.getDate() + 1);
-      if (result.getDay() !== 0 && result.getDay() !== 6) remaining += 1;
+      if (result.getDay() !== 5) remaining += 1;
     }
     return result;
   };
-  const dateFormatter = new Intl.DateTimeFormat(MARKET_LOCALE, { timeZone: MARKET_TIMEZONE, month: "short", day: "numeric", year: "numeric" });
-  const estimate = `${dateFormatter.format(addBusinessDays(input.orderDate, 5))} – ${dateFormatter.format(addBusinessDays(input.orderDate, 7))}`;
-  const currencyFormatter = { format: (value: number) => formatCurrency(value, input.currency) };
+  const dateOptions: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" };
+  const estimate = `${t.date(addBusinessDays(input.orderDate, 5), dateOptions)} – ${t.date(addBusinessDays(input.orderDate, 7), dateOptions)}`;
+  const money = (value: number) => t.money(value, input.currency);
   const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
     "&": "&amp;",
     "<": "&lt;",
@@ -174,58 +189,61 @@ export async function sendCustomerOrderConfirmationEmail(input: {
     "\"": "&quot;",
     "'": "&#39;"
   })[character]!);
-  const productLines = input.items.map((item) => `${item.productName} × ${item.quantity} — ${currencyFormatter.format(item.unitPrice * item.quantity)}`);
+  const viewLabel = input.isGuest ? t("View and track your order") : t("View your orders");
+  const orderUrl = new URL(input.orderPath ?? "/orders", baseUrl).toString();
+  const font = emailFont(t);
+  const productLines = input.items.map((item) => `${item.productName} × ${t.num(item.quantity)} — ${money(item.unitPrice * item.quantity)}`);
   const text = [
-    `Hi ${input.customerName},`,
+    t("Hi {name},", { name: input.customerName }),
     "",
-    `Thank you for your order ${input.orderNumber}.`,
+    t("Thank you for your order {orderNumber}.", { orderNumber: input.orderNumber }),
     "",
     ...productLines,
     "",
-    `Total: ${currencyFormatter.format(input.total)}`,
-    `Shipping address: ${input.shippingAddress.join(", ")}`,
-    `Estimated delivery: ${estimate}`,
+    `${t("Total")}: ${money(input.total)}`,
+    `${t("Shipping address")}: ${input.shippingAddress.join(", ")}`,
+    `${t("Estimated delivery")}: ${estimate}`,
     "",
-    `${input.isGuest ? "View and track your order" : "View your orders"}: ${new URL(input.orderPath ?? "/orders", baseUrl).toString()}`
+    `${viewLabel}: ${orderUrl}`
   ].join("\n");
   const productRows = input.items.map((item) => `
     <tr>
       <td style="padding:12px 8px;border-bottom:1px solid #e8edf1;color:#263746;font-size:14px;line-height:1.45;">${escapeHtml(item.productName)}</td>
-      <td style="padding:12px 8px;border-bottom:1px solid #e8edf1;color:#536575;font-size:14px;text-align:center;white-space:nowrap;">${item.quantity}</td>
-      <td style="padding:12px 8px;border-bottom:1px solid #e8edf1;color:#263746;font-size:14px;text-align:right;white-space:nowrap;">${escapeHtml(currencyFormatter.format(item.unitPrice * item.quantity))}</td>
+      <td style="padding:12px 8px;border-bottom:1px solid #e8edf1;color:#536575;font-size:14px;text-align:center;white-space:nowrap;">${t.num(item.quantity)}</td>
+      <td style="padding:12px 8px;border-bottom:1px solid #e8edf1;color:#263746;font-size:14px;text-align:right;white-space:nowrap;">${escapeHtml(money(item.unitPrice * item.quantity))}</td>
     </tr>`).join("");
   const addressLines = input.shippingAddress.map((line) => `<div style="font-size:14px;line-height:1.6;color:#33495a;">${escapeHtml(line)}</div>`).join("");
   const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Order confirmed</title></head>
-<body style="margin:0;padding:0;background:#f3f6f8;font-family:Arial,Helvetica,sans-serif;color:#203344;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your GramerBazaar order ${escapeHtml(input.orderNumber)} is confirmed.</div>
+<html lang="${emailLang(t)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${t("Order confirmed")}</title></head>
+<body style="margin:0;padding:0;background:#f3f6f8;font-family:${font};color:#203344;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(t("Your GramerBazaar order {orderNumber} is confirmed.", { orderNumber: input.orderNumber }))}</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f6f8;padding:24px 12px;"><tr><td align="center">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;background:#ffffff;border:1px solid #e5ebef;border-radius:14px;overflow:hidden;">
-      <tr><td style="padding:26px 28px;background:#0a4266;color:#ffffff;">
-        <div style="font-size:13px;font-weight:700;letter-spacing:.08em;">GRAMERBAZAAR</div>
-        <h1 style="margin:12px 0 4px;font-size:25px;line-height:1.25;">Your order is confirmed</h1>
-        <p style="margin:0;color:#dcecf4;font-size:14px;">Thank you, ${escapeHtml(input.customerName)}. We’re getting your order ready.</p>
+<tr><td align="center" style="padding:18px 28px 10px;background:#ffffff;"><img src="${EMAIL_LOGO_URL}" width="200" alt="GramerBazaar" style="display:block;border:0;width:200px;max-width:100%;height:auto;"></td></tr>
+      <tr><td style="padding:22px 28px;background:#006a4e;color:#ffffff;">
+        <h1 style="margin:12px 0 4px;font-size:25px;line-height:1.25;">${t("Your order is confirmed")}</h1>
+        <p style="margin:0;color:#e3f4ec;font-size:14px;">${escapeHtml(t("Thank you, {name}. We’re getting your order ready.", { name: input.customerName }))}</p>
       </td></tr>
       <tr><td style="padding:24px 28px;">
-        <p style="margin:0 0 6px;color:#667987;font-size:12px;font-weight:700;letter-spacing:.08em;">ORDER NUMBER</p>
+        <p style="margin:0 0 6px;color:#667987;font-size:12px;font-weight:700;letter-spacing:.08em;">${t("ORDER NUMBER")}</p>
         <p style="margin:0 0 22px;color:#173c56;font-size:20px;font-weight:700;overflow-wrap:anywhere;">${escapeHtml(input.orderNumber)}</p>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-          <thead><tr><th align="left" style="padding:8px;color:#667987;font-size:11px;letter-spacing:.06em;">PRODUCT</th><th align="center" style="padding:8px;color:#667987;font-size:11px;letter-spacing:.06em;">QTY</th><th align="right" style="padding:8px;color:#667987;font-size:11px;letter-spacing:.06em;">AMOUNT</th></tr></thead>
+          <thead><tr><th align="left" style="padding:8px;color:#667987;font-size:11px;letter-spacing:.06em;">${t("PRODUCT")}</th><th align="center" style="padding:8px;color:#667987;font-size:11px;letter-spacing:.06em;">${t("QTY")}</th><th align="right" style="padding:8px;color:#667987;font-size:11px;letter-spacing:.06em;">${t("AMOUNT")}</th></tr></thead>
           <tbody>${productRows}</tbody>
         </table>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="right" style="padding:18px 8px 22px;color:#203344;font-size:17px;font-weight:700;">Total&nbsp; ${escapeHtml(currencyFormatter.format(input.total))}</td></tr></table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="right" style="padding:18px 8px 22px;color:#203344;font-size:17px;font-weight:700;">${t("Total")}&nbsp; ${escapeHtml(money(input.total))}</td></tr></table>
         <div style="margin:0 0 16px;padding:16px;border-radius:10px;background:#f0f8fb;">
-          <p style="margin:0 0 7px;color:#0a4266;font-size:12px;font-weight:700;letter-spacing:.06em;">SHIPPING ADDRESS</p>
+          <p style="margin:0 0 7px;color:#0a4266;font-size:12px;font-weight:700;letter-spacing:.06em;">${t("SHIPPING ADDRESS")}</p>
           ${addressLines}
         </div>
         <div style="margin:0 0 22px;padding:16px;border:1px solid #dcebe1;border-radius:10px;background:#f3faf5;">
-          <p style="margin:0 0 5px;color:#537260;font-size:12px;font-weight:700;letter-spacing:.06em;">ESTIMATED DELIVERY</p>
+          <p style="margin:0 0 5px;color:#537260;font-size:12px;font-weight:700;letter-spacing:.06em;">${t("ESTIMATED DELIVERY")}</p>
           <p style="margin:0;color:#244b35;font-size:16px;font-weight:700;">${escapeHtml(estimate)}</p>
-          <p style="margin:5px 0 0;color:#63786a;font-size:12px;">Estimated 5–7 business days; delivery timing may vary by seller and destination.</p>
+          <p style="margin:5px 0 0;color:#63786a;font-size:12px;">${t("Estimated 5–7 working days; delivery timing may vary by seller and destination.")}</p>
         </div>
-        <a href="${escapeHtml(new URL(input.orderPath ?? "/orders", baseUrl).toString())}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#0a4266;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">${input.isGuest ? "View and track your order" : "View your orders"}</a>
+        <a href="${escapeHtml(orderUrl)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#006a4e;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">${viewLabel}</a>
       </td></tr>
-      <tr><td style="padding:18px 28px;border-top:1px solid #e8edf1;color:#74838d;font-size:12px;line-height:1.5;">GramerBazaar · Bangladesh's online village marketplace.</td></tr>
+      <tr><td style="padding:18px 28px;border-top:1px solid #e8edf1;color:#74838d;font-size:12px;line-height:1.5;">${t("GramerBazaar · Bangladesh's online village marketplace.")}</td></tr>
     </table>
   </td></tr></table>
 </body></html>`;
@@ -233,7 +251,7 @@ export async function sendCustomerOrderConfirmationEmail(input: {
   await getTransport().sendMail({
     from,
     to: input.to,
-    subject: `Order confirmed - ${input.orderNumber} - GramerBazaar`,
+    subject: t("Order confirmed - {orderNumber} - GramerBazaar", { orderNumber: input.orderNumber }),
     text,
     html
   });
@@ -247,6 +265,7 @@ const escapeHtmlText = (value: string) => value.replace(/[&<>"']/g, (character) 
   "'": "&#39;"
 })[character]!);
 
+/** Branded email in the recipient's language. Labels and fixed text are English keys translated here. */
 async function sendBrandedEmail(input: {
   to: string | string[];
   subject: string;
@@ -259,32 +278,38 @@ async function sendBrandedEmail(input: {
 }) {
   const from = process.env.SMTP_FROM;
   if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
-  const rows = input.rows.map(([label, value]) => `
+  const t = await emailTranslator(input.to);
+  const heading = t(input.heading);
+  const intro = t(input.intro);
+  const subject = t(input.subject);
+  const translatedRows = input.rows.map(([label, value]) => [t(label), value] as const);
+  const rows = translatedRows.map(([label, value]) => `
     <tr>
-      <td style="padding:9px 8px;border-bottom:1px solid #e8edf1;color:#667987;font-size:12px;font-weight:700;letter-spacing:.04em;vertical-align:top;width:38%;">${escapeHtmlText(label.toUpperCase())}</td>
+      <td style="padding:9px 8px;border-bottom:1px solid #e8edf1;color:#667987;font-size:12px;font-weight:700;letter-spacing:.04em;vertical-align:top;width:38%;">${escapeHtmlText(t.locale === "bn" ? label : label.toUpperCase())}</td>
       <td style="padding:9px 8px;border-bottom:1px solid #e8edf1;color:#203344;font-size:14px;overflow-wrap:anywhere;">${escapeHtmlText(value)}</td>
     </tr>`).join("");
-  const text = [input.heading, "", input.intro, "", ...input.rows.map(([label, value]) => `${label}: ${value}`), ...(input.body ? ["", input.body] : []), ...(input.button ? ["", `${input.button.label}: ${input.button.href}`] : [])].join("\n");
+  const buttonLabel = input.button ? t(input.button.label) : "";
+  const text = [heading, "", intro, "", ...translatedRows.map(([label, value]) => `${label}: ${value}`), ...(input.body ? ["", input.body] : []), ...(input.button ? ["", `${buttonLabel}: ${input.button.href}`] : [])].join("\n");
   const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtmlText(input.heading)}</title></head>
-<body style="margin:0;padding:0;background:#f3f6f8;font-family:Arial,Helvetica,sans-serif;color:#203344;">
+<html lang="${emailLang(t)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtmlText(heading)}</title></head>
+<body style="margin:0;padding:0;background:#f3f6f8;font-family:${emailFont(t)};color:#203344;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f6f8;padding:24px 12px;"><tr><td align="center">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;background:#ffffff;border:1px solid #e5ebef;border-radius:14px;overflow:hidden;">
-      <tr><td style="padding:26px 28px;background:#0a4266;color:#ffffff;">
-        <div style="font-size:13px;font-weight:700;letter-spacing:.08em;">GRAMERBAZAAR</div>
-        <h1 style="margin:12px 0 4px;font-size:24px;line-height:1.25;">${escapeHtmlText(input.heading)}</h1>
-        <p style="margin:0;color:#dcecf4;font-size:14px;">${escapeHtmlText(input.intro)}</p>
+<tr><td align="center" style="padding:18px 28px 10px;background:#ffffff;"><img src="${EMAIL_LOGO_URL}" width="200" alt="GramerBazaar" style="display:block;border:0;width:200px;max-width:100%;height:auto;"></td></tr>
+      <tr><td style="padding:22px 28px;background:#006a4e;color:#ffffff;">
+        <h1 style="margin:12px 0 4px;font-size:24px;line-height:1.25;">${escapeHtmlText(heading)}</h1>
+        <p style="margin:0;color:#e3f4ec;font-size:14px;">${escapeHtmlText(intro)}</p>
       </td></tr>
       <tr><td style="padding:24px 28px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>
         ${input.body ? `<div style="margin:18px 0;padding:16px;border-radius:10px;background:#f0f8fb;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtmlText(input.body)}</div>` : ""}
-        ${input.button ? `<p style="margin:22px 0 0;"><a href="${escapeHtmlText(input.button.href)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#0a4266;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">${escapeHtmlText(input.button.label)}</a></p>` : ""}
+        ${input.button ? `<p style="margin:22px 0 0;"><a href="${escapeHtmlText(input.button.href)}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#006a4e;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">${escapeHtmlText(buttonLabel)}</a></p>` : ""}
       </td></tr>
-      <tr><td style="padding:18px 28px;border-top:1px solid #e8edf1;color:#74838d;font-size:12px;">GramerBazaar · Bangladesh's online village marketplace.</td></tr>
+      <tr><td style="padding:18px 28px;border-top:1px solid #e8edf1;color:#74838d;font-size:12px;">${t("GramerBazaar · Bangladesh's online village marketplace.")}</td></tr>
     </table>
   </td></tr></table>
 </body></html>`;
-  await getTransport().sendMail({ from, to: input.to, subject: input.subject, text, html, replyTo: input.replyTo });
+  await getTransport().sendMail({ from, to: input.to, subject, text, html, replyTo: input.replyTo });
 }
 
 function appUrl(path: string) {
@@ -306,18 +331,19 @@ export async function sendShipmentUpdateEmail(input: {
   /** Guests: the signed guest order page. Default: /orders/<id>. */
   orderPath?: string;
 }) {
+  const t = await emailTranslator(input.to);
   await sendBrandedEmail({
     to: input.to,
-    subject: `${input.headline} - ${input.orderNumber} - GramerBazaar`,
+    subject: `${t(input.headline)} - ${input.orderNumber} - GramerBazaar`,
     heading: input.headline,
-    intro: `There is a shipment update for order ${input.orderNumber}.`,
+    intro: t("There is a shipment update for order {orderNumber}.", { orderNumber: input.orderNumber }),
     rows: [
       ["Order Number", input.orderNumber],
       ["Vendor", input.vendorName],
-      ["Carrier", input.carrier],
+      ["Carrier", t(input.carrier)],
       ["Tracking Number", input.trackingNumber],
-      ["Tracking Link", input.trackingUrl ?? "Not available"],
-      ["Shipment Status", input.status]
+      ["Tracking Link", input.trackingUrl ?? t("Not available")],
+      ["Shipment Status", t(input.status)]
     ],
     button: { label: "View Order", href: appUrl(input.orderPath ?? `/orders/${input.orderId}`) }
   });
@@ -334,18 +360,19 @@ export async function sendSupportTicketAdminEmail(input: {
   message: string;
   createdAt: Date;
 }) {
+  const t = await emailTranslator(input.to);
   await sendBrandedEmail({
     to: input.to,
-    subject: `New support ticket ${input.ticketNumber}: ${input.subject}`,
+    subject: t("New support ticket {ticketNumber}: {subject}", { ticketNumber: input.ticketNumber, subject: input.subject }),
     heading: "New support ticket",
-    intro: `${input.name} submitted a support request.`,
+    intro: t("{name} submitted a support request.", { name: input.name }),
     rows: [
       ["Ticket Number", input.ticketNumber],
       ["Customer Name", input.name],
       ["Email", input.email],
-      ["Category", input.category],
+      ["Category", t.status(input.category, t(input.category))],
       ["Subject", input.subject],
-      ["Created", input.createdAt.toUTCString()]
+      ["Created", t.date(input.createdAt, { dateStyle: "medium", timeStyle: "short" })]
     ],
     body: input.message,
     button: { label: "Open in Support Center", href: appUrl(`/admin/support/${input.ticketId}`) },
@@ -361,12 +388,13 @@ export async function sendSupportReplyEmail(input: {
   status: string;
   message: string;
 }) {
+  const t = await emailTranslator(input.to);
   await sendBrandedEmail({
     to: input.to,
     subject: `Re: ${input.subject} [${input.ticketNumber}]`,
     heading: "Support replied to your ticket",
-    intro: `Ticket ${input.ticketNumber} has a new response.`,
-    rows: [["Ticket Number", input.ticketNumber], ["Subject", input.subject], ["Status", input.status]],
+    intro: t("Ticket {ticketNumber} has a new response.", { ticketNumber: input.ticketNumber }),
+    rows: [["Ticket Number", input.ticketNumber], ["Subject", input.subject], ["Status", t.status(input.status, t(input.status))]],
     body: input.message,
     button: { label: "View Ticket", href: appUrl(`/support/${input.ticketId}`) }
   });

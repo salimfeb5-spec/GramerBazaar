@@ -18,11 +18,13 @@ test("guest order links", () => {
 });
 
 test("guest checkout requires name, email and phone; account creation defaults off", () => {
-  const ok = guestCheckoutSchema.parse({ name: "Asha Rahman", email: "Asha@Example.com ", phone: "(215) 555-0100" });
+  const ok = guestCheckoutSchema.parse({ name: "Asha Rahman", email: "Asha@Example.com ", phone: "01712-345678" });
+  assert.equal(ok.phone, "+8801712345678");
   assert.equal(ok.email, "asha@example.com");
   assert.equal(ok.createAccount, false);
   assert.equal(guestCheckoutSchema.safeParse({ name: "Asha Rahman", email: "asha@example.com" }).success, false);
-  assert.equal(guestCheckoutSchema.safeParse({ name: "Asha Rahman", email: "not-an-email", phone: "2155550100" }).success, false);
+  assert.equal(guestCheckoutSchema.safeParse({ name: "Asha Rahman", email: "not-an-email", phone: "01712345678" }).success, false);
   assert.equal(guestCheckoutSchema.safeParse({ name: "Asha Rahman", email: "asha@example.com", phone: "12" }).success, false);
-  assert.equal(guestCheckoutSchema.safeParse({ name: "A", email: "asha@example.com", phone: "2155550100" }).success, false);
+  assert.equal(guestCheckoutSchema.safeParse({ name: "Asha Rahman", email: "asha@example.com", phone: "(215) 555-0100" }).success, false);
+  assert.equal(guestCheckoutSchema.safeParse({ name: "A", email: "asha@example.com", phone: "01712345678" }).success, false);
 });

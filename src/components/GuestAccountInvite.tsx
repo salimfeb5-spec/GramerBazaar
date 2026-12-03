@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 
 /** "Create an account" for a guest order: emails a set-password link (proves the email belongs to them). */
 export function GuestAccountInvite({ orderId, token }: { orderId: string; token: string }) {
+  const { t } = useI18n();
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [message, setMessage] = useState("");
   async function send() {
@@ -22,10 +24,10 @@ export function GuestAccountInvite({ orderId, token }: { orderId: string; token:
       setState("error");
     }
   }
-  if (state === "sent") return <p className="notice" role="status">Check your email: we sent a link to create your password. Your guest orders will be linked to your new account.</p>;
+  if (state === "sent") return <p className="notice" role="status">{t("Check your email: we sent a link to create your password. Your guest orders will be linked to your new account.")}</p>;
   return <div>
-    <p><strong>Save time next order.</strong> Create a free account to see all your orders, request returns and check out faster. Your guest orders will be linked automatically.</p>
-    <button type="button" className="button-primary" onClick={() => void send()} disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Create my account"}</button>
-    {state === "error" && <p className="form-error" role="alert">{message}</p>}
+    <p><strong>{t("Save time next order.")}</strong>{" "}{t("Create a free account to see all your orders, request returns and check out faster. Your guest orders will be linked automatically.")}</p>
+    <button type="button" className="button-primary" onClick={() => void send()} disabled={state === "sending"}>{state === "sending" ? t("Sending…") : t("Create my account")}</button>
+    {state === "error" && <p className="form-error" role="alert">{t(message)}</p>}
   </div>;
 }

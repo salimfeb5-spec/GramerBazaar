@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getShippingFallbackRate } from "@/lib/checkout-shipping";
 import { vendorShippingAddressProblems } from "@/lib/vendor-shipping-address";
 import { formatCurrency } from "@/lib/currency";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Shipping readiness report.
@@ -21,6 +22,7 @@ const missingNumber = (value: Decimalish) => {
 };
 
 export default async function ShippingReadinessPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+  const t = await getT();
   await requireAdmin();
   const { show } = await searchParams;
   const showAll = show === "all";
@@ -73,50 +75,50 @@ export default async function ShippingReadinessPage({ searchParams }: { searchPa
   const easyPostConfigured = Boolean(process.env.EASYPOST_API_KEY);
 
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Admin</span>
-    <h1>Shipping readiness</h1>
-    <p className="subpage-lead">Products with &quot;Shipping Cost Included&quot; turned off that checkout cannot calculate shipping for.</p>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Admin")}</span>
+    <h1>{t("Shipping readiness")}</h1>
+    <p className="subpage-lead">{t("Products with \"Shipping Cost Included\" turned off that checkout cannot calculate shipping for.")}</p>
     <PortalNavigation type="admin" />
 
     <section className="portal-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, margin: "0 0 20px" }}>
-      <div className="portal-card"><p>Buyable products blocked</p><strong>{buyableCount}</strong></div>
-      <div className="portal-card"><p>All affected products</p><strong>{rows.length}</strong></div>
-      <div className="portal-card"><p>Missing package size / weight</p><strong>{dimensionCount}</strong></div>
-      <div className="portal-card"><p>Missing vendor address</p><strong>{addressCount}</strong></div>
-      <div className="portal-card"><p>Vendors to contact</p><strong>{vendorCount}</strong></div>
+      <div className="portal-card"><p>{t("Buyable products blocked")}</p><strong>{t.num(buyableCount)}</strong></div>
+      <div className="portal-card"><p>{t("All affected products")}</p><strong>{t.num(rows.length)}</strong></div>
+      <div className="portal-card"><p>{t("Missing package size / weight")}</p><strong>{t.num(dimensionCount)}</strong></div>
+      <div className="portal-card"><p>{t("Missing vendor address")}</p><strong>{t.num(addressCount)}</strong></div>
+      <div className="portal-card"><p>{t("Vendors to contact")}</p><strong>{t.num(vendorCount)}</strong></div>
     </section>
 
     <div className="notice" style={{ marginBottom: 16 }}>
-      <p style={{ margin: 0 }}><strong>EasyPost:</strong> {easyPostConfigured ? "configured" : "EASYPOST_API_KEY is NOT set. Every paid-shipping product is blocked at checkout until it is set or a fallback rate is configured."}</p>
-      <p style={{ margin: "6px 0 0" }}><strong>Fallback rate:</strong> {fallbackRate === null
-        ? "not set. Products below are blocked at checkout."
-        : `${formatCurrency(Number(fallbackRate))} per vendor package. Products below can still be bought and are charged this rate.`}</p>
+      <p style={{ margin: 0 }}><strong>{t("EasyPost:")}</strong> {easyPostConfigured ? t("configured") : t("EASYPOST_API_KEY is NOT set. Every paid-shipping product is blocked at checkout until it is set or a fallback rate is configured.")}</p>
+      <p style={{ margin: "6px 0 0" }}><strong>{t("Fallback rate:")}</strong> {fallbackRate === null
+        ? t("not set. Products below are blocked at checkout.")
+        : `${t.money(Number(fallbackRate))} per vendor package. Products below can still be bought and are charged this rate.`}</p>
     </div>
 
     <p>
       {showAll
-        ? <>Showing all {rows.length} affected products. <Link href="/admin/shipping-readiness">Show buyable only</Link></>
-        : <>Showing {listed.length} buyable products (active, approved, in stock). <Link href="/admin/shipping-readiness?show=all">Show all {rows.length}</Link></>}
+        ? <>{t("Showing all")}{" "}{t.num(rows.length)}{" "}{t("affected products.")}{" "}<Link href="/admin/shipping-readiness">{t("Show buyable only")}</Link></>
+        : <>{t("Showing")}{" "}{t.num(listed.length)}{" "}{t("buyable products (active, approved, in stock).")}{" "}<Link href="/admin/shipping-readiness?show=all">{t("Show all")}{" "}{t.num(rows.length)}</Link></>}
     </p>
 
     {listed.length === 0
-      ? <div className="empty-state">No {showAll ? "" : "buyable "}products are missing shipping data.</div>
+      ? <div className="empty-state">{t("No")}{" "}{showAll ? "" : t("buyable ")}{t("products are missing shipping data.")}</div>
       : <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", minWidth: 820, borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ textAlign: "left", borderBottom: "2px solid currentColor" }}>
-                <th style={{ padding: 8 }}>Product</th>
-                <th style={{ padding: 8 }}>Vendor</th>
-                <th style={{ padding: 8 }}>Status</th>
-                <th style={{ padding: 8 }}>Missing</th>
-                <th style={{ padding: 8 }}>Updated</th>
+                <th style={{ padding: 8 }}>{t("Product")}</th>
+                <th style={{ padding: 8 }}>{t("Vendor")}</th>
+                <th style={{ padding: 8 }}>{t("Status")}</th>
+                <th style={{ padding: 8 }}>{t("Missing")}</th>
+                <th style={{ padding: 8 }}>{t("Updated")}</th>
               </tr>
             </thead>
             <tbody>
               {listed.map(({ product, missing, buyable }) => <tr key={product.id} style={{ borderBottom: "1px solid rgba(127,127,127,0.3)", verticalAlign: "top" }}>
                 <td style={{ padding: 8 }}>
                   <Link href={`/products/${product.id}`}>{product.name}</Link>
-                  {product.sku && <div style={{ fontSize: 12, opacity: 0.75 }}>SKU {product.sku}</div>}
+                  {product.sku && <div style={{ fontSize: 12, opacity: 0.75 }}>{t("SKU")}{" "}{product.sku}</div>}
                 </td>
                 <td style={{ padding: 8 }}>
                   {product.vendor
@@ -128,11 +130,11 @@ export default async function ShippingReadinessPage({ searchParams }: { searchPa
                 </td>
                 <td style={{ padding: 8 }}>
                   {buyable
-                    ? <strong style={{ color: "#b42318" }}>Buyable: blocked at checkout</strong>
+                    ? <strong style={{ color: "#b42318" }}>{t("Buyable: blocked at checkout")}</strong>
                     : `${product.status.toLowerCase()}${product.isApproved ? "" : ", not approved"}${product.stock > 0 ? "" : ", out of stock"}`}
                 </td>
                 <td style={{ padding: 8 }}>{missing.join(" · ")}</td>
-                <td style={{ padding: 8, whiteSpace: "nowrap" }}>{product.updatedAt.toLocaleDateString()}</td>
+                <td style={{ padding: 8, whiteSpace: "nowrap" }}>{t.date(product.updatedAt, { year: "numeric", month: "numeric", day: "numeric" })}</td>
               </tr>)}
             </tbody>
           </table>

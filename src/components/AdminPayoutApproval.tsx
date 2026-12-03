@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 type Props = {
   payoutId: string;
@@ -18,6 +19,7 @@ function errorFrom(body: unknown, fallback: string) {
 }
 
 export function AdminPayoutApproval({ payoutId, method = "STRIPE", destination = null }: Props) {
+  const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -81,17 +83,17 @@ export function AdminPayoutApproval({ payoutId, method = "STRIPE", destination =
   }
 
   return <div style={{ display: "grid", gap: 6, maxWidth: 420 }}>
-    {paypalRail && <p style={{ margin: 0 }}>Paid via {providerName} → <strong>{destination ?? "vendor has no PayPal / Venmo account on file"}</strong></p>}
-    <button className="button-primary" type="button" disabled={busy || !destination} onClick={() => void approve()}>{busy ? "Releasing…" : "Release Payment"}</button>
+    {paypalRail && <p style={{ margin: 0 }}>{t("Paid via")}{" "}{providerName} → <strong>{destination ?? t("vendor has no PayPal / Venmo account on file")}</strong></p>}
+    <button className="button-primary" type="button" disabled={busy || !destination} onClick={() => void approve()}>{busy ? t("Releasing…") : t("Release Payment")}</button>
     {paypalRail && <button className="button-link" type="button" onClick={() => setShowManual((open) => !open)} disabled={busy}>
-      {showManual ? "Hide manual entry" : "Sent it outside PayPal Payouts? Record manually"}
+      {showManual ? t("Hide manual entry") : t("Sent it outside PayPal Payouts? Record manually")}
     </button>}
     {paypalRail && showManual && <form onSubmit={recordManual} style={{ display: "grid", gap: 6 }}>
-      <label htmlFor={`ref-${payoutId}`}>{providerName} transaction ID</label>
+      <label htmlFor={`ref-${payoutId}`}>{providerName}{" "}{t("transaction ID")}</label>
       <input id={`ref-${payoutId}`} value={reference} onChange={(event) => setReference(event.target.value.trim())} required minLength={6} maxLength={64} pattern="[A-Za-z0-9\-]+" disabled={!destination} />
-      <button className="button-outline" type="submit" disabled={busy || !destination}>{busy ? "Recording…" : `Record ${providerName} payout`}</button>
+      <button className="button-outline" type="submit" disabled={busy || !destination}>{busy ? t("Recording…") : `Record ${providerName} payout`}</button>
     </form>}
-    {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert" className="form-error">{error}</p>}
+    {notice && <p role="status">{t(notice)}</p>}
+    {error && <p role="alert" className="form-error">{t(error)}</p>}
   </div>;
 }

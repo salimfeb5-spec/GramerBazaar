@@ -7,7 +7,8 @@ import { createMarketingUnsubscribeToken } from "@/lib/marketing-unsubscribe";
 import { MarketingDeliveryError, sendMarketingEmail } from "@/lib/marketing-resend";
 import { pushToUser } from "@/lib/push";
 import { productImageUrl } from "@/lib/media-urls";
-import { formatCurrency } from "@/lib/currency";
+import { createTranslator, type Translate } from "@/lib/i18n/translate";
+import { emailFont, emailLang, emailTranslator } from "@/lib/i18n/email";
 
 type Sender = typeof sendMarketingEmail;
 
@@ -52,7 +53,7 @@ async function isCurrentCart(transaction: Prisma.TransactionClient, userId: stri
   return items.length > 0 && cartFingerprint(items.map((item) => ({ ...item, variant: item.variantKey }))) === state.revision.fingerprint;
 }
 
-function messageBody(base: URL, userId: string, email: string, lines: Array<{ name: string; price: number; quantity: number; image: string }>, reminderNumber: number) {
+function messageBody(base: URL, userId: string, email: string, lines: Array<{ name: string; price: number; quantity: number; image: string }>, reminderNumber: number, t: Translate = createTranslator("en")) {
   const cartUrl = new URL("/cart", base);
   cartUrl.searchParams.set("utm_source", "email");
   cartUrl.searchParams.set("utm_campaign", `cart-reminder-${reminderNumber}`);
@@ -62,7 +63,7 @@ function messageBody(base: URL, userId: string, email: string, lines: Array<{ na
   const preferences = new URL("/account/marketing-preferences", base).toString();
   const unsubscribe = new URL("/unsubscribe", base);
   unsubscribe.searchParams.set("token", createMarketingUnsubscribeToken(userId, email));
-  const textLines = lines.map((item) => `${item.name} × ${item.quantity} — ${formatCurrency(Number(item.price))}`);
+  const textLines = lines.map((item) => `${item.name} × ${t.num(item.quantity)} — ${t.money(Number(item.price))}`);
   const htmlLines = lines.map((item) => {
     let image = "";
     try {
@@ -71,14 +72,14 @@ function messageBody(base: URL, userId: string, email: string, lines: Array<{ na
     } catch {
       console.error("Invalid product image URL in marketing cart reminder.");
     }
-    return `<tr><td style="padding:8px 12px 8px 0;width:80px">${image}</td><td style="padding:8px 0;font-family:Arial,sans-serif;font-size:14px"><strong>${escapeHtml(item.name)}</strong><br/>Qty ${item.quantity} · ${formatCurrency(Number(item.price))}</td></tr>`;
+    return `<tr><td style="padding:8px 12px 8px 0;width:80px">${image}</td><td style="padding:8px 0;font-family:${emailFont(t)};font-size:14px"><strong>${escapeHtml(item.name)}</strong><br/>${t("Qty")} ${t.num(item.quantity)} · ${t.money(Number(item.price))}</td></tr>`;
   });
-  const headline = reminderNumber === 1 ? "Items in your cart are waiting for you." : reminderNumber === 2 ? "Still thinking it over? Your cart is saved." : "Last reminder: your cart is still waiting.";
+  const headline = t(reminderNumber === 1 ? "Items in your cart are waiting for you." : reminderNumber === 2 ? "Still thinking it over? Your cart is saved." : "Last reminder: your cart is still waiting.");
   return {
-    subject: reminderNumber === 3 ? "Last reminder: items in your cart are waiting" : "Items in your cart are waiting for you",
+    subject: t(reminderNumber === 3 ? "Last reminder: items in your cart are waiting" : "Items in your cart are waiting for you"),
     unsubscribeUrl: (() => { const oneClick = new URL("/api/marketing/unsubscribe", base); oneClick.search = unsubscribe.search; return oneClick.toString(); })(),
-    text: `${headline}\n\n${textLines.join("\n")}\n\nCheckout: ${checkoutUrl}\nView cart: ${cartUrl}\n\nManage preferences: ${preferences}\nUnsubscribe: ${unsubscribe}`,
-    html: `<div style="font-family:Arial,sans-serif;max-width:560px"><p style="font-size:18px"><strong>${escapeHtml(headline)}</strong></p><table role="presentation" style="border-collapse:collapse">${htmlLines.join("")}</table><p style="margin:20px 0"><a href="${escapeHtml(checkoutUrl.toString())}" style="background:#0f6b46;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">Checkout</a> &nbsp; <a href="${escapeHtml(cartUrl.toString())}">View cart</a></p><p style="font-size:12px;color:#666"><a href="${escapeHtml(preferences)}">Manage preferences</a> · <a href="${escapeHtml(unsubscribe.toString())}">Unsubscribe</a></p></div>`
+    text: `${headline}\n\n${textLines.join("\n")}\n\n${t("Checkout")}: ${checkoutUrl}\n${t("View cart")}: ${cartUrl}\n\n${t("Manage preferences")}: ${preferences}\n${t("Unsubscribe")}: ${unsubscribe}`,
+    html: `<div lang="${emailLang(t)}" style="font-family:${emailFont(t)};max-width:560px"><p style="font-size:18px"><strong>${escapeHtml(headline)}</strong></p><table role="presentation" style="border-collapse:collapse">${htmlLines.join("")}</table><p style="margin:20px 0"><a href="${escapeHtml(checkoutUrl.toString())}" style="background:#0f6b46;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">${t("Checkout")}</a> &nbsp; <a href="${escapeHtml(cartUrl.toString())}">${t("View cart")}</a></p><p style="font-size:12px;color:#666"><a href="${escapeHtml(preferences)}">${t("Manage preferences")}</a> · <a href="${escapeHtml(unsubscribe.toString())}">${t("Unsubscribe")}</a></p></div>`
   };
 }
 
@@ -143,7 +144,7 @@ export async function processCartReminder(id: string, client: PrismaClient = pri
       if (!["https:", "http:"].includes(base.protocol)) throw new Error("Invalid NEXTAUTH_URL.");
       const body = messageBody(base, queue.userId, reservation.email, cart.map(({ product, quantity }) => ({
         name: product.name, price: Number(product.price), quantity, image: productImageUrl(product.id, product.image)
-      })), queue.reminderNumber);
+      })), queue.reminderNumber, await emailTranslator(reservation.email));
       const providerEmailId = await send({ ...body, to: reservation.email, idempotencyKey: queue.deduplicationKey, marketingEmailId: messageId });
       await transaction.marketingEmail.update({ where: { id: messageId }, data: { providerEmailId, acceptedAt: new Date() } });
       await transaction.marketingQueueItem.update({ where: { id }, data: { status: "ACCEPTED", finishedAt: new Date() } });

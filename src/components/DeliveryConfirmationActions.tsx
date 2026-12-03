@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 const reasons = [
   ["PACKAGE_NOT_RECEIVED", "Package not received"],
@@ -12,6 +13,7 @@ const reasons = [
 ];
 
 export function DeliveryConfirmationActions({ orderId, disputeOpen, allowAccept }: { orderId: string; disputeOpen: boolean; allowAccept: boolean }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,20 +46,19 @@ export function DeliveryConfirmationActions({ orderId, disputeOpen, allowAccept 
   }
 
   return <section className="delivery-confirmation">
-    <p><strong>Delivery was confirmed for your order.</strong><br />If there is a delivery problem, report it within 48 hours.</p>
+    <p><strong>{t("Delivery was confirmed for your order.")}</strong><br />{t("If there is a delivery problem, report it within 48 hours.")}</p>
     {!disputeOpen ? <>
-      {allowAccept && <button className="button-primary" disabled={busy} onClick={() => void submit("accept")}>Order received</button>}
+      {allowAccept && <button className="button-primary" disabled={busy} onClick={() => void submit("accept")}>{t("Order received")}</button>}
       <form onSubmit={report}>
-        <label>Report a delivery problem
-          <select name="reason" required defaultValue="">
-            <option value="" disabled>Select a reason</option>
-            {reasons.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+        <label>{t("Report a delivery problem")}<select name="reason" required defaultValue="">
+            <option value="" disabled>{t("Select a reason")}</option>
+            {reasons.map(([value, label]) => <option value={value} key={value}>{t(label)}</option>)}
           </select>
         </label>
-        <label>Details<textarea name="details" maxLength={2000} rows={3} /></label>
-        <button className="button-outline" disabled={busy}>Report problem</button>
+        <label>{t("Details")}<textarea name="details" maxLength={2000} rows={3} /></label>
+        <button className="button-outline" disabled={busy}>{t("Report problem")}</button>
       </form>
-    </> : <p role="status">A delivery issue is under review. Vendor payout is paused.</p>}
-    {error && <p role="alert" className="form-error">{error}</p>}
+    </> : <p role="status">{t("A delivery issue is under review. Vendor payout is paused.")}</p>}
+    {error && <p role="alert" className="form-error">{t(error)}</p>}
   </section>;
 }

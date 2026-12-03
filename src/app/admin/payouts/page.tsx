@@ -10,6 +10,8 @@ import { paymentStatusLabel } from "@/lib/payment-methods";
 import { getPayoutSettings, holdCutoff, paymentDetailLabel, payoutStatusLabel } from "@/lib/payout-management";
 import { payoutMethodLabels, payoutProviderLabels, resolvePayoutRoute } from "@/lib/payout-routing";
 import { MARKET_LOCALE, MARKET_TIMEZONE } from "@/lib/market";
+import { getT } from "@/lib/i18n/server";
+import type { Translate } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -21,11 +23,12 @@ const FILTERS = {
 } satisfies Record<string, { label: string; where: Prisma.VendorPayoutWhereInput }>;
 type FilterKey = keyof typeof FILTERS;
 
-function date(value: Date | null | undefined) {
-  return value ? value.toLocaleDateString(MARKET_LOCALE, { timeZone: MARKET_TIMEZONE, month: "short", day: "numeric", year: "numeric" }) : "—";
+function date(t: Translate, value: Date | null | undefined) {
+  return value ? t.date(value, { month: "short", day: "numeric", year: "numeric" }) : "—";
 }
 
 export default async function PayoutManagementPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
+  const t = await getT();
   await requireAdmin({ owner: true });
   const { filter: rawFilter } = await searchParams;
   const filter: FilterKey = rawFilter && rawFilter in FILTERS ? rawFilter as FilterKey : "awaiting";
@@ -64,38 +67,38 @@ export default async function PayoutManagementPage({ searchParams }: { searchPar
       const paid = order.paidAt ?? order.createdAt;
       const holdEnds = new Date(paid.getTime() + settings.holdDays * 86400000);
       if (["PAID", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "DELIVERY_PENDING_CONFIRMATION"].includes(order.status)) return "Waiting for delivery confirmation";
-      if (order.status === "RETURN_WINDOW_ACTIVE") return `Return window ends ${date(order.returnWindowEndsAt)}${holdEnds > (order.returnWindowEndsAt ?? holdEnds) ? ` · hold until ${date(holdEnds)}` : ""}`;
-      return `Hold until ${date(holdEnds)}`;
+      if (order.status === "RETURN_WINDOW_ACTIVE") return `Return window ends ${date(t, order.returnWindowEndsAt)}${holdEnds > (order.returnWindowEndsAt ?? holdEnds) ? ` · hold until ${date(t, holdEnds)}` : ""}`;
+      return `Hold until ${date(t, holdEnds)}`;
     }
     if (payout.status === "FAILED") return payout.failureReason ?? "Last release failed";
     return null;
   }
 
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Marketplace operations</span>
-    <h1>Payout management</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Marketplace operations")}</span>
+    <h1>{t("Payout management")}</h1>
     <PortalNavigation type="admin" />
-    <p className="subpage-lead">GramerBazaar receives every customer payment (card, Apple Pay, Google Pay, PayPal, Venmo, Pay Later) and keeps the commission. Vendor earnings (products − commission − affiliate + shipping collected) are released here on the processor that collected the payment: card orders through Stripe Connect, PayPal / Venmo / Pay Later orders through PayPal Payouts. PayPal checkout is offered only for vendors with a verified PayPal account.</p>
+    <p className="subpage-lead">{t("GramerBazaar receives every customer payment (card, Apple Pay, Google Pay, PayPal, Venmo, Pay Later) and keeps the commission. Vendor earnings (products − commission − affiliate + shipping collected) are released here on the processor that collected the payment: card orders through Stripe Connect, PayPal / Venmo / Pay Later orders through PayPal Payouts. PayPal checkout is offered only for vendors with a verified PayPal account.")}</p>
     <div className="portal-grid">
-      <article className="portal-card"><p>Awaiting admin release ({count(["READY", "FAILED"])})</p><strong>{formatCurrency(sum(["READY", "FAILED"]))}</strong></article>
-      <article className="portal-card"><p>Payment received, held ({count(["HELD"])})</p><strong>{formatCurrency(sum(["HELD"]))}</strong></article>
-      <article className="portal-card"><p>Paid to vendors ({count(["TRANSFERRED"])})</p><strong>{formatCurrency(sum(["TRANSFERRED"]))}</strong></article>
-      <article className="portal-card"><p>Commission earned</p><strong>{formatCurrency(Number(commission._sum.amount ?? 0))}</strong></article>
-      <article className="portal-card"><p>Payout mode</p><strong>{settings.autoRelease ? "Automatic Release" : "Manual Release"}</strong></article>
+      <article className="portal-card"><p>{t("Awaiting admin release (")}{t.num(count(["READY", "FAILED"]))})</p><strong>{t.money(sum(["READY", "FAILED"]))}</strong></article>
+      <article className="portal-card"><p>{t("Payment received, held (")}{t.num(count(["HELD"]))})</p><strong>{t.money(sum(["HELD"]))}</strong></article>
+      <article className="portal-card"><p>{t("Paid to vendors (")}{t.num(count(["TRANSFERRED"]))})</p><strong>{t.money(sum(["TRANSFERRED"]))}</strong></article>
+      <article className="portal-card"><p>{t("Commission earned")}</p><strong>{t.money(Number(commission._sum.amount ?? 0))}</strong></article>
+      <article className="portal-card"><p>{t("Payout mode")}</p><strong>{settings.autoRelease ? t("Automatic Release") : t("Manual Release")}</strong></article>
     </div>
 
     <div style={{ margin: "18px 0" }}><PayoutSettingsForm settings={settings} /></div>
 
-    <nav aria-label="Payout filters" style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
+    <nav aria-label={t("Payout filters")} style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
       {(Object.keys(FILTERS) as FilterKey[]).map((key) => <Link key={key} className={key === filter ? "button-primary" : "button-outline"} href={`/admin/payouts?filter=${key}`}>{FILTERS[key].label}</Link>)}
     </nav>
 
-    <section className="portal-card" style={{ overflowX: "auto" }} aria-label="Vendor payouts">
-      {!payouts.length ? <p>No payouts in this view.</p> : <table className="admin-payments-table payout-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+    <section className="portal-card" style={{ overflowX: "auto" }} aria-label={t("Vendor payouts")}>
+      {!payouts.length ? <p>{t("No payouts in this view.")}</p> : <table className="admin-payments-table payout-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
         <thead><tr style={{ textAlign: "left" }}>
-          <th scope="col">Order #</th><th scope="col">Customer</th><th scope="col">Vendor</th>
-          <th scope="col">Gross</th><th scope="col">Shipping</th><th scope="col">Tax</th><th scope="col">Commission</th><th scope="col">Affiliate</th><th scope="col">Vendor earnings</th>
-          <th scope="col">Payment method</th><th scope="col">Payout method</th><th scope="col">Payment status</th><th scope="col">Payout status</th><th scope="col">Action</th>
+          <th scope="col">{t("Order #")}</th><th scope="col">{t("Customer")}</th><th scope="col">{t("Vendor")}</th>
+          <th scope="col">{t("Gross")}</th><th scope="col">{t("Shipping")}</th><th scope="col">{t("Tax")}</th><th scope="col">{t("Commission")}</th><th scope="col">{t("Affiliate")}</th><th scope="col">{t("Vendor earnings")}</th>
+          <th scope="col">{t("Payment method")}</th><th scope="col">{t("Payout method")}</th><th scope="col">{t("Payment status")}</th><th scope="col">{t("Payout status")}</th><th scope="col">{t("Action")}</th>
         </tr></thead>
         <tbody>{payouts.map((payout) => {
           const earning = payout.earning;
@@ -104,22 +107,22 @@ export default async function PayoutManagementPage({ searchParams }: { searchPar
           const inFlight = payout.transferStatus === "PROCESSING";
           const releasable = !inFlight && ["READY", "FAILED"].includes(payout.status) && payout.order.status === "PAYOUT_READY" && (payout.order.paidAt ?? payout.order.createdAt) <= cutoff && !payout.order.stripeDisputes.length && !payout.order.paypalDisputes.length;
           return <tr key={payout.id} style={{ borderTop: "1px solid #e2e8e4", verticalAlign: "top" }}>
-            <td><strong>{payout.order.orderNumber}</strong><br /><small>Paid {date(payout.order.paidAt ?? payout.order.createdAt)}</small></td>
+            <td><strong>{payout.order.orderNumber}</strong><br /><small>{t("Paid")}{" "}{date(t, payout.order.paidAt ?? payout.order.createdAt)}</small></td>
             <td>{payout.order.user.name ?? "—"}<br /><small>{payout.order.user.email}</small></td>
-            <td>{payout.vendor.name}{!payout.vendor.stripeAccountId && <><br /><small className="form-error">Stripe Connect not connected</small></>}</td>
-            <td>{earning ? formatCurrency(Number(earning.grossAmount)) : "—"}</td>
-            <td>{earning ? formatCurrency(Number(earning.shippingAmount)) : "—"}</td>
-            <td>{earning ? formatCurrency(Number(earning.taxAmount)) : "—"}</td>
-            <td>{earning ? <>{formatCurrency(Number(earning.commissionAmount))}<br /><small>{Number(earning.commissionRate).toFixed(1)}%</small></> : "—"}</td>
-            <td>{earning ? formatCurrency(Number(earning.affiliateAmount)) : "—"}</td>
-            <td><strong>{formatCurrency(Number(payout.amount))}</strong>{earning && !earning.netAmount.equals(payout.amount) ? <><br /><small>Earned {formatCurrency(Number(earning.netAmount))}</small></> : null}</td>
+            <td>{payout.vendor.name}{!payout.vendor.stripeAccountId && <><br /><small className="form-error">{t("Stripe Connect not connected")}</small></>}</td>
+            <td>{earning ? t.money(Number(earning.grossAmount)) : "—"}</td>
+            <td>{earning ? t.money(Number(earning.shippingAmount)) : "—"}</td>
+            <td>{earning ? t.money(Number(earning.taxAmount)) : "—"}</td>
+            <td>{earning ? <>{t.money(Number(earning.commissionAmount))}<br /><small>{t.digits(Number(earning.commissionRate).toFixed(1))}%</small></> : "—"}</td>
+            <td>{earning ? t.money(Number(earning.affiliateAmount)) : "—"}</td>
+            <td><strong>{t.money(Number(payout.amount))}</strong>{earning && !earning.netAmount.equals(payout.amount) ? <><br /><small>{t("Earned")}{" "}{t.money(Number(earning.netAmount))}</small></> : null}</td>
             <td>{paymentDetailLabel(payout.order.paymentMethodDetail, payout.order.paymentMethod)}</td>
             <td>{payout.status === "TRANSFERRED" && payout.payoutProvider
-              ? <>{payoutProviderLabels[payout.payoutProvider]}{payout.payoutMethod && payout.payoutMethod !== "STRIPE" ? <><br /><small>{payoutMethodLabels[payout.payoutMethod]}</small></> : null}</>
-              : <>{payoutProviderLabels[route.payoutProvider]}{route.payoutProvider === "PAYPAL_PAYOUTS" ? <><br /><small>{payoutMethodLabels[route.payoutMethod]}</small></> : null}{route.payoutDestination ? null : <><br /><small>not set up</small></>}</>}</td>
+              ? <>{t(payoutProviderLabels[payout.payoutProvider])}{payout.payoutMethod && payout.payoutMethod !== "STRIPE" ? <><br /><small>{t(payoutMethodLabels[payout.payoutMethod])}</small></> : null}</>
+              : <>{t(payoutProviderLabels[route.payoutProvider])}{route.payoutProvider === "PAYPAL_PAYOUTS" ? <><br /><small>{t(payoutMethodLabels[route.payoutMethod])}</small></> : null}{route.payoutDestination ? null : <><br /><small>{t("not set up")}</small></>}</>}</td>
             <td>{paymentStatusLabel(payout.order)}</td>
             <td><strong>{payoutStatusLabel(payout.status, payout.transferStatus)}</strong>
-              {payout.releasedAt && <><br /><small>Released {date(payout.releasedAt)}</small></>}
+              {payout.releasedAt && <><br /><small>{t("Released")}{" "}{date(t, payout.releasedAt)}</small></>}
               {payout.payoutTransactionId && <><br /><small><code style={{ wordBreak: "break-all" }}>{payout.payoutTransactionId}</code></small></>}
               {reason && <><br /><small>{reason}</small></>}
             </td>
@@ -131,13 +134,13 @@ export default async function PayoutManagementPage({ searchParams }: { searchPar
       </table>}
     </section>
 
-    <section className="portal-card" style={{ marginTop: 14 }} aria-label="Payout audit log">
-      <h2>Payout audit log</h2>
-      {!logs.length ? <p>No payout activity yet.</p> : logs.map((log) => <p key={log.id} style={{ margin: "6px 0", fontSize: 13 }}>
-        {log.createdAt.toLocaleString()} · <strong>{log.action.replaceAll("_", " ").toLowerCase()}</strong>
+    <section className="portal-card" style={{ marginTop: 14 }} aria-label={t("Payout audit log")}>
+      <h2>{t("Payout audit log")}</h2>
+      {!logs.length ? <p>{t("No payout activity yet.")}</p> : logs.map((log) => <p key={log.id} style={{ margin: "6px 0", fontSize: 13 }}>
+        {t.date(log.createdAt, { dateStyle: "short", timeStyle: "medium" })} · <strong>{log.action.replaceAll("_", " ").toLowerCase()}</strong>
         {log.order ? ` · ${log.order.orderNumber}` : ""}{log.vendor ? ` · ${log.vendor.name}` : ""}
-        {log.amount ? ` · ${formatCurrency(Number(log.amount))}` : ""}{log.transactionId ? ` · ${log.transactionId}` : ""}
-        {log.actorUserId ? " · by admin" : log.action.startsWith("AUTO") ? " · automatic" : ""}{log.message ? ` — ${log.message}` : ""}
+        {log.amount ? ` · ${t.money(Number(log.amount))}` : ""}{log.transactionId ? ` · ${log.transactionId}` : ""}
+        {log.actorUserId ? t(" · by admin") : log.action.startsWith("AUTO") ? t(" · automatic") : ""}{log.message ? ` — ${log.message}` : ""}
       </p>)}
     </section>
   </main>;

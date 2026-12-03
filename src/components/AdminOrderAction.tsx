@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 const nextStatus: Record<string, string> = {
   PENDING: "CONFIRMED",
@@ -10,6 +11,7 @@ const nextStatus: Record<string, string> = {
 };
 
 export function AdminOrderAction({ orderId, status }: { orderId: string; status: string }) {
+  const { t } = useI18n();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -33,8 +35,8 @@ export function AdminOrderAction({ orderId, status }: { orderId: string; status:
     }
   }
   return <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-    {following && <button className="button-primary" disabled={busy} onClick={() => update(following)}>Mark {following.toLowerCase()}</button>}
-    {["PENDING", "CONFIRMED", "PROCESSING"].includes(status) && <button className="button-outline" disabled={busy} onClick={() => update("CANCELLED")}>Cancel</button>}
-    {error && <span role="alert" className="form-error">{error}</span>}
+    {following && <button className="button-primary" disabled={busy} onClick={() => update(following)}>{t("Mark")}{" "}{following.toLowerCase()}</button>}
+    {["PENDING", "CONFIRMED", "PROCESSING"].includes(status) && <button className="button-outline" disabled={busy} onClick={() => update("CANCELLED")}>{t("Cancel")}</button>}
+    {error && <span role="alert" className="form-error">{t(error)}</span>}
   </div>;
 }

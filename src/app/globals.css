@@ -71,7 +71,7 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--cream); color: var(--ink); font-family: var(--font-body), system-ui, -apple-system, Segoe UI, sans-serif; }
+body { margin: 0; background: var(--cream); color: var(--ink); font-family: var(--font-body), var(--font-bengali), system-ui, -apple-system, Segoe UI, sans-serif; }
 button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; text-decoration: none; }
@@ -1660,3 +1660,33 @@ a.mk-stat:hover { border-color: var(--primary); }
   .subadmin-settings-link { flex-direction: column; align-items: flex-start; }
 }
 .subadmin-field-full { grid-column: 1 / -1; }
+
+/* GramerBazaar full logo (tree + wordmark + Bangla tagline) */
+.brand-logo-full { width: 128px; height: auto; display: block; flex: 0 0 auto; border-radius: 8px; background: #ffffff; }
+.footer-logo-full { width: 150px; height: auto; display: block; border-radius: 8px; background: #ffffff; padding: 4px; }
+.footer-brand-lockup img.footer-logo-full { width: 150px; height: auto; object-fit: contain; background: #ffffff; }
+@media (max-width: 900px) { .brand-logo-full { width: 112px; } }
+@media (max-width: 640px) { .brand-logo-full { width: 96px; } }
+
+/* Bengali: Hind Siliguri for both body and headings; Bengali glyphs need a little more line height. */
+html[lang^="bn"] body { font-family: var(--font-bengali), var(--font-body), system-ui, sans-serif; }
+html[lang^="bn"] h1, html[lang^="bn"] h2, html[lang^="bn"] h3, html[lang^="bn"] .hero-carousel h2, html[lang^="bn"] .section-heading h2, html[lang^="bn"] .newsletter h2, html[lang^="bn"] .subpage h1 { font-family: var(--font-bengali), var(--font-heading), system-ui, sans-serif; letter-spacing: 0; line-height: 1.3; }
+
+/* Language toggle (header) */
+.language-toggle { display: inline-flex; align-items: center; gap: 2px; padding: 2px 3px 2px 7px; border: 1px solid #d5e2da; border-radius: 999px; background: #ffffff; color: #006a4e; }
+.language-toggle button { border: 0; background: transparent; color: inherit; font: 600 12px/1 var(--font-bengali), var(--font-body), system-ui, sans-serif; padding: 6px 9px; border-radius: 999px; cursor: pointer; min-height: 30px; }
+.language-toggle button.is-active { background: #006a4e; color: #ffffff; }
+.language-toggle button:focus-visible { outline: 2px solid #f42a41; outline-offset: 1px; }
+[data-theme="dark"] .language-toggle { background: #12261d; border-color: #2c4a3c; color: #9be3c4; }
+@media (max-width: 640px) { .language-toggle svg { display: none; } .language-toggle button { padding: 6px 7px; font-size: 11px; } }
+@media (max-width: 600px) { .header-actions { gap: 8px; } }
+
+/* GramerBazaar mobile safety net for dashboards and Bengali text (longer words than English). */
+@media (max-width: 760px) {
+  .subpage:not(.mk-page) table:not(.rich-table) { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .subpage:not(.mk-page) th { white-space: nowrap; }
+  .subpage nav[aria-label] .button-outline, .subpage nav[aria-label] .button-primary { font-size: 13px; padding: 8px 12px; }
+  .subpage h1 { overflow-wrap: anywhere; }
+  .subpage pre, .subpage code { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+html[lang^="bn"] .button-primary, html[lang^="bn"] .button-outline, html[lang^="bn"] .button { white-space: normal; text-align: center; }

@@ -8,8 +8,10 @@ import { getReturnRefundPolicy } from "@/lib/return-policy";
 import { ReturnPolicyForm } from "@/components/ReturnPolicyForm";
 import { PayoutWalletReconciliation } from "@/components/PayoutWalletReconciliation";
 import { isOwnerRole } from "@/lib/admin-roles";
+import { getT } from "@/lib/i18n/server";
 
 export default async function AdminCommissionsPage() {
+  const t = await getT();
   const session = await requireAdmin();
   const master = isOwnerRole(session.user.role);
   const [rate, fees, payouts, returnPolicy, heldFunds, payoutStats, refundTotals, reversedCommissions, openDisputes, walletErrors, failedTransfers, recoveryTotals, failedBankPayouts] = await Promise.all([
@@ -43,42 +45,42 @@ export default async function AdminCommissionsPage() {
     })
   ]);
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Marketplace operations</span>
-    <h1>Marketplace settings</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Marketplace operations")}</span>
+    <h1>{t("Marketplace settings")}</h1>
     <PortalNavigation type="admin" />
     <div className="portal-grid">
-      <article className="portal-card"><p>Current rate</p><strong>{rate}%</strong></article>
-      <article className="portal-card"><p>Fees on paid orders</p><strong>{formatCurrency(Number(fees._sum.marketplaceFee ?? 0))}</strong></article>
-      <article className="portal-card"><p>Vendor transfers</p><strong>{formatCurrency(Number(payouts._sum.amount ?? 0))}</strong></article>
-      <article className="portal-card"><p>Held vendor funds</p><strong>{formatCurrency(Number(heldFunds._sum.amount ?? 0))}</strong></article>
-      <article className="portal-card"><p>Refunded</p><strong>{formatCurrency(Number(refundTotals._sum.amount ?? 0))}</strong></article>
-      <article className="portal-card"><p>Commission reversed</p><strong>{formatCurrency(Math.abs(Number(reversedCommissions._sum.amount ?? 0)))}</strong></article>
-      <article className="portal-card"><p>Open delivery disputes</p><strong>{openDisputes}</strong></article>
-      <article className="portal-card"><p>Vendor recovery balances</p><strong>{formatCurrency(Number(recoveryTotals._sum.recoveryBalance ?? 0))}</strong></article>
+      <article className="portal-card"><p>{t("Current rate")}</p><strong>{t.num(rate)}%</strong></article>
+      <article className="portal-card"><p>{t("Fees on paid orders")}</p><strong>{t.money(Number(fees._sum.marketplaceFee ?? 0))}</strong></article>
+      <article className="portal-card"><p>{t("Vendor transfers")}</p><strong>{t.money(Number(payouts._sum.amount ?? 0))}</strong></article>
+      <article className="portal-card"><p>{t("Held vendor funds")}</p><strong>{t.money(Number(heldFunds._sum.amount ?? 0))}</strong></article>
+      <article className="portal-card"><p>{t("Refunded")}</p><strong>{t.money(Number(refundTotals._sum.amount ?? 0))}</strong></article>
+      <article className="portal-card"><p>{t("Commission reversed")}</p><strong>{t.money(Math.abs(Number(reversedCommissions._sum.amount ?? 0)))}</strong></article>
+      <article className="portal-card"><p>{t("Open delivery disputes")}</p><strong>{t.num(openDisputes)}</strong></article>
+      <article className="portal-card"><p>{t("Vendor recovery balances")}</p><strong>{t.money(Number(recoveryTotals._sum.recoveryBalance ?? 0))}</strong></article>
     </div>
-    <h2 style={{ marginTop: 26 }}>Global marketplace commission</h2>
-    <p className="subpage-lead">This rate is applied automatically to vendor product sales at checkout.</p>
+    <h2 style={{ marginTop: 26 }}>{t("Global marketplace commission")}</h2>
+    <p className="subpage-lead">{t("This rate is applied automatically to vendor product sales at checkout.")}</p>
     <div style={{ maxWidth: 580, marginTop: 24 }}><CommissionForm rate={rate} /></div>
     <ReturnPolicyForm policy={returnPolicy} />
-    <h2>Payout status summary</h2>
-    <div className="portal-grid">{payoutStats.map((item) => <article className="portal-card" key={item.status}><p>{item.status.replaceAll("_", " ")}</p><strong>{formatCurrency(Number(item._sum.amount ?? 0))}</strong></article>)}</div>
-    <h2>Wallet reconciliation errors</h2>
-    {!walletErrors.length ? <div className="empty-state">No payout wallet reconciliation errors.</div> :
+    <h2>{t("Payout status summary")}</h2>
+    <div className="portal-grid">{payoutStats.map((item) => <article className="portal-card" key={item.status}><p>{t.status(item.status, item.status.replaceAll("_", " "))}</p><strong>{t.money(Number(item._sum.amount ?? 0))}</strong></article>)}</div>
+    <h2>{t("Wallet reconciliation errors")}</h2>
+    {!walletErrors.length ? <div className="empty-state">{t("No payout wallet reconciliation errors.")}</div> :
       <div className="return-case-list">{walletErrors.map((payout) => <article className="portal-card" key={payout.id}>
         <h3>{payout.order.orderNumber} · {payout.vendor.name}</h3>
-        <p>Held payout {formatCurrency(Number(payout.amount))}</p>
+        <p>{t("Held payout")}{" "}{t.money(Number(payout.amount))}</p>
         {/* Reconciling a payout is Payout Management: Master Admin only. */}
         {master && <PayoutWalletReconciliation payoutId={payout.id} />}
       </article>)}</div>}
-    <h2>Failed Connect transfers and retries</h2>
-    {!failedTransfers.length ? <div className="empty-state">No failed Connect transfers.</div> : failedTransfers.map((payout) => <article className="portal-card" key={payout.id}>
-      <h3>{payout.order.orderNumber} · {payout.vendor.name} · {formatCurrency(Number(payout.amount))}</h3>
-      <p>{payout.failureReason ?? "No Stripe failure details."} · {payout.attemptCount} attempts</p>
-      {payout.attempts.map((attempt) => <p key={attempt.id}>Attempt {attempt.attemptNumber} · {attempt.status} · {attempt.createdAt.toLocaleString()}{attempt.failureReason ? ` · ${attempt.failureReason}` : ""}</p>)}
+    <h2>{t("Failed Connect transfers and retries")}</h2>
+    {!failedTransfers.length ? <div className="empty-state">{t("No failed Connect transfers.")}</div> : failedTransfers.map((payout) => <article className="portal-card" key={payout.id}>
+      <h3>{payout.order.orderNumber} · {payout.vendor.name} · {t.money(Number(payout.amount))}</h3>
+      <p>{payout.failureReason ?? t("No Stripe failure details.")} · {t.num(payout.attemptCount)}{" "}{t("attempts")}</p>
+      {payout.attempts.map((attempt) => <p key={attempt.id}>{t("Attempt")}{" "}{t.num(attempt.attemptNumber)} · {t.status(attempt.status)} · {t.date(attempt.createdAt, { dateStyle: "short", timeStyle: "medium" })}{attempt.failureReason ? ` · ${attempt.failureReason}` : ""}</p>)}
     </article>)}
-    <h2>Failed bank payouts</h2>
-    {!failedBankPayouts.length ? <div className="empty-state">No failed connected-account bank payouts.</div> : failedBankPayouts.map((payout) => <article className="portal-card" key={payout.id}>
-      <p>{payout.vendor?.name ?? "Unknown vendor"} · {formatCurrency(Number(payout.amount))} · {payout.failureCode ?? "failed"} · {payout.failureMessage ?? ""}</p>
+    <h2>{t("Failed bank payouts")}</h2>
+    {!failedBankPayouts.length ? <div className="empty-state">{t("No failed connected-account bank payouts.")}</div> : failedBankPayouts.map((payout) => <article className="portal-card" key={payout.id}>
+      <p>{payout.vendor?.name ?? t("Unknown vendor")} · {t.money(Number(payout.amount))} · {payout.failureCode ?? t("failed")} · {payout.failureMessage ?? ""}</p>
     </article>)}
   </main>;
 }

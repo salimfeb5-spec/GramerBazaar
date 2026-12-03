@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Mic, MicOff, Search, Sparkles } from "lucide-react";
 import { categories, imageUrl, productPath, type Product } from "@/lib/catalog";
 import { formatCurrency } from "@/lib/currency";
+import { useI18n } from "@/components/I18nProvider";
 
 type AiAnswer = { answer: string; products: Product[]; suggestions: string[]; categorySuggestions: string[]; available: boolean };
 type SpeechResultEvent = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
@@ -71,6 +72,7 @@ function errorMessage(value: unknown, fallback: string) {
 }
 
 export function MarketplaceSearch() {
+  const { t } = useI18n();
   const router = useRouter();
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -214,7 +216,7 @@ export function MarketplaceSearch() {
     const speechWindow = window as SpeechWindow;
     const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     if (!Recognition) {
-      setVoiceError("Voice search is not supported in this browser. You can type your search instead.");
+      setVoiceError(t("Voice search is not supported in this browser. You can type your search instead."));
       return;
     }
     setVoiceError("");
@@ -229,7 +231,7 @@ export function MarketplaceSearch() {
         void searchWithAi(transcript);
       }
     };
-    recognition.onerror = () => setVoiceError("We couldn't hear that. Please try again or type your search.");
+    recognition.onerror = () => setVoiceError(t("We couldn't hear that. Please try again or type your search."));
     recognition.onend = () => {
       setVoiceListening(false);
       recognitionRef.current = null;
@@ -242,7 +244,7 @@ export function MarketplaceSearch() {
       setVoiceListening(true);
     } catch {
       recognitionRef.current = null;
-      setVoiceError("Voice search could not start. Please try again or type your search.");
+      setVoiceError(t("Voice search could not start. Please try again or type your search."));
     }
   }
 
@@ -251,7 +253,7 @@ export function MarketplaceSearch() {
       <form action="/search" className={`search-box${aiMode ? " search-box-ai" : ""}`} onSubmit={(event) => aiMode ? (event.preventDefault(), void searchWithAi()) : searchProducts(event)}>
         <input
           ref={inputRef}
-          aria-label="Search products or ask GramerBazaar AI"
+          aria-label={t("Search products or ask GramerBazaar AI")}
           aria-autocomplete="list"
           aria-controls="market-search-suggestions"
           autoComplete="off"
@@ -266,14 +268,14 @@ export function MarketplaceSearch() {
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          placeholder={aiMode ? "Describe what you’re looking for..." : "Search products, vendors, categories and more..."}
+          placeholder={aiMode ? t("Describe what you’re looking for...") : t("Search products, vendors, categories and more...")}
           value={query}
         />
         <button
           className="search-ai-button"
           type="button"
-          aria-label={aiMode ? "Switch to product search" : "Search with AI"}
-          title={aiMode ? "Switch to product search" : "Ask GramerBazaar AI"}
+          aria-label={aiMode ? t("Switch to product search") : t("Search with AI")}
+          title={aiMode ? t("Switch to product search") : t("Ask GramerBazaar AI")}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             if (aiMode) {
@@ -293,51 +295,51 @@ export function MarketplaceSearch() {
         <button
           className="search-ai-button"
           type="button"
-          aria-label={voiceListening ? "Stop voice search" : "Search by voice"}
-          title="Search by voice"
+          aria-label={voiceListening ? t("Stop voice search") : t("Search by voice")}
+          title={t("Search by voice")}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             if (voiceListening) recognitionRef.current?.stop();
             else startVoiceSearch();
           }}
         >{voiceListening ? <MicOff size={16} /> : <Mic size={16} />}</button>
-        <button className="search-submit" type="submit" aria-label={aiMode ? "Ask GramerBazaar AI" : "Search"}>
+        <button className="search-submit" type="submit" aria-label={aiMode ? t("Ask GramerBazaar AI") : t("Search")}>
           {aiMode ? <Sparkles size={16} /> : <Search size={16} />}
         </button>
       </form>
 
-      {open && <div className="search-dropdown" id="market-search-suggestions" role="region" aria-label="Search suggestions" onMouseDown={(event) => event.preventDefault()}>
+      {open && <div className="search-dropdown" id="market-search-suggestions" role="region" aria-label={t("Search suggestions")} onMouseDown={(event) => event.preventDefault()}>
         {answer ? <>
-          <div className="search-dropdown-heading"><Sparkles size={14} /> Bazaar AI recommendations</div>
+          <div className="search-dropdown-heading"><Sparkles size={14} />{" "}{t("Bazaar AI recommendations")}</div>
           <p className="ai-answer">{answer.answer}</p>
           {answer.products.length > 0 && <div className="search-suggestions">{answer.products.map((product) => <button className="search-suggestion" type="button" key={product.id} onClick={() => selectProduct(product)}>
             <SafeImage src={imageUrl(product.image, 120)} alt="" width={42} height={42} />
             <span className="suggestion-copy"><strong>{product.name}</strong><small>{product.category}</small></span>
-            <strong className="suggestion-price">{formatCurrency(product.price)}</strong>
+            <strong className="suggestion-price">{t.money(product.price)}</strong>
           </button>)}</div>}
-          {answer.suggestions.length > 0 && <div className="search-ai-suggestions"><div className="search-dropdown-heading">Try one of these searches</div>{answer.suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => void searchWithAi(suggestion)}>{suggestion}</button>)}</div>}
+          {answer.suggestions.length > 0 && <div className="search-ai-suggestions"><div className="search-dropdown-heading">{t("Try one of these searches")}</div>{answer.suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => void searchWithAi(suggestion)}>{suggestion}</button>)}</div>}
           {answer.categorySuggestions.length > 0 && <div className="search-categories">{answer.categorySuggestions.map((name) => {
             const category = categories.find((item) => item.name.toLowerCase() === name.toLowerCase());
             return category ? <button type="button" key={category.slug} onClick={() => selectCategory(category.slug, category.name)}>{category.name}<ArrowRight size={13} /></button> : null;
           })}</div>}
         </> : <>
-          <div className="search-dropdown-heading">{query.trim() ? "Quick matches" : "A little inspiration"}</div>
+          <div className="search-dropdown-heading">{query.trim() ? t("Quick matches") : t("A little inspiration")}</div>
           {suggestionError && <p className="search-helper-error">{suggestionError}</p>}
           {query.trim() && <div className="search-suggestions">{visibleSuggestions.slice(0, 4).map((product) => <button className="search-suggestion" type="button" key={product.id} onClick={() => selectProduct(product)}>
             <SafeImage src={imageUrl(product.image, 120)} alt="" width={42} height={42} />
             <span className="suggestion-copy"><strong>{product.name}</strong><small>{product.category}</small></span>
-            <strong className="suggestion-price">{formatCurrency(product.price)}</strong>
+            <strong className="suggestion-price">{t.money(product.price)}</strong>
           </button>)}</div>}
           {!query.trim() && <div className="search-categories">{matchingCategories.map((category) => <button type="button" key={category.slug} onClick={() => selectCategory(category.slug, category.name)}>{category.name}<ArrowRight size={13} /></button>)}</div>}
-          {query.trim().length >= 2 && suggestions.length === 0 && !suggestionError && <p className="search-empty">No quick matches yet. Search all products or ask AI for ideas.</p>}
-          {query.trim() && <button className="search-all-results" type="button" onClick={() => searchProducts()}>Search all products for “{query.trim()}” <ArrowRight size={14} /></button>}
-          {aiMode && query.trim().length >= 5 && smartSuggestions.length > 0 && <div className="search-ai-suggestions"><div className="search-dropdown-heading"><Sparkles size={13} /> Smart suggestions</div>{smartSuggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => void searchWithAi(suggestion)}>{suggestion}</button>)}</div>}
+          {query.trim().length >= 2 && suggestions.length === 0 && !suggestionError && <p className="search-empty">{t("No quick matches yet. Search all products or ask AI for ideas.")}</p>}
+          {query.trim() && <button className="search-all-results" type="button" onClick={() => searchProducts()}>{t("Search all products for “")}{query.trim()}” <ArrowRight size={14} /></button>}
+          {aiMode && query.trim().length >= 5 && smartSuggestions.length > 0 && <div className="search-ai-suggestions"><div className="search-dropdown-heading"><Sparkles size={13} />{" "}{t("Smart suggestions")}</div>{smartSuggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => void searchWithAi(suggestion)}>{suggestion}</button>)}</div>}
           <div className="search-ai-suggestions">
-            <div className="search-dropdown-heading"><Sparkles size={13} /> Try an AI search</div>
+            <div className="search-dropdown-heading"><Sparkles size={13} />{" "}{t("Try an AI search")}</div>
             {(query.trim() ? [`Ask AI: “${query.trim()}”`] : promptSuggestions).map((prompt) => <button type="button" key={prompt} onClick={() => void searchWithAi(query.trim() || prompt, prompt.toLowerCase().includes("gift") ? "gift" : "search")}>{prompt}</button>)}
           </div>
         </>}
-        {loading && <p className="search-loading" role="status">Finding thoughtful recommendations…</p>}
+        {loading && <p className="search-loading" role="status">{t("Finding thoughtful recommendations…")}</p>}
         {aiError && <p className="search-helper-error" role="alert">{aiError}</p>}
         {voiceError && <p className="search-helper-error" role="alert">{voiceError}</p>}
       </div>}

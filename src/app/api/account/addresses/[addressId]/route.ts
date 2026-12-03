@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { optionalPhoneSchema } from "@/lib/phone";
 import { auth } from "@/lib/auth";
 import { protectMutation } from "@/lib/api-security";
 import { prisma } from "@/lib/prisma";
@@ -7,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 const updateSchema = z.object({
   label: z.string().trim().min(1).max(40).optional(),
   recipientName: z.string().trim().min(2).max(100).optional(),
-  phone: z.string().trim().min(7).max(30).optional(),
+  phone: optionalPhoneSchema(),
   addressLine: z.string().trim().min(5).max(250).optional(),
   addressLine2: z.string().trim().max(250).nullable().optional(),
   city: z.string().trim().min(2).max(100).optional(),

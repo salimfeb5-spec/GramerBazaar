@@ -9,8 +9,10 @@ import { requireAdmin } from "@/lib/portal-access";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/currency";
 import { productDescriptionHtml, productDescriptionText, sanitizeProductDescription } from "@/lib/rich-text";
+import { getT } from "@/lib/i18n/server";
 
 export default async function AdminProductsPage() {
+  const t = await getT();
   await requireAdmin();
   const [pendingProducts, reviewedProducts, categories] = await Promise.all([
     prisma.product.findMany({
@@ -78,11 +80,11 @@ export default async function AdminProductsPage() {
     prisma.category.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } })
   ]);
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Marketplace operations</span>
-    <h1>Product approvals</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Marketplace operations")}</span>
+    <h1>{t("Product approvals")}</h1>
     <PortalNavigation type="admin" />
-    <p className="subpage-lead">{pendingProducts.length} vendor {pendingProducts.length === 1 ? "product is" : "products are"} waiting for review.</p>
-    {!pendingProducts.length ? <div className="empty-state">There are no products awaiting approval.</div> :
+    <p className="subpage-lead">{t.num(pendingProducts.length)}{" "}{t("vendor")}{" "}{pendingProducts.length === 1 ? t("product is") : t("products are")}{" "}{t("waiting for review.")}</p>
+    {!pendingProducts.length ? <div className="empty-state">{t("There are no products awaiting approval.")}</div> :
       <AdminProductBulkActions productIds={pendingProducts.map((product) => product.id)}>{pendingProducts.map((product) => {
         const editableProduct: AdminEditableProduct = {
           id: product.id,
@@ -113,49 +115,49 @@ export default async function AdminProductsPage() {
           }))
         };
         return <article className={`portal-card admin-product-card${product.contactInfoMatches.length ? " has-contact-warning" : ""}${product.adultContentMatches.length ? " has-adult-warning" : ""}`} key={product.id}>
-        <label className="admin-product-select"><input type="checkbox" name="pending-product-select" value={product.id} /> Select</label>
+        <label className="admin-product-select"><input type="checkbox" name="pending-product-select" value={product.id} />{" "}{t("Select")}</label>
         <Image className="admin-product-image" src={product.image} alt={product.name} width={240} height={180} unoptimized />
         <div className="admin-product-summary">
           <h2><span className={product.contactInfoMatches.length || product.adultContentMatches.length ? "admin-moderation-highlight" : undefined}>{product.name}</span></h2>
-          <p>{product.vendor?.name ?? "Vendor"} · {product.category.name} · Submitted {product.createdAt.toLocaleDateString()}</p>
-          <p>Awaiting Admin Approval · {product.stock} in stock · Listing {formatCurrency(Number(product.price))}{product.vendorPrice !== null ? ` · Vendor price ${formatCurrency(Number(product.vendorPrice))}` : ""}</p>
-          {product.adminModifiedAt && <p>Last modified by Admin {product.adminModifiedBy?.name ?? product.adminModifiedBy?.email ?? "Admin"} · {product.adminModifiedAt.toLocaleString()}</p>}
+          <p>{product.vendor?.name ?? t("Vendor")} · {product.category.name}{" "}{t("· Submitted")}{" "}{t.date(product.createdAt, { year: "numeric", month: "numeric", day: "numeric" })}</p>
+          <p>{t("Awaiting Admin Approval ·")}{" "}{t.num(product.stock)}{" "}{t("in stock · Listing")}{" "}{t.money(Number(product.price))}{product.vendorPrice !== null ? ` · Vendor price ${t.money(Number(product.vendorPrice))}` : ""}</p>
+          {product.adminModifiedAt && <p>{t("Last modified by Admin")}{" "}{product.adminModifiedBy?.name ?? product.adminModifiedBy?.email ?? t("Admin")} · {t.date(product.adminModifiedAt, { dateStyle: "short", timeStyle: "medium" })}</p>}
           {(product.contactInfoMatches.length > 0 || product.adultContentMatches.length > 0) && <p className="admin-moderation-highlight" style={{ whiteSpace: "pre-line" }}>{productDescriptionText(product.description)}</p>}
         </div>
-        {product.contactInfoMatches.length > 0 && <aside className="admin-moderation-warning" role="note"><h3>🚨 Contact Information Detected</h3><ul>{product.contactInfoMatches.map((match) => <li key={match}>{match}</li>)}</ul></aside>}
-        {product.adultContentMatches.length > 0 && <aside className="admin-moderation-warning" role="note"><h3>🚨 Adult Content Warning</h3><p>Detected words: {product.adultContentMatches.join(", ")}</p></aside>}
+        {product.contactInfoMatches.length > 0 && <aside className="admin-moderation-warning" role="note"><h3>{t("🚨 Contact Information Detected")}</h3><ul>{product.contactInfoMatches.map((match) => <li key={match}>{match}</li>)}</ul></aside>}
+        {product.adultContentMatches.length > 0 && <aside className="admin-moderation-warning" role="note"><h3>{t("🚨 Adult Content Warning")}</h3><p>{t("Detected words:")}{" "}{product.adultContentMatches.join(", ")}</p></aside>}
         <details className="admin-product-details">
-          <summary className="button-outline">View Details</summary>
+          <summary className="button-outline">{t("View Details")}</summary>
           <div className="admin-product-detail-body">
             <div className="product-description" dangerouslySetInnerHTML={{ __html: productDescriptionHtml(product.description) }} />
-            {product.sku && <p>SKU: {product.sku}</p>}
-            {product.variants.length > 0 && <p>Options: {product.variants.join(", ")}</p>}
-            {(product.itemLength || product.itemWidth || product.itemHeight) && <p>Item dimensions: {[product.itemLength, product.itemWidth, product.itemHeight].map((value) => value?.toString() ?? "—").join(" × ")} cm</p>}
-            {(product.shippingLength || product.shippingWidth || product.shippingHeight) && <p>Package dimensions: {[product.shippingLength, product.shippingWidth, product.shippingHeight].map((value) => value?.toString() ?? "—").join(" × ")} cm</p>}
-            {product.shippingWeight && <p>Package weight: {product.shippingWeight.toString()} g</p>}
+            {product.sku && <p>{t("SKU:")}{" "}{product.sku}</p>}
+            {product.variants.length > 0 && <p>{t("Options:")}{" "}{product.variants.join(", ")}</p>}
+            {(product.itemLength || product.itemWidth || product.itemHeight) && <p>{t("Item dimensions:")}{" "}{[product.itemLength, product.itemWidth, product.itemHeight].map((value) => value?.toString() ?? "—").join(" × ")}{" "}{t("cm")}</p>}
+            {(product.shippingLength || product.shippingWidth || product.shippingHeight) && <p>{t("Package dimensions:")}{" "}{[product.shippingLength, product.shippingWidth, product.shippingHeight].map((value) => value?.toString() ?? "—").join(" × ")}{" "}{t("cm")}</p>}
+            {product.shippingWeight && <p>{t("Package weight:")}{" "}{product.shippingWeight.toString()} g</p>}
             <div className="admin-product-gallery">{product.images.map((image, index) => <Image key={`${product.id}-${index}`} src={image} alt={`${product.name} image ${index + 1}`} width={160} height={120} unoptimized />)}</div>
-            {product.video && <video controls preload="metadata" src={product.video}>Video preview</video>}
+            {product.video && <video controls preload="metadata" src={product.video}>{t("Video preview")}</video>}
           </div>
         </details>
         <details className="admin-product-edit">
-          <summary className="button-outline">Edit Product</summary>
+          <summary className="button-outline">{t("Edit Product")}</summary>
           <AdminProductEditForm product={editableProduct} categories={categories} />
         </details>
         <AdminProductReview productId={product.id} approvalStatus={product.approvalStatus} />
       </article>;
       })}</AdminProductBulkActions>}
-    <h2 style={{ marginTop: 32 }}>Recently reviewed</h2>
-    {!reviewedProducts.length ? <div className="empty-state">Reviewed vendor products will appear here.</div> :
+    <h2 style={{ marginTop: 32 }}>{t("Recently reviewed")}</h2>
+    {!reviewedProducts.length ? <div className="empty-state">{t("Reviewed vendor products will appear here.")}</div> :
       <div className="admin-product-queue">{reviewedProducts.map((product) => <article className="portal-card admin-product-card" key={product.id}>
         <div className="admin-product-summary">
           <h2>{product.name}</h2>
-          <p>{product.vendor?.name ?? "Vendor"} · Source: {product.cjLink ? "CJ Dropshipping" : "Local Vendor"} · {product.category.name} · Submitted {product.createdAt.toLocaleDateString()}</p>
-          <p>{product.approvalStatus === "APPROVED" ? "Approved" : "Rejected"} · {product.isActive ? "Published" : "Hidden"} · {formatCurrency(Number(product.price))}</p>
-          {product.adminModifiedAt && <p>Last modified by Admin {product.adminModifiedBy?.name ?? product.adminModifiedBy?.email ?? "Admin"} · {product.adminModifiedAt.toLocaleString()}</p>}
-          {product.rejectionReason && <p>Reason: {product.rejectionReason}</p>}
+          <p>{product.vendor?.name ?? t("Vendor")}{" "}{t("· Source:")}{" "}{product.cjLink ? t("CJ Dropshipping") : t("Local Vendor")} · {product.category.name}{" "}{t("· Submitted")}{" "}{t.date(product.createdAt, { year: "numeric", month: "numeric", day: "numeric" })}</p>
+          <p>{product.approvalStatus === "APPROVED" ? t("Approved") : t("Rejected")} · {product.isActive ? t("Published") : t("Hidden")} · {t.money(Number(product.price))}</p>
+          {product.adminModifiedAt && <p>{t("Last modified by Admin")}{" "}{product.adminModifiedBy?.name ?? product.adminModifiedBy?.email ?? t("Admin")} · {t.date(product.adminModifiedAt, { dateStyle: "short", timeStyle: "medium" })}</p>}
+          {product.rejectionReason && <p>{t("Reason:")}{" "}{product.rejectionReason}</p>}
         </div>
         <AdminProductReview productId={product.id} approvalStatus={product.approvalStatus} />
-        {product.approvalStatus === "APPROVED" && <AdminAction endpoint={`/api/admin/products/${product.id}`} label={product.isFeatured ? "Remove from featured" : "Feature product"} update={{ featured: !product.isFeatured }} />}
+        {product.approvalStatus === "APPROVED" && <AdminAction endpoint={`/api/admin/products/${product.id}`} label={product.isFeatured ? t("Remove from featured") : t("Feature product")} update={{ featured: !product.isFeatured }} />}
       </article>)}</div>}
   </main>;
 }

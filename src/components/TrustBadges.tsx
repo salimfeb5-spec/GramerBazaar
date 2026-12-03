@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@/components/I18nProvider";
 import { BadgeCheck, MapPin, RotateCcw, ShieldCheck, Lock, Truck } from "lucide-react";
 
 const badges = [
@@ -10,10 +13,11 @@ const badges = [
 ];
 
 export function TrustBadges() {
-  return <section className="trust-strip" aria-label="Why shop on GramerBazaar">
+  const { t } = useI18n();
+  return <section className="trust-strip" aria-label={t("Why shop on GramerBazaar")}>
     {badges.map(({ icon: Icon, title, text }) => <div className="trust-item" key={title}>
       <span className="trust-icon"><Icon size={20} aria-hidden="true" /></span>
-      <div><strong>{title}</strong><small>{text}</small></div>
+      <div><strong>{t(title)}</strong><small>{t(text)}</small></div>
     </div>)}
   </section>;
 }

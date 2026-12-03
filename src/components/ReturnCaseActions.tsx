@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 type CaseAction = "message" | "returnTracking" | "review" | "approve" | "reject" |
   "requestInformation" | "markReceived" | "refund" | "prepareReplacement" |
@@ -14,6 +15,7 @@ export function ReturnCaseActions({ caseId, role, status, requestType, transferR
   requestType: "RETURN" | "REPLACEMENT";
   transferReversalFailed?: boolean;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,54 +59,52 @@ export function ReturnCaseActions({ caseId, role, status, requestType, transferR
       const value = new FormData(event.currentTarget).get("trackingNumber");
       if (typeof value === "string") void run("returnTracking", { trackingNumber: value });
     }}>
-      <label>Return tracking number<input name="trackingNumber" required minLength={3} maxLength={100} /></label>
-      <button className="button-outline" disabled={busy}>Add tracking</button>
+      <label>{t("Return tracking number")}<input name="trackingNumber" required minLength={3} maxLength={100} /></label>
+      <button className="button-outline" disabled={busy}>{t("Add tracking")}</button>
     </form>}
-    {role === "ADMIN" && transferReversalFailed && <button className="button-outline" disabled={busy} onClick={() => void run("retryTransferReversal")}>Retry Stripe payout reversal</button>}
+    {role === "ADMIN" && transferReversalFailed && <button className="button-outline" disabled={busy} onClick={() => void run("retryTransferReversal")}>{t("Retry Stripe payout reversal")}</button>}
     {role === "ADMIN" && resolved && <form onSubmit={(event) => {
       event.preventDefault();
       if (reopenReason.trim()) void run("reopen", { reason: reopenReason.trim() });
     }}>
-      <label>Reason for reopening
-        <textarea value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} minLength={5} maxLength={1000} required />
+      <label>{t("Reason for reopening")}<textarea value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} minLength={5} maxLength={1000} required />
       </label>
-      <button className="button-outline" disabled={busy || reopenReason.trim().length < 5}>Reopen case</button>
+      <button className="button-outline" disabled={busy || reopenReason.trim().length < 5}>{t("Reopen case")}</button>
     </form>}
     {vendorActions && <>
       {reviewable && <div className="return-action-buttons">
-        <button className="button-outline" disabled={busy} onClick={() => void run("review")}>Review</button>
-        <button className="button-primary" disabled={busy} onClick={() => void run("approve")}>Approve</button>
-        <button className="button-outline" disabled={busy} onClick={() => void run("reject")}>Reject</button>
-        <button className="button-outline" disabled={busy || !text.trim()} onClick={() => void run("requestInformation", { body: text.trim() })}>Request more information</button>
+        <button className="button-outline" disabled={busy} onClick={() => void run("review")}>{t("Review")}</button>
+        <button className="button-primary" disabled={busy} onClick={() => void run("approve")}>{t("Approve")}</button>
+        <button className="button-outline" disabled={busy} onClick={() => void run("reject")}>{t("Reject")}</button>
+        <button className="button-outline" disabled={busy || !text.trim()} onClick={() => void run("requestInformation", { body: text.trim() })}>{t("Request more information")}</button>
       </div>}
       {status === "RETURN_SHIPPED" && requestType === "RETURN" &&
-        <button className="button-primary" disabled={busy} onClick={() => void run("markReceived")}>Mark received & issue full refund</button>}
+        <button className="button-primary" disabled={busy} onClick={() => void run("markReceived")}>{t("Mark received & issue full refund")}</button>}
       {status === "RETURN_RECEIVED" && requestType === "RETURN" && <form onSubmit={(event) => {
         event.preventDefault();
         if (amount) void run("refund", { amount: String(Number(amount)) });
       }}>
-        <label>Refund amount<input type="number" min="0.01" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
-        <button className="button-primary" disabled={busy}>Issue refund</button>
+        <label>{t("Refund amount")}<input type="number" min="0.01" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
+        <button className="button-primary" disabled={busy}>{t("Issue refund")}</button>
       </form>}
       {requestType === "REPLACEMENT" && ["REPLACEMENT_APPROVED", "REPLACEMENT_PREPARING"].includes(status) &&
-        <button className="button-outline" disabled={busy} onClick={() => void run("prepareReplacement")}>Prepare replacement</button>}
+        <button className="button-outline" disabled={busy} onClick={() => void run("prepareReplacement")}>{t("Prepare replacement")}</button>}
       {requestType === "REPLACEMENT" && ["REPLACEMENT_APPROVED", "REPLACEMENT_PREPARING"].includes(status) &&
         <form onSubmit={(event) => {
           event.preventDefault();
           const value = new FormData(event.currentTarget).get("trackingNumber");
           if (typeof value === "string") void run("shipReplacement", { trackingNumber: value });
         }}>
-          <label>Replacement tracking number<input name="trackingNumber" required minLength={3} maxLength={100} /></label>
-          <button className="button-primary" disabled={busy}>Send replacement</button>
+          <label>{t("Replacement tracking number")}<input name="trackingNumber" required minLength={3} maxLength={100} /></label>
+          <button className="button-primary" disabled={busy}>{t("Send replacement")}</button>
         </form>}
-      {status === "REPLACEMENT_SHIPPED" && <button className="button-outline" disabled={busy} onClick={() => void run("markReplacementDelivered")}>Mark delivered</button>}
+      {status === "REPLACEMENT_SHIPPED" && <button className="button-outline" disabled={busy} onClick={() => void run("markReplacementDelivered")}>{t("Mark delivered")}</button>}
     </>}
     {caseOpen && <form onSubmit={submitMessage}>
-      <label>Send a case message
-        <textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} required />
+      <label>{t("Send a case message")}<textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} required />
       </label>
-      <button className="button-outline" disabled={busy || !text.trim()}>Send message</button>
+      <button className="button-outline" disabled={busy || !text.trim()}>{t("Send message")}</button>
     </form>}
-    {error && <p role="alert" className="form-error">{error}</p>}
+    {error && <p role="alert" className="form-error">{t(error)}</p>}
   </div>;
 }

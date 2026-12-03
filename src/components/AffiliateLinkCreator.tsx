@@ -2,10 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 type Option = { id: string; label: string };
 
 export function AffiliateLinkCreator({ products, vendors }: { products: Option[]; vendors: Option[] }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [type, setType] = useState<"product" | "vendor">("product");
   const [busy, setBusy] = useState(false);
@@ -39,21 +41,21 @@ export function AffiliateLinkCreator({ products, vendors }: { products: Option[]
   }
 
   return <form className="form-card" onSubmit={submit}>
-    <h2>Create a referral link</h2>
-    <div className="form-field"><label htmlFor="affiliate-target-type">Link type</label>
+    <h2>{t("Create a referral link")}</h2>
+    <div className="form-field"><label htmlFor="affiliate-target-type">{t("Link type")}</label>
       <select id="affiliate-target-type" value={type} onChange={(event) => setType(event.target.value === "vendor" ? "vendor" : "product")}>
-        <option value="product">Product</option><option value="vendor">Shop</option>
+        <option value="product">{t("Product")}</option><option value="vendor">{t("Shop")}</option>
       </select>
     </div>
-    <div className="form-field"><label htmlFor="affiliate-target">Product or shop</label>
+    <div className="form-field"><label htmlFor="affiliate-target">{t("Product or shop")}</label>
       <select key={type} id="affiliate-target" name="id" required defaultValue="">
-        <option value="" disabled>Choose an eligible {type === "product" ? "product" : "shop"}</option>
+        <option value="" disabled>{t("Choose an eligible")}{" "}{type === "product" ? t("product") : t("shop")}</option>
         {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
       </select>
     </div>
-    <p>Showing up to 100 eligible products and shops.</p>
-    {error && <p className="form-error" role="alert">{error}</p>}
-    {createdPath && <p role="status">Link: <a href={createdPath}>{createdPath}</a></p>}
-    <button className="button-primary" disabled={busy || options.length === 0}>{busy ? "Creating…" : "Create link"}</button>
+    <p>{t("Showing up to 100 eligible products and shops.")}</p>
+    {error && <p className="form-error" role="alert">{t(error)}</p>}
+    {createdPath && <p role="status">{t("Link:")}{" "}<a href={createdPath}>{createdPath}</a></p>}
+    <button className="button-primary" disabled={busy || options.length === 0}>{busy ? t("Creating…") : t("Create link")}</button>
   </form>;
 }

@@ -3,8 +3,10 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supportStatuses, statusLabel } from "@/lib/support-categories";
+import { useI18n } from "@/components/I18nProvider";
 
 export function SupportReplyForm({ ticketId, admin = false, currentStatus }: { ticketId: string; admin?: boolean; currentStatus?: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [error, setError] = useState("");
   const [fieldError, setFieldError] = useState("");
@@ -15,7 +17,7 @@ export function SupportReplyForm({ ticketId, admin = false, currentStatus }: { t
     const form = event.currentTarget;
     const data = new FormData(form);
     setError("");
-    if (!String(data.get("body") ?? "").trim()) return setFieldError("Reply message is required");
+    if (!String(data.get("body") ?? "").trim()) return setFieldError(t("Reply message is required"));
     setFieldError("");
     setBusy(true);
     try {
@@ -32,13 +34,13 @@ export function SupportReplyForm({ ticketId, admin = false, currentStatus }: { t
   }
 
   return <form className="form-card support-form" onSubmit={submit} noValidate>
-    {error && <div role="alert" className="form-error">{error}</div>}
-    <div className="form-field"><label htmlFor="reply-body">{admin ? "Reply to customer" : "Add a reply"}</label>
+    {error && <div role="alert" className="form-error">{t(error)}</div>}
+    <div className="form-field"><label htmlFor="reply-body">{admin ? t("Reply to customer") : t("Add a reply")}</label>
       <textarea id="reply-body" name="body" rows={5} maxLength={5000} className={fieldError ? "field-invalid" : undefined} aria-invalid={fieldError ? true : undefined} />
       {fieldError && <small className="field-error" role="alert">{fieldError}</small>}</div>
-    {admin && <div className="form-field"><label htmlFor="reply-status">Set status after reply</label>
+    {admin && <div className="form-field"><label htmlFor="reply-status">{t("Set status after reply")}</label>
       <select id="reply-status" name="status" defaultValue={currentStatus === "NEW" ? "WAITING_CUSTOMER" : (currentStatus ?? "WAITING_CUSTOMER")}>{supportStatuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}</select></div>}
-    <div className="form-field"><label htmlFor="reply-attachment">Attachment (optional)</label><input id="reply-attachment" name="attachment" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf,.txt" /></div>
-    <button className="button-primary" disabled={busy}>{busy ? "Sending…" : "Send reply"}</button>
+    <div className="form-field"><label htmlFor="reply-attachment">{t("Attachment (optional)")}</label><input id="reply-attachment" name="attachment" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf,.txt" /></div>
+    <button className="button-primary" disabled={busy}>{busy ? t("Sending…") : t("Send reply")}</button>
   </form>;
 }

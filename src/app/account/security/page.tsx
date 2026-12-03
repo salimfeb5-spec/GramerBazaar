@@ -8,11 +8,13 @@ import { SecuritySettings } from "@/components/SecuritySettings";
 import { PortalNavigation } from "@/components/PortalNavigation";
 import { PAYOUT_DEVICE_COOKIE } from "@/lib/payout-access";
 import { isAdminRole } from "@/lib/admin-roles";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 /** Settings → Security: Face ID / fingerprint, remembered devices, payout trusted devices. */
 export default async function SecurityPage() {
+  const t = await getT();
   const session = await auth();
   if (!session?.user?.id || session.user.role === "DISABLED") redirect("/login?callbackUrl=/account/security");
   const userId = session.user.id;
@@ -26,9 +28,9 @@ export default async function SecurityPage() {
   const deviceHash = deviceToken ? createHash("sha256").update(deviceToken).digest("hex") : null;
   const isVendor = session.user.role === "VENDOR";
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Settings</span>
-    <h1>Security</h1>
-    {isVendor ? <PortalNavigation type="vendor" /> : <p><Link href={isAdminRole(session.user.role) ? "/admin" : session.user.role === "AFFILIATE" ? "/affiliate" : "/account"}>← Back to your account</Link></p>}
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Settings")}</span>
+    <h1>{t("Security")}</h1>
+    {isVendor ? <PortalNavigation type="vendor" /> : <p><Link href={isAdminRole(session.user.role) ? "/admin" : session.user.role === "AFFILIATE" ? "/affiliate" : "/account"}>{t("← Back to your account")}</Link></p>}
     <SecuritySettings
       showTrustedDevices={isVendor || devices.length > 0}
       passkeys={passkeys.map((row) => ({ id: row.id, label: row.label ?? "Device", createdAt: row.createdAt.toISOString(), lastUsedAt: row.lastUsedAt?.toISOString() ?? null }))}

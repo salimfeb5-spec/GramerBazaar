@@ -7,10 +7,12 @@ import { productImageUrl } from "@/lib/media-urls";
 import { variantAttributes } from "@/lib/product-variants";
 import { productDescriptionText } from "@/lib/rich-text";
 import { promoBadgeLabel } from "@/lib/promo-badge";
+import { getT } from "@/lib/i18n/server";
 
 export default async function WishlistPage() {
+  const t = await getT();
   const session = await auth();
-  if (!session?.user?.id) return <main className="subpage"><div className="empty-state">Sign in to see your wishlist.<p><Link className="button-primary" href="/login">Sign in</Link></p></div></main>;
+  if (!session?.user?.id) return <main className="subpage"><div className="empty-state">{t("Sign in to see your wishlist.")}<p><Link className="button-primary" href="/login">{t("Sign in")}</Link></p></div></main>;
   const saved = await prisma.wishlistItem.findMany({
     where: {
       userId: session.user.id,
@@ -44,10 +46,10 @@ export default async function WishlistPage() {
     orderBy: { createdAt: "desc" }
   });
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Your account</span>
-    <h1>Your wishlist</h1>
-    <p className="subpage-lead">The finds you’ve saved for later.</p>
-    {!saved.length ? <div className="empty-state">No saved finds yet. Explore the Bazaar and save a few favorites.<p><Link className="button-primary" href="/search">Explore the Bazaar</Link></p></div> :
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Your account")}</span>
+    <h1>{t("Your wishlist")}</h1>
+    <p className="subpage-lead">{t("The finds you’ve saved for later.")}</p>
+    {!saved.length ? <div className="empty-state">{t("No saved finds yet. Explore the Bazaar and save a few favorites.")}<p><Link className="button-primary" href="/search">{t("Explore the Bazaar")}</Link></p></div> :
       <div className="product-grid" style={{ marginTop: 24 }}>{saved.map(({ product }) => <article key={product.id} className="portal-card">
         <ProductCard product={{
         id: product.id,

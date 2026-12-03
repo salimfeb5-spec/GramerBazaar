@@ -5,8 +5,10 @@ import { requireVendor } from "@/lib/portal-access";
 import { FacebookAccountSettings } from "@/components/FacebookAccountSettings";
 import { redirect } from "next/navigation";
 import { MARKET_COUNTRY } from "@/lib/market";
+import { getT } from "@/lib/i18n/server";
 
 export default async function VendorProfilePage({ searchParams }: { searchParams: Promise<{ connect?: string }> }) {
+  const t = await getT();
   const { vendor, session } = await requireVendor();
   const { connect } = await searchParams;
   if (connect === "complete" || connect === "refresh") redirect(vendor.hideEarningsTab ? "/vendor?earnings=hidden" : `/vendor/earnings?connect=${connect}`);
@@ -33,8 +35,8 @@ export default async function VendorProfilePage({ searchParams }: { searchParams
     country: vendor.countryCode || MARKET_COUNTRY
   };
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Seller studio</span>
-    <h1>Profile settings</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Seller studio")}</span>
+    <h1>{t("Profile settings")}</h1>
     <PortalNavigation type="vendor" />
     <ProfileForm profile={profile} />
     <FacebookAccountSettings userId={session.user.id} returnTo="/vendor/profile" />

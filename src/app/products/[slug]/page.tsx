@@ -30,10 +30,14 @@ import { productDescriptionHtml, productDescriptionSummary, productDescriptionTe
 import { promoBadgeLabel } from "@/lib/promo-badge";
 import { PromoBadge } from "@/components/PromoBadge";
 import { MARKET_CURRENCY } from "@/lib/market";
+import { getT } from "@/lib/i18n/server";
+import { localizeMetadata } from "@/lib/seo";
+import { getLocale } from "@/lib/i18n/server";
+import { createTranslator } from "@/lib/i18n/translate";
 
 type ProductRouteProps = { params: Promise<{ slug: string }> };
 
-export async function generateMetadata({ params }: ProductRouteProps): Promise<Metadata> {
+async function baseGenerateMetadata({ params }: ProductRouteProps): Promise<Metadata> {
   const { slug } = await params;
   const demoMeta = () => {
     const demo = products.find((item) => item.id === slug);
@@ -54,7 +58,13 @@ export async function generateMetadata({ params }: ProductRouteProps): Promise<M
     absoluteTitle: true
   });
 }
+
+export async function generateMetadata(props: ProductRouteProps): Promise<Metadata> {
+  const locale = await getLocale();
+  return localizeMetadata(await baseGenerateMetadata(props), createTranslator(locale), locale);
+}
 export default async function ProductPage({ params }: ProductRouteProps) {
+  const t = await getT();
   const { slug } = await params;
   const product = process.env.DATABASE_URL ? await prisma.product.findFirst({
     where: { OR: [{ slug }, { id: slug }], isActive: true, isApproved: true, status: { in: ["ACTIVE", "SOLD"] } },
@@ -73,9 +83,9 @@ export default async function ProductPage({ params }: ProductRouteProps) {
   if (!product && demo) return <main className="subpage">
     <div className="cart-layout">
       <div className="product-detail-image"><Image src={imageUrl(demo.image, 1000)} alt={demo.name} fill sizes="(max-width: 700px) 100vw, 55vw" style={{ objectFit: "cover" }} /></div>
-      <div><span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{demo.category}</span><h1>{demo.name}</h1><div className="rating">{demo.reviewCount ? <><Star size={13} fill="currentColor" /> {demo.rating.toFixed(1)} <span>({demo.reviewCount} reviews)</span></> : <span>No reviews yet</span>}</div><p className="subpage-lead">{demo.description}</p><div className="notice">Demo catalog item. Add it to your bag to continue; the seeded PostgreSQL catalog enables live checkout and reviews.</div><ProductPurchase key={demo.id} product={demo} stock={20} /></div>
+      <div><span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{demo.category}</span><h1>{demo.name}</h1><div className="rating">{demo.reviewCount ? <><Star size={13} fill="currentColor" /> {t.digits(demo.rating.toFixed(1))} <span>({t.num(demo.reviewCount)}{" "}{t("reviews)")}</span></> : <span>{t("No reviews yet")}</span>}</div><p className="subpage-lead">{demo.description}</p><div className="notice">{t("Demo catalog item. Add it to your bag to continue; the seeded PostgreSQL catalog enables live checkout and reviews.")}</div><ProductPurchase key={demo.id} product={demo} stock={20} /></div>
     </div>
-    <h2 style={{ marginTop: 45 }}>Reviews</h2><p className="subpage-lead">Customer-submitted reviews appear after a delivered order.</p>
+    <h2 style={{ marginTop: 45 }}>{t("Reviews")}</h2><p className="subpage-lead">{t("Customer-submitted reviews appear after a delivered order.")}</p>
   </main>;
 
   if (!product) notFound();
@@ -178,24 +188,24 @@ export default async function ProductPage({ params }: ProductRouteProps) {
     <JsonLd data={[productSchema, crumbs]} />
     <div className="cart-layout">
       <div className="promo-badge-anchor"><ProductGallery items={galleryItems} productName={product.name} />{promoLabel && <PromoBadge label={promoLabel} placement="detail" />}</div>
-      <div><span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{product.category.name}</span><h1>{product.name}</h1>{product.vendor?.isApproved && <Link className="product-vendor" href={`/vendors/${encodeURIComponent(product.vendor.slug)}`}><VendorLogo name={product.vendor.name} src={vendorLogoUrl(product.vendor.slug, product.vendor.user.imageType, product.vendor.user.updatedAt)} size={32} /> Sold by <strong>{product.vendor.name}</strong></Link>}<div className="rating"><Star size={13} fill="currentColor" /> {average.toFixed(1)} <span>({product.reviews.length} reviews)</span></div><p className="subpage-lead">{descriptionLead}{descriptionHtml && (descriptionLead !== descriptionSummary || descriptionSummary !== descriptionText.replace(/\s+/g, " ").trim()) && <> <a href="#product-description">Read full description</a></>}</p><p style={{ color: "#758078", fontSize: 11 }}>{product.status === "SOLD" ? "Sold" : product.stock > 0 ? `${product.stock} available` : "Currently out of stock"}</p><TrackEvent type="PRODUCT_VIEW" productId={product.id} /><ProductPurchase key={product.id} product={cartProduct} stock={product.stock} status={product.status} shippingIncluded={product.shippingIncluded} />{(() => {
+      <div><span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{product.category.name}</span><h1>{product.name}</h1>{product.vendor?.isApproved && <Link className="product-vendor" href={`/vendors/${encodeURIComponent(product.vendor.slug)}`}><VendorLogo name={product.vendor.name} src={vendorLogoUrl(product.vendor.slug, product.vendor.user.imageType, product.vendor.user.updatedAt)} size={32} />{" "}{t("Sold by")}{" "}<strong>{product.vendor.name}</strong></Link>}<div className="rating"><Star size={13} fill="currentColor" /> {t.digits(average.toFixed(1))} <span>({t.num(product.reviews.length)}{" "}{t("reviews)")}</span></div><p className="subpage-lead">{descriptionLead}{descriptionHtml && (descriptionLead !== descriptionSummary || descriptionSummary !== descriptionText.replace(/\s+/g, " ").trim()) && <> <a href="#product-description">{t("Read full description")}</a></>}</p><p style={{ color: "#758078", fontSize: 11 }}>{product.status === "SOLD" ? t("Sold") : product.stock > 0 ? `${product.stock} available` : t("Currently out of stock")}</p><TrackEvent type="PRODUCT_VIEW" productId={product.id} /><ProductPurchase key={product.id} product={cartProduct} stock={product.stock} status={product.status} shippingIncluded={product.shippingIncluded} />{(() => {
         // Payment methods for this seller: PayPal / Venmo / Pay Later only with a verified PayPal account.
         const paypalOffered = isPaymentMethodEnabled("PAYPAL") && vendorSupportsPayPal(product.vendor);
         const methods = [...(isStripeConfigured() ? ["Card", "Apple Pay", "Google Pay"] : []), ...(paypalOffered ? ["PayPal", "Venmo", "Pay Later"] : [])];
         return <p className="product-payment-methods" style={{ fontSize: 12, color: "#5d6a62", margin: "6px 0" }}>{methods.length ? `Pay with ${methods.join(", ")}.` : null}{isPaymentMethodEnabled("PAYPAL") && !paypalOffered ? <><br />{PAYPAL_UNAVAILABLE_PRODUCT_MESSAGE}</> : null}</p>;
-      })()}<WishlistButton productId={product.id} initialSaved={Boolean(savedWishlistItem)} signedIn={Boolean(session?.user?.id)} /><ProductShare productName={product.name} url={absoluteUrl(productPath)} price={formatCurrency(Number(product.price))} description={descriptionText} image={absoluteUrl(mediaImages[0])} /></div>
+      })()}<WishlistButton productId={product.id} initialSaved={Boolean(savedWishlistItem)} signedIn={Boolean(session?.user?.id)} /><ProductShare productName={product.name} url={absoluteUrl(productPath)} price={t.money(Number(product.price))} description={descriptionText} image={absoluteUrl(mediaImages[0])} /></div>
     </div>
     {descriptionHtml && <section id="product-description" className="product-description-section" aria-labelledby="product-description-heading">
-      <h2 id="product-description-heading">Product description</h2>
+      <h2 id="product-description-heading">{t("Product description")}</h2>
       {/* Sanitized server-side by productDescriptionHtml (allowlisted tags, text-align only, no links/scripts). */}
       <div className="product-description" dangerouslySetInnerHTML={{ __html: descriptionHtml }} />
     </section>}
-    {product.sku && <p>SKU: {product.sku}</p>}
-    <h2 style={{ marginTop: 45 }}>Customer reviews</h2>
-    {!product.reviews.length ? <p className="subpage-lead">No reviews yet.</p> : <div style={{ display: "grid", gap: 12, margin: "15px 0 25px" }}>{product.reviews.map((review) => <article className="portal-card" key={review.id}><div className="rating"><Star size={12} fill="currentColor" /> {review.rating}/5 · {review.user.name ?? "Customer"}</div><h3>{review.title}</h3><p>{review.body}</p><ReviewMedia media={review.media.map((item) => ({ id: item.id, mediaType: item.mediaType, url: reviewMediaUrl(item) }))} /></article>)}</div>}
+    {product.sku && <p>{t("SKU:")}{" "}{product.sku}</p>}
+    <h2 style={{ marginTop: 45 }}>{t("Customer reviews")}</h2>
+    {!product.reviews.length ? <p className="subpage-lead">{t("No reviews yet.")}</p> : <div style={{ display: "grid", gap: 12, margin: "15px 0 25px" }}>{product.reviews.map((review) => <article className="portal-card" key={review.id}><div className="rating"><Star size={12} fill="currentColor" /> {t.num(review.rating)}/5 · {review.user.name ?? t("Customer")}</div><h3>{review.title}</h3><p>{review.body}</p><ReviewMedia media={review.media.map((item) => ({ id: item.id, mediaType: item.mediaType, url: reviewMediaUrl(item) }))} /></article>)}</div>}
     <ReviewForm productId={product.id} />
     <SimilarProductsAssistant productId={product.id} name={product.name} description={descriptionText} />
-    {!!related.length && <><h2 style={{ marginTop: 40 }}>Similar finds from {product.category.name}</h2><div className="product-grid" style={{ marginTop: 15 }}>{related.map((item) => <ProductCard key={item.id} product={{
+    {!!related.length && <><h2 style={{ marginTop: 40 }}>{t("Similar finds from")}{" "}{product.category.name}</h2><div className="product-grid" style={{ marginTop: 15 }}>{related.map((item) => <ProductCard key={item.id} product={{
       id: item.id,
       name: item.name,
       description: productDescriptionText(item.description),

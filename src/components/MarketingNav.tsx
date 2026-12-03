@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
 
 const sections = [
   ["/admin/marketing", "Overview"],
@@ -16,11 +17,12 @@ const sections = [
 ] as const;
 
 /** Admin → Marketing section tabs. */
-export function MarketingNav({ current }: { current: string }) {
-  return <nav aria-label="Marketing sections" style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0 16px" }}>
+export async function MarketingNav({ current }: { current: string }) {
+  const t = await getT();
+  return <nav aria-label={t("Marketing sections")} style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0 16px" }}>
     {sections.map(([href, label]) => {
       const active = href === current || (href !== "/admin/marketing" && current.startsWith(`${href}/`));
-      return <Link key={href} href={href} className={active ? "button-primary" : "button-outline"} aria-current={active ? "page" : undefined}>{label}</Link>;
+      return <Link key={href} href={href} className={active ? "button-primary" : "button-outline"} aria-current={active ? "page" : undefined}>{t(label)}</Link>;
     })}
   </nav>;
 }

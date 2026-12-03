@@ -7,10 +7,12 @@ import { prisma } from "@/lib/prisma";
 import { socialPerformanceReport, type ReportTotals, type SocialPlatformName, type SocialSegment } from "@/lib/social-report";
 import { formatCurrency } from "@/lib/currency";
 import { MARKET_LOCALE, MARKET_TIMEZONE } from "@/lib/market";
+import { getT } from "@/lib/i18n/server";
+import type { Translate } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
-const usd = (value: number) => formatCurrency(value);
+const usd = (t: Translate, value: number) => t.money(value);
 const pct = (value: number | null) => (value === null ? "-" : `${(value * 100).toFixed(1)}%`);
 const platformLabel = { FACEBOOK_PAGE: "Facebook", INSTAGRAM: "Instagram", X: "X" } as const;
 const segmentLabel = { HOUSE: "House links", AFFILIATE: "Affiliate-linked" } as const;
@@ -22,17 +24,20 @@ function parseDay(value: string | undefined, fallback: Date, endOfDay = false) {
   return endOfDay ? new Date(parsed.getTime() + 86400000) : parsed;
 }
 
-function TotalsHeader() {
-  return <tr><th>Posts</th><th>Impressions</th><th>Reach</th><th>Engagement</th><th>Clicks</th><th>Orders</th><th>Conv.</th><th>Gross</th><th>Refunds</th><th>Net revenue</th><th>Marketplace commission</th><th>Affiliate commission</th></tr>;
+async function TotalsHeader() {
+  const t = await getT();
+  return <tr><th>{t("Posts")}</th><th>{t("Impressions")}</th><th>{t("Reach")}</th><th>{t("Engagement")}</th><th>{t("Clicks")}</th><th>{t("Orders")}</th><th>{t("Conv.")}</th><th>{t("Gross")}</th><th>{t("Refunds")}</th><th>{t("Net revenue")}</th><th>{t("Marketplace commission")}</th><th>{t("Affiliate commission")}</th></tr>;
 }
-function TotalsCells({ totals }: { totals: ReportTotals }) {
+async function TotalsCells({ totals }: { totals: ReportTotals }) {
+  const t = await getT();
   return <>
-    <td>{totals.posts}</td><td>{totals.impressions}</td><td>{totals.reach}</td><td>{totals.engagements}</td><td>{totals.clicks}</td><td>{totals.conversions}</td><td>{pct(totals.conversionRate)}</td>
-    <td>{usd(totals.grossRevenue)}</td><td>{usd(totals.refunds)}</td><td><strong>{usd(totals.netRevenue)}</strong></td><td>{usd(totals.marketplaceCommission)}</td><td>{usd(totals.affiliateCommission)}</td>
+    <td>{t.num(totals.posts)}</td><td>{t.num(totals.impressions)}</td><td>{t.num(totals.reach)}</td><td>{t.num(totals.engagements)}</td><td>{t.num(totals.clicks)}</td><td>{t.num(totals.conversions)}</td><td>{t.digits(pct(totals.conversionRate))}</td>
+    <td>{usd(t, totals.grossRevenue)}</td><td>{usd(t, totals.refunds)}</td><td><strong>{usd(t, totals.netRevenue)}</strong></td><td>{usd(t, totals.marketplaceCommission)}</td><td>{usd(t, totals.affiliateCommission)}</td>
   </>;
 }
 
 export default async function SocialAnalyticsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; platform?: string; segment?: string; campaignId?: string }> }) {
+  const t = await getT();
   await requireAdmin();
   const query = await searchParams;
   const today = new Date();
@@ -51,57 +56,57 @@ export default async function SocialAnalyticsPage({ searchParams }: { searchPara
   const missingInsights = Object.values(insightsMetaScopes).filter((scope) => !connection?.scopes.includes(scope));
 
   return <main className="subpage">
-    <h1>Social analytics</h1>
+    <h1>{t("Social analytics")}</h1>
     <PortalNavigation type="admin" />
-    <p><Link href="/admin/social">Social media</Link> · <Link href="/admin/social/queue">Approval queue</Link></p>
-    {missingInsights.length > 0 && <p className="notice">Meta insights need these permissions: {missingInsights.join(", ")}. Reconnect Meta and grant them. Clicks, orders and revenue below still work without them.</p>}
+    <p><Link href="/admin/social">{t("Social media")}</Link> · <Link href="/admin/social/queue">{t("Approval queue")}</Link></p>
+    {missingInsights.length > 0 && <p className="notice">{t("Meta insights need these permissions:")}{" "}{missingInsights.join(", ")}{t(". Reconnect Meta and grant them. Clicks, orders and revenue below still work without them.")}</p>}
     <section className="form-card">
       <form method="get" style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
-        <label>From <input type="date" name="from" defaultValue={dateInput(from)} /></label>
-        <label>To <input type="date" name="to" defaultValue={dateInput(new Date(to.getTime() - 86400000))} /></label>
-        <label>Platform <select name="platform" defaultValue={platform ?? ""}><option value="">All</option><option value="FACEBOOK_PAGE">Facebook</option><option value="INSTAGRAM">Instagram</option></select></label>
-        <label>Links <select name="segment" defaultValue={segment ?? ""}><option value="">All</option><option value="HOUSE">House</option><option value="AFFILIATE">Affiliate-linked</option></select></label>
-        <label>Campaign <select name="campaignId" defaultValue={query.campaignId ?? ""}><option value="">All</option>{campaignOptions.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}</select></label>
-        <button className="button" type="submit">Apply</button>
+        <label>{t("From")}{" "}<input type="date" name="from" defaultValue={dateInput(from)} /></label>
+        <label>{t("To")}{" "}<input type="date" name="to" defaultValue={dateInput(new Date(to.getTime() - 86400000))} /></label>
+        <label>{t("Platform")}{" "}<select name="platform" defaultValue={platform ?? ""}><option value="">{t("All")}</option><option value="FACEBOOK_PAGE">{t("Facebook")}</option><option value="INSTAGRAM">{t("Instagram")}</option></select></label>
+        <label>{t("Links")}{" "}<select name="segment" defaultValue={segment ?? ""}><option value="">{t("All")}</option><option value="HOUSE">{t("House")}</option><option value="AFFILIATE">{t("Affiliate-linked")}</option></select></label>
+        <label>{t("Campaign")}{" "}<select name="campaignId" defaultValue={query.campaignId ?? ""}><option value="">{t("All")}</option>{campaignOptions.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}</select></label>
+        <button className="button" type="submit">{t("Apply")}</button>
       </form>
-      <p>Insights last updated: {lastMetric ? lastMetric.capturedAt.toLocaleString(MARKET_LOCALE, { timeZone: MARKET_TIMEZONE }) : "never"} · <RefreshInsightsButton /></p>
+      <p>{t("Insights last updated:")}{" "}{lastMetric ? t.date(lastMetric.capturedAt, { timeZone: MARKET_TIMEZONE }) : t("never")} · <RefreshInsightsButton /></p>
     </section>
-    {!report && <p role="alert" className="notice">Choose a valid date range of up to one year.</p>}
+    {!report && <p role="alert" className="notice">{t("Choose a valid date range of up to one year.")}</p>}
     {report && <>
       <section className="form-card">
-        <h2>Summary</h2>
+        <h2>{t("Summary")}</h2>
         <table><thead><TotalsHeader /></thead><tbody><tr><TotalsCells totals={report.totals} /></tr></tbody></table>
-        <p>Net revenue = item revenue minus succeeded refunds. Marketplace commission is reduced in proportion to refunds. Click-through rate {pct(report.totals.clickThroughRate)} · Refund rate {pct(report.totals.refundRate)} · Net revenue per click {report.totals.netRevenuePerClick === null ? "-" : usd(report.totals.netRevenuePerClick)}</p>
-        <p>ROI: spend {usd(report.totals.spend)} · net contribution {usd(report.totals.netContribution)} · ROI {report.totals.roi === null ? "set campaign spend to see ROI" : pct(report.totals.roi)}</p>
-        <p>Orders also attributed to an affiliate: {report.totals.affiliateAttributedConversions} ({usd(report.totals.affiliateAttributedNetRevenue)} net).</p>
+        <p>{t("Net revenue = item revenue minus succeeded refunds. Marketplace commission is reduced in proportion to refunds. Click-through rate")}{" "}{pct(report.totals.clickThroughRate)}{" "}{t("· Refund rate")}{" "}{pct(report.totals.refundRate)}{" "}{t("· Net revenue per click")}{" "}{report.totals.netRevenuePerClick === null ? "-" : usd(t, report.totals.netRevenuePerClick)}</p>
+        <p>{t("ROI: spend")}{" "}{usd(t, report.totals.spend)}{" "}{t("· net contribution")}{" "}{usd(t, report.totals.netContribution)}{" "}{t("· ROI")}{" "}{report.totals.roi === null ? t("set campaign spend to see ROI") : pct(report.totals.roi)}</p>
+        <p>{t("Orders also attributed to an affiliate:")}{" "}{t.num(report.totals.affiliateAttributedConversions)} ({usd(t, report.totals.affiliateAttributedNetRevenue)}{" "}{t("net).")}</p>
       </section>
       <section className="form-card">
-        <h2>By platform and link type</h2>
+        <h2>{t("By platform and link type")}</h2>
         <table>
-          <thead><tr><th>Platform</th><th>Links</th><TotalsHeader /></tr></thead>
-          <tbody>{report.byPlatformSegment.map((row) => <tr key={`${row.platform}-${row.segment}`}><td>{platformLabel[row.platform]}</td><td>{segmentLabel[row.segment]}</td><TotalsCells totals={row} /></tr>)}</tbody>
+          <thead><tr><th>{t("Platform")}</th><th>{t("Links")}</th><TotalsHeader /></tr></thead>
+          <tbody>{report.byPlatformSegment.map((row) => <tr key={`${row.platform}-${row.segment}`}><td>{t(platformLabel[row.platform])}</td><td>{t(segmentLabel[row.segment])}</td><TotalsCells totals={row} /></tr>)}</tbody>
         </table>
       </section>
       <section className="form-card">
-        <h2>Campaigns and ROI</h2>
-        {report.campaigns.length === 0 ? <p>No campaign activity in this period.</p> : <table>
-          <thead><tr><th>Campaign</th><th>Links</th><th>Clicks</th><th>Orders</th><th>Net revenue</th><th>Marketplace commission</th><th>Spend</th><th>Net contribution</th><th>ROI</th></tr></thead>
+        <h2>{t("Campaigns and ROI")}</h2>
+        {report.campaigns.length === 0 ? <p>{t("No campaign activity in this period.")}</p> : <table>
+          <thead><tr><th>{t("Campaign")}</th><th>{t("Links")}</th><th>{t("Clicks")}</th><th>{t("Orders")}</th><th>{t("Net revenue")}</th><th>{t("Marketplace commission")}</th><th>{t("Spend")}</th><th>{t("Net contribution")}</th><th>{t("ROI")}</th></tr></thead>
           <tbody>{report.campaigns.map((campaign) => <tr key={campaign.campaignId}>
-            <td>{campaign.name}</td><td>{campaign.affiliateLinked ? "Affiliate" : "House"}</td><td>{campaign.clicks}</td><td>{campaign.conversions}</td><td>{usd(campaign.netRevenue)}</td><td>{usd(campaign.marketplaceCommission)}</td>
-            <td><SpendEditor campaignId={campaign.campaignId} spend={campaign.spend} /></td><td>{usd(campaign.netContribution)}</td><td>{campaign.roi === null ? "-" : pct(campaign.roi)}</td>
+            <td>{campaign.name}</td><td>{campaign.affiliateLinked ? t("Affiliate") : t("House")}</td><td>{t.num(campaign.clicks)}</td><td>{t.num(campaign.conversions)}</td><td>{usd(t, campaign.netRevenue)}</td><td>{usd(t, campaign.marketplaceCommission)}</td>
+            <td><SpendEditor campaignId={campaign.campaignId} spend={campaign.spend} /></td><td>{usd(t, campaign.netContribution)}</td><td>{campaign.roi === null ? "-" : pct(campaign.roi)}</td>
           </tr>)}</tbody>
         </table>}
         <p>{report.notes.spendBasis}</p>
       </section>
       <section className="form-card">
-        <h2>Posts</h2>
-        {report.posts.length === 0 ? <p>No posts with activity in this period.</p> : <table>
-          <thead><tr><th>Post</th><th>Platform</th><th>Links</th><th>Impr.</th><th>Reach</th><th>Engage.</th><th>Clicks</th><th>Orders</th><th>Net revenue</th></tr></thead>
+        <h2>{t("Posts")}</h2>
+        {report.posts.length === 0 ? <p>{t("No posts with activity in this period.")}</p> : <table>
+          <thead><tr><th>{t("Post")}</th><th>{t("Platform")}</th><th>{t("Links")}</th><th>{t("Impr.")}</th><th>{t("Reach")}</th><th>{t("Engage.")}</th><th>{t("Clicks")}</th><th>{t("Orders")}</th><th>{t("Net revenue")}</th></tr></thead>
           <tbody>{report.posts.map((post) => <tr key={post.postId}>
-            <td>{post.permalink ? <a href={post.permalink} target="_blank" rel="noreferrer">{post.productName ?? post.campaignName ?? "Post"}</a> : post.productName ?? post.campaignName ?? "Post"}</td>
-            <td>{platformLabel[post.platform]}</td><td>{segmentLabel[post.segment]}</td>
+            <td>{post.permalink ? <a href={post.permalink} target="_blank" rel="noreferrer">{post.productName ?? post.campaignName ?? t("Post")}</a> : post.productName ?? post.campaignName ?? t("Post")}</td>
+            <td>{t(platformLabel[post.platform])}</td><td>{t(segmentLabel[post.segment])}</td>
             <td>{post.hasInsights ? post.impressions : "-"}</td><td>{post.hasInsights ? post.reach : "-"}</td><td>{post.hasInsights ? post.engagements : "-"}</td>
-            <td>{post.clicks}</td><td>{post.conversions}</td><td>{usd(post.netRevenue)}</td>
+            <td>{t.num(post.clicks)}</td><td>{t.num(post.conversions)}</td><td>{usd(t, post.netRevenue)}</td>
           </tr>)}</tbody>
         </table>}
         <p>{report.notes.refunds}</p>

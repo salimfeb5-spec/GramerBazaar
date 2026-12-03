@@ -5,8 +5,10 @@ import { prisma } from "@/lib/prisma";
 import { AdminHeroSlides } from "@/components/AdminHeroSlides";
 import { heroSlideImageUrl } from "@/lib/media-urls";
 import { ensureDefaultHeroSlides } from "@/lib/hero-slides-admin";
+import { getT } from "@/lib/i18n/server";
 
 export default async function AdminHomepagePage() {
+  const t = await getT();
   await requireAdmin();
   await ensureDefaultHeroSlides();
   const [products, vendors, categories, slides] = await Promise.all([
@@ -32,27 +34,27 @@ export default async function AdminHomepagePage() {
     })
   ]);
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Marketplace operations</span>
-    <h1>Homepage management</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Marketplace operations")}</span>
+    <h1>{t("Homepage management")}</h1>
     <PortalNavigation type="admin" />
-    <h2 id="hero-slides" style={{ marginTop: 28 }}>Homepage hero slider</h2>
-    <p className="subpage-lead">Manage slide content, images, visibility, and display order. The storefront advances every five seconds.</p>
+    <h2 id="hero-slides" style={{ marginTop: 28 }}>{t("Homepage hero slider")}</h2>
+    <p className="subpage-lead">{t("Manage slide content, images, visibility, and display order. The storefront advances every five seconds.")}</p>
     <AdminHeroSlides slides={slides.map((slide) => ({ ...slide, image: heroSlideImageUrl(slide.id, slide.image) }))} />
-    <p className="subpage-lead">Choose which approved catalog items, vendors, and categories appear in the storefront discovery sections.</p>
-    <h2 style={{ marginTop: 28 }}>Featured products</h2>
+    <p className="subpage-lead">{t("Choose which approved catalog items, vendors, and categories appear in the storefront discovery sections.")}</p>
+    <h2 style={{ marginTop: 28 }}>{t("Featured products")}</h2>
     <div className="portal-grid">{products.map((product) => <article className="portal-card" key={product.id}>
-      <h2>{product.name}</h2><p>{product.isFeatured ? "Featured" : "Not featured"}</p>
-      <AdminAction endpoint="/api/admin/homepage" label={product.isFeatured ? "Remove feature" : "Feature product"} update={{ type: "product", id: product.id, featured: !product.isFeatured }} />
+      <h2>{product.name}</h2><p>{product.isFeatured ? t("Featured") : t("Not featured")}</p>
+      <AdminAction endpoint="/api/admin/homepage" label={product.isFeatured ? t("Remove feature") : t("Feature product")} update={{ type: "product", id: product.id, featured: !product.isFeatured }} />
     </article>)}</div>
-    <h2 style={{ marginTop: 28 }}>Featured vendors</h2>
+    <h2 style={{ marginTop: 28 }}>{t("Featured vendors")}</h2>
     <div className="portal-grid">{vendors.map((vendor) => <article className="portal-card" key={vendor.id}>
-      <h2>{vendor.name}</h2><p>{vendor.isFeatured ? "Featured" : "Not featured"}</p>
-      <AdminAction endpoint="/api/admin/homepage" label={vendor.isFeatured ? "Remove feature" : "Feature vendor"} update={{ type: "vendor", id: vendor.id, featured: !vendor.isFeatured }} />
+      <h2>{vendor.name}</h2><p>{vendor.isFeatured ? t("Featured") : t("Not featured")}</p>
+      <AdminAction endpoint="/api/admin/homepage" label={vendor.isFeatured ? t("Remove feature") : t("Feature vendor")} update={{ type: "vendor", id: vendor.id, featured: !vendor.isFeatured }} />
     </article>)}</div>
-    <h2 style={{ marginTop: 28 }}>Popular categories</h2>
+    <h2 style={{ marginTop: 28 }}>{t("Popular categories")}</h2>
     <div className="portal-grid">{categories.map((category) => <article className="portal-card" key={category.id}>
-      <h2>{category.name}</h2><p>{category.isFeatured ? "Featured" : "Not featured"}</p>
-      <AdminAction endpoint="/api/admin/homepage" label={category.isFeatured ? "Remove feature" : "Feature category"} update={{ type: "category", id: category.id, featured: !category.isFeatured }} />
+      <h2>{category.name}</h2><p>{category.isFeatured ? t("Featured") : t("Not featured")}</p>
+      <AdminAction endpoint="/api/admin/homepage" label={category.isFeatured ? t("Remove feature") : t("Feature category")} update={{ type: "category", id: category.id, featured: !category.isFeatured }} />
     </article>)}</div>
   </main>;
 }

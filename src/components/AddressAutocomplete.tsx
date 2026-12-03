@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { ADDRESS_AUTOFILL_EVENT, type AddressAutofillDetail } from "@/lib/address-autofill-events";
 import { MARKET_COUNTRY } from "@/lib/market";
+import { useI18n } from "@/components/I18nProvider";
 
 type Suggestion = { placeId: string; primary: string; secondary: string; text: string };
 type Issue = "addressLine" | "city" | "state" | "postalCode" | "country";
@@ -55,6 +56,7 @@ function setFieldValue(element: Element | RadioNodeList | null, value: string) {
  * stays editable. Without a configured provider it behaves as a plain text input.
  */
 export function AddressAutocomplete({ id, name = "addressLine", defaultValue = "", required, minLength, maxLength = 250, placeholder = "Start typing your address", fields, onValueChange, ...aria }: Props) {
+  const { t } = useI18n();
   const names = { ...DEFAULT_FIELDS, ...fields };
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -262,7 +264,7 @@ export function AddressAutocomplete({ id, name = "addressLine", defaultValue = "
       onBlur={() => window.setTimeout(() => setOpen(false), 150)}
     />
     {loading && <span className="address-autocomplete-spinner" aria-hidden="true" />}
-    {open && <div className="address-autocomplete-panel"><ul id={listId} role="listbox" className="address-autocomplete-list" aria-label="Address suggestions">
+    {open && <div className="address-autocomplete-panel"><ul id={listId} role="listbox" className="address-autocomplete-list" aria-label={t("Address suggestions")}>
       {suggestions.map((suggestion, index) => <li
         key={suggestion.placeId}
         id={`${listId}-${index}`}
@@ -276,7 +278,7 @@ export function AddressAutocomplete({ id, name = "addressLine", defaultValue = "
         <strong>{suggestion.primary}</strong>
         {suggestion.secondary && <span>{suggestion.secondary}</span>}
       </li>)}
-    </ul><div className="address-autocomplete-attribution" aria-hidden="true">Powered by Google</div></div>}
-    {notice && <small className="address-autocomplete-notice" role="status">{notice}</small>}
+    </ul><div className="address-autocomplete-attribution" aria-hidden="true">{t("Powered by Google")}</div></div>}
+    {notice && <small className="address-autocomplete-notice" role="status">{t(notice)}</small>}
   </div>;
 }

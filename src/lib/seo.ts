@@ -73,3 +73,23 @@ export function breadcrumbLd(items: { name: string; path: string }[]) {
     itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: absoluteUrl(item.path) }))
   };
 }
+
+/**
+ * Metadata in the visitor's language: translates titles, descriptions and image alt text
+ * (each " | " / " — " segment separately, so "Shops and Vendors | GramerBazaar" works) and sets
+ * the Open Graph locale.
+ */
+export function localizeMetadata(metadata: Metadata, t: (text: string) => string, locale: "bn" | "en"): Metadata {
+  const tr = (value: string) => value.split(/( \| | — )/).map((part) => (part === " | " || part === " — " ? part : t(part))).join("");
+  const visit = (value: unknown, key = ""): unknown => {
+    if (typeof value === "string") return ["title", "description", "default", "absolute", "template", "alt"].includes(key) ? tr(value) : value;
+    if (Array.isArray(value)) return value.map((item) => visit(item, key === "images" ? "" : key));
+    if (value && typeof value === "object" && !(value instanceof URL)) {
+      return Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, ["robots", "alternates", "icons", "other", "verification"].includes(name) ? inner : visit(inner, name)]));
+    }
+    return value;
+  };
+  const localized = visit(metadata) as Metadata;
+  if (localized.openGraph) localized.openGraph = { ...localized.openGraph, locale: locale === "bn" ? "bn_BD" : "en_BD", alternateLocale: locale === "bn" ? ["en_BD"] : ["bn_BD"] } as Metadata["openGraph"];
+  return localized;
+}

@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 function errorFrom(body: unknown, fallback: string) {
   return typeof body === "object" && body !== null && "error" in body ? String(body.error) : fallback;
@@ -9,6 +10,7 @@ function errorFrom(body: unknown, fallback: string) {
 
 /** Notifications settings: primary + one verified secondary notification email (vendors and customers). */
 export function VendorNotificationEmails({ primaryEmail, secondaryEmail, endpoint = "/api/vendor/notification-emails", description = "New order / paid, shipped, delivered, refund request, return request and security emails go to both addresses (maximum 2)." }: { primaryEmail: string; secondaryEmail: string | null; endpoint?: string; description?: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -72,30 +74,30 @@ export function VendorNotificationEmails({ primaryEmail, secondaryEmail, endpoin
   }
 
   return <section className="portal-card" aria-labelledby="notification-emails-heading" style={{ marginBottom: 16 }}>
-    <h2 id="notification-emails-heading">Notification emails</h2>
+    <h2 id="notification-emails-heading">{t("Notification emails")}</h2>
     <p>{description}</p>
     <dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "6px 14px" }}>
-      <dt>Primary</dt><dd><strong>{primaryEmail}</strong> <small>(your sign-in email — change it in your profile)</small></dd>
-      <dt>Secondary</dt><dd>{secondaryEmail ? <><strong>{secondaryEmail}</strong> <small>verified · notifications only, cannot sign in</small></> : <small>Not set</small>}</dd>
+      <dt>{t("Primary")}</dt><dd><strong>{primaryEmail}</strong> <small>{t("(your sign-in email — change it in your profile)")}</small></dd>
+      <dt>{t("Secondary")}</dt><dd>{secondaryEmail ? <><strong>{secondaryEmail}</strong> <small>{t("verified · notifications only, cannot sign in")}</small></> : <small>{t("Not set")}</small>}</dd>
     </dl>
     {secondaryEmail && !editing && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <button className="button-outline" type="button" onClick={() => setEditing(true)} disabled={busy}>Change</button>
-      <button className="button-outline" type="button" onClick={() => void remove()} disabled={busy}>Remove</button>
+      <button className="button-outline" type="button" onClick={() => setEditing(true)} disabled={busy}>{t("Change")}</button>
+      <button className="button-outline" type="button" onClick={() => void remove()} disabled={busy}>{t("Remove")}</button>
     </div>}
     {editing && !pending && <form onSubmit={sendCode} style={{ display: "grid", gap: 8, maxWidth: 420 }}>
-      <label htmlFor="secondary-email">{secondaryEmail ? "New secondary email" : "Secondary email"}</label>
-      <input id="secondary-email" type="email" inputMode="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="owner@company.com" />
-      <button className="button-primary" type="submit" disabled={busy || !email.trim()}>{busy ? "Sending…" : "Send verification code"}</button>
-      {secondaryEmail && <button className="button-link" type="button" onClick={() => setEditing(false)}>Cancel</button>}
+      <label htmlFor="secondary-email">{secondaryEmail ? t("New secondary email") : t("Secondary email")}</label>
+      <input id="secondary-email" type="email" inputMode="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t("owner@company.com")} />
+      <button className="button-primary" type="submit" disabled={busy || !email.trim()}>{busy ? t("Sending…") : t("Send verification code")}</button>
+      {secondaryEmail && <button className="button-link" type="button" onClick={() => setEditing(false)}>{t("Cancel")}</button>}
     </form>}
     {pending && <form onSubmit={verify} style={{ display: "grid", gap: 8, maxWidth: 420 }}>
-      <label htmlFor="secondary-code">Code sent to {pending}</label>
+      <label htmlFor="secondary-code">{t("Code sent to")}{" "}{pending}</label>
       <input id="secondary-code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} style={{ fontSize: 22, letterSpacing: 6, textAlign: "center" }} />
-      <button className="button-primary" type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Verify and activate"}</button>
-      <button className="button-link" type="button" onClick={() => void sendCode()} disabled={busy}>Send a new code</button>
-      <button className="button-link" type="button" onClick={() => { setPending(null); setCode(""); }} disabled={busy}>Use a different email</button>
+      <button className="button-primary" type="submit" disabled={busy || code.length !== 6}>{busy ? t("Verifying…") : t("Verify and activate")}</button>
+      <button className="button-link" type="button" onClick={() => void sendCode()} disabled={busy}>{t("Send a new code")}</button>
+      <button className="button-link" type="button" onClick={() => { setPending(null); setCode(""); }} disabled={busy}>{t("Use a different email")}</button>
     </form>}
-    {notice && !error && <p role="status">{notice}</p>}
-    {error && <p role="alert" className="form-error">{error}</p>}
+    {notice && !error && <p role="status">{t(notice)}</p>}
+    {error && <p role="alert" className="form-error">{t(error)}</p>}
   </section>;
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CONSENT_CHANGED_EVENT, readConsent, saveConsent, trackEvent } from "@/lib/analytics-client";
+import { useI18n } from "@/components/I18nProvider";
 
 const WELCOME_KEY = "gramerbazaar-welcome-back";
 
@@ -21,6 +22,7 @@ const consentSnapshot = () => {
  * Also shows a small "Welcome back" note for returning visitors (once a day).
  */
 export function VisitorAnalytics() {
+  const { t } = useI18n();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const consentKey = useSyncExternalStore(subscribe, consentSnapshot, () => "100");
@@ -67,22 +69,21 @@ export function VisitorAnalytics() {
 
   const showBanner = !decided || settingsOpen;
   return <>
-    {welcome && <div className="welcome-back-toast" role="status" style={{ position: "fixed", left: 16, bottom: 88, zIndex: 60, background: "var(--surface, #fff)", border: "1px solid #e2e8e4", borderRadius: 12, padding: "10px 14px", boxShadow: "0 6px 24px rgba(0,0,0,.12)" }}>
-      👋 Welcome back! <button type="button" className="button-link" onClick={() => setWelcome(false)} aria-label="Dismiss">×</button>
+    {welcome && <div className="welcome-back-toast" role="status" style={{ position: "fixed", left: 16, bottom: 88, zIndex: 60, background: "var(--surface, #fff)", border: "1px solid #e2e8e4", borderRadius: 12, padding: "10px 14px", boxShadow: "0 6px 24px rgba(0,0,0,.12)" }}>{t("👋 Welcome back!")}{" "}<button type="button" className="button-link" onClick={() => setWelcome(false)} aria-label={t("Dismiss")}>×</button>
     </div>}
-    {showBanner && <aside className="analytics-consent" aria-label="Cookie preferences" style={{ position: "fixed", left: 12, right: 12, bottom: 12, zIndex: 70, maxWidth: 560, margin: "0 auto", background: "var(--surface, #fff)", border: "1px solid #e2e8e4", borderRadius: 14, padding: 16, boxShadow: "0 10px 30px rgba(0,0,0,.15)" }}>
-      <p style={{ margin: "0 0 10px" }}><strong>Cookies on GramerBazaar.</strong> We use necessary cookies to run the store, first-party analytics (no Google or Facebook trackers) to improve it, and — only with your OK — marketing features like cart reminders and notifications. <Link href="/info/privacy">Privacy policy</Link></p>
+    {showBanner && <aside className="analytics-consent" aria-label={t("Cookie preferences")} style={{ position: "fixed", left: 12, right: 12, bottom: 12, zIndex: 70, maxWidth: 560, margin: "0 auto", background: "var(--surface, #fff)", border: "1px solid #e2e8e4", borderRadius: 14, padding: 16, boxShadow: "0 10px 30px rgba(0,0,0,.15)" }}>
+      <p style={{ margin: "0 0 10px" }}><strong>{t("Cookies on GramerBazaar.")}</strong>{" "}{t("We use necessary cookies to run the store, first-party analytics (no Google or Facebook trackers) to improve it, and — only with your OK — marketing features like cart reminders and notifications.")}{" "}<Link href="/info/privacy">{t("Privacy policy")}</Link></p>
       {customize && <div style={{ display: "grid", gap: 6, margin: "0 0 10px" }}>
-        <label><input type="checkbox" checked disabled /> Necessary (always on)</label>
-        <label><input type="checkbox" checked={choice.analytics} onChange={(event) => setChoice({ ...choice, analytics: event.target.checked })} /> Analytics (visits, sources, conversions)</label>
-        <label><input type="checkbox" checked={choice.marketing} onChange={(event) => setChoice({ ...choice, marketing: event.target.checked })} /> Marketing (offers, notifications prompts)</label>
+        <label><input type="checkbox" checked disabled />{" "}{t("Necessary (always on)")}</label>
+        <label><input type="checkbox" checked={choice.analytics} onChange={(event) => setChoice({ ...choice, analytics: event.target.checked })} />{" "}{t("Analytics (visits, sources, conversions)")}</label>
+        <label><input type="checkbox" checked={choice.marketing} onChange={(event) => setChoice({ ...choice, marketing: event.target.checked })} />{" "}{t("Marketing (offers, notifications prompts)")}</label>
       </div>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {customize
-          ? <button type="button" className="button-primary" onClick={() => choose(choice.analytics, choice.marketing)}>Save choices</button>
-          : <button type="button" className="button-primary" onClick={() => choose(true, true)}>Accept all</button>}
-        <button type="button" className="button-outline" onClick={() => choose(false, false)}>Necessary only</button>
-        {!customize && <button type="button" className="button-link" onClick={() => setCustomize(true)}>Customize</button>}
+          ? <button type="button" className="button-primary" onClick={() => choose(choice.analytics, choice.marketing)}>{t("Save choices")}</button>
+          : <button type="button" className="button-primary" onClick={() => choose(true, true)}>{t("Accept all")}</button>}
+        <button type="button" className="button-outline" onClick={() => choose(false, false)}>{t("Necessary only")}</button>
+        {!customize && <button type="button" className="button-link" onClick={() => setCustomize(true)}>{t("Customize")}</button>}
       </div>
     </aside>}
   </>;

@@ -6,10 +6,12 @@ import { CjOrderActions } from "@/components/CjOperations";
 import { prisma } from "@/lib/prisma";
 import { CJ_ORDER_FILTERS, CJ_ORDER_STATUS_LABELS, fmtEt, usd } from "@/lib/cj/labels";
 import { profitOf } from "@/lib/cj/reports";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function CjOrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+  const t = await getT();
   await requireAdmin();
   const params = await searchParams;
   const filter = CJ_ORDER_FILTERS.find((entry) => entry.key === params.status) ?? CJ_ORDER_FILTERS[0];
@@ -27,21 +29,21 @@ export default async function CjOrdersPage({ searchParams }: { searchParams: Pro
   ]);
   const countFor = (statuses: string[]) => statuses.length ? counts.filter((row) => statuses.includes(row.status)).reduce((sum, row) => sum + row._count._all, 0) : counts.reduce((sum, row) => sum + row._count._all, 0);
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Admin · CJ Integration</span>
-    <h1>CJ orders</h1>
-    <p className="subpage-lead">Created in CJ automatically (unpaid) after the customer pays. Nothing is paid to CJ until you click <strong>Approve</strong> and then <strong>Pay CJ Order</strong>.</p>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Admin · CJ Integration")}</span>
+    <h1>{t("CJ orders")}</h1>
+    <p className="subpage-lead">{t("Created in CJ automatically (unpaid) after the customer pays. Nothing is paid to CJ until you click")}{" "}<strong>{t("Approve")}</strong>{" "}{t("and then")}{" "}<strong>{t("Pay CJ Order")}</strong>.</p>
     <PortalNavigation type="admin" />
     <CjAdminNav current="/admin/cj/orders" />
-    <nav aria-label="Order status" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
-      {CJ_ORDER_FILTERS.map((entry) => <Link key={entry.key} href={`/admin/cj/orders?status=${entry.key}`} className={entry.key === filter.key ? "button-primary" : "button-outline"}>{entry.label} ({countFor(entry.statuses)})</Link>)}
+    <nav aria-label={t("Order status")} style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+      {CJ_ORDER_FILTERS.map((entry) => <Link key={entry.key} href={`/admin/cj/orders?status=${entry.key}`} className={entry.key === filter.key ? "button-primary" : "button-outline"}>{entry.label} ({t.num(countFor(entry.statuses))})</Link>)}
     </nav>
     <form method="get" style={{ display: "flex", gap: 6, marginBottom: 12 }}>
       <input type="hidden" name="status" value={filter.key} />
-      <input name="q" defaultValue={q} placeholder="Order number, CJ order ID or customer" aria-label="Search CJ orders" maxLength={60} />
-      <button type="submit" className="button-outline">Search</button>
+      <input name="q" defaultValue={q} placeholder={t("Order number, CJ order ID or customer")} aria-label={t("Search CJ orders")} maxLength={60} />
+      <button type="submit" className="button-outline">{t("Search")}</button>
     </form>
     {rows.length ? <div style={{ overflowX: "auto" }}><table className="admin-payments-table">
-      <thead><tr><th>Order number</th><th>Customer</th><th>CJ order ID</th><th>Products</th><th>Customer paid</th><th>CJ cost</th><th>Est. profit</th><th>Status</th><th>Tracking</th><th>Actions</th></tr></thead>
+      <thead><tr><th>{t("Order number")}</th><th>{t("Customer")}</th><th>{t("CJ order ID")}</th><th>{t("Products")}</th><th>{t("Customer paid")}</th><th>{t("CJ cost")}</th><th>{t("Est. profit")}</th><th>{t("Status")}</th><th>{t("Tracking")}</th><th>{t("Actions")}</th></tr></thead>
       <tbody>{rows.map((row) => {
         const cost = row.cjCost === null ? (row.estimatedCost === null ? null : Number(row.estimatedCost)) : Number(row.cjCost);
         const { profit, marginPercent } = profitOf(Number(row.customerAmount), cost);
@@ -49,19 +51,19 @@ export default async function CjOrdersPage({ searchParams }: { searchParams: Pro
         const cjItemIds = new Set(lines.map((line) => line.orderItemId));
         const products = row.order.items.filter((item) => cjItemIds.has(item.id));
         return <tr key={row.id}>
-          <td><Link href={`/admin/cj/orders/${row.id}`}>{row.order.orderNumber}</Link>{row.isSandbox && <><br /><small>sandbox</small></>}</td>
+          <td><Link href={`/admin/cj/orders/${row.id}`}>{row.order.orderNumber}</Link>{row.isSandbox && <><br /><small>{t("sandbox")}</small></>}</td>
           <td>{row.order.recipientName}</td>
           <td>{row.cjOrderId ?? "—"}</td>
-          <td>{products.map((item) => <div key={item.id}>{item.productName} × {item.quantity}</div>)}</td>
+          <td>{products.map((item) => <div key={item.id}>{item.productName} × {t.num(item.quantity)}</div>)}</td>
           <td>{usd(Number(row.customerAmount))}</td>
-          <td>{row.cjCost === null ? <>{usd(cost)}{cost !== null && <small> (estimate)</small>}</> : usd(cost)}</td>
-          <td style={{ color: profit !== null && profit < 0 ? "#b42318" : undefined }}>{usd(profit)}{marginPercent !== null && <small> ({marginPercent}%)</small>}</td>
-          <td>{CJ_ORDER_STATUS_LABELS[row.status] ?? row.status}{row.cjStatus && <><br /><small>CJ: {row.cjStatus}</small></>}{row.attentionReason && <><br /><small className="form-error">{row.attentionReason}</small></>}{row.order.paymentStatus !== "PAID" && <><br /><small className="form-error">Customer order {row.order.paymentStatus.toLowerCase()}</small></>}</td>
-          <td>{row.trackingNumber ? <>{row.carrier === "OTHER" || !row.carrier ? "Standard Shipping" : row.carrier}<br /><small>{row.trackingNumber}</small></> : "—"}</td>
+          <td>{row.cjCost === null ? <>{usd(cost)}{cost !== null && <small>{" "}{t("(estimate)")}</small>}</> : usd(cost)}</td>
+          <td style={{ color: profit !== null && profit < 0 ? "#b42318" : undefined }}>{usd(profit)}{marginPercent !== null && <small> ({t.num(marginPercent)}%)</small>}</td>
+          <td>{CJ_ORDER_STATUS_LABELS[row.status] ?? row.status}{row.cjStatus && <><br /><small>{t("CJ:")}{" "}{row.cjStatus}</small></>}{row.attentionReason && <><br /><small className="form-error">{row.attentionReason}</small></>}{row.order.paymentStatus !== "PAID" && <><br /><small className="form-error">{t("Customer order")}{" "}{row.order.paymentStatus.toLowerCase()}</small></>}</td>
+          <td>{row.trackingNumber ? <>{row.carrier === "OTHER" || !row.carrier ? t("Standard Shipping") : row.carrier}<br /><small>{row.trackingNumber}</small></> : "—"}</td>
           <td><CjOrderActions row={{ id: row.id, status: row.status, orderNumber: row.order.orderNumber, cjOrderId: row.cjOrderId, cjCost: row.cjCost === null ? null : Number(row.cjCost), customerAmount: Number(row.customerAmount), isSandbox: row.isSandbox }} /></td>
         </tr>;
       })}</tbody>
-    </table></div> : <p>No CJ orders in this view.</p>}
-    <p><small>Times in Bangladesh time (BST). Last refreshed {fmtEt(new Date())}.</small></p>
+    </table></div> : <p>{t("No CJ orders in this view.")}</p>}
+    <p><small>{t("Times in Bangladesh time (BST). Last refreshed")}{" "}{fmtEt(new Date())}.</small></p>
   </main>;
 }

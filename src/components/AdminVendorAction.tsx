@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 export function AdminVendorAction({ vendorId, approved }: { vendorId: string; approved: boolean }) {
   const [error, setError] = useState("");
@@ -66,6 +67,7 @@ export function AdminVendorPayPalVerification({ vendorId, verified, paypalEmail 
  * payouts, Stripe settings or PayPal/Venmo payout settings (pages, direct URLs and APIs).
  */
 export function AdminVendorEarningsAccess({ vendorId, vendorName, hidden }: { vendorId: string; vendorName: string; hidden: boolean }) {
+  const { t } = useI18n();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -94,14 +96,12 @@ export function AdminVendorEarningsAccess({ vendorId, vendorName, hidden }: { ve
   }
   const name = `earnings-access-${vendorId}`;
   return <fieldset className="admin-earnings-access" disabled={busy} style={{ border: "1px solid var(--line, #d9e2ec)", borderRadius: 10, padding: "10px 14px", margin: "8px 0" }}>
-    <legend style={{ fontWeight: 700, padding: "0 6px" }}>Earnings Access</legend>
+    <legend style={{ fontWeight: 700, padding: "0 6px" }}>{t("Earnings Access")}</legend>
     <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36 }}>
-      <input type="radio" name={name} checked={!hidden} onChange={() => update(false)} /> Show Earnings Tab
-    </label>
+      <input type="radio" name={name} checked={!hidden} onChange={() => update(false)} />{" "}{t("Show Earnings Tab")}</label>
     <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 36 }}>
-      <input type="radio" name={name} checked={hidden} onChange={() => update(true)} /> Hide Earnings Tab
-    </label>
-    {busy && <p className="form-hint" aria-live="polite">Saving…</p>}
-    {error && <p role="alert" className="form-error">{error}</p>}
+      <input type="radio" name={name} checked={hidden} onChange={() => update(true)} />{" "}{t("Hide Earnings Tab")}</label>
+    {busy && <p className="form-hint" aria-live="polite">{t("Saving…")}</p>}
+    {error && <p role="alert" className="form-error">{t(error)}</p>}
   </fieldset>;
 }

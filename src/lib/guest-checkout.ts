@@ -13,6 +13,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { phoneSchema } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { getAuthSecret } from "@/lib/auth-secret";
 import { createAccountToken } from "@/lib/account-tokens";
@@ -22,8 +23,7 @@ import { accountActionUrl, sendAccountEmail } from "@/lib/account-email";
 export const guestCheckoutSchema = z.object({
   name: z.string().trim().min(2, "Enter your full name.").max(100),
   email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(254),
-  phone: z.string().trim().min(7, "Enter a phone number.").max(30).regex(/^[0-9+().\-\s]+$/, "Enter a valid phone number.")
-    .refine((value) => value.replace(/\D/g, "").length >= 7, "Enter a valid phone number."),
+  phone: phoneSchema(),
   createAccount: z.boolean().default(false)
 });
 export type GuestCheckoutDetails = z.infer<typeof guestCheckoutSchema>;

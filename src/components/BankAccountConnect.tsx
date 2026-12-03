@@ -7,6 +7,7 @@ import { Landmark, ShieldCheck } from "lucide-react";
 import { BankStatusBadge } from "@/components/BankStatusBadge";
 import type { BankAccountStatus } from "@/lib/bank-account-status";
 import { needsPayoutCode, openStripe, stripeRedirectUrl, stripeResponseError } from "@/lib/stripe-connect-client";
+import { useI18n } from "@/components/I18nProvider";
 
 type Props = {
   status: BankAccountStatus;
@@ -20,6 +21,7 @@ type Props = {
  * ?connect=refresh (link expired: click again). The account id is saved on the vendor by the API.
  */
 export function BankAccountConnect({ status, variant }: Props) {
+  const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -92,26 +94,26 @@ export function BankAccountConnect({ status, variant }: Props) {
     <div className="bank-connect-head">
       <span className="bank-connect-icon" aria-hidden="true"><Landmark size={26} /></span>
       <div>
-        <h2 id={`bank-connect-${variant}`}>{connected ? "Bank account connected" : "Get Paid to Your Bank Account"}</h2>
+        <h2 id={`bank-connect-${variant}`}>{connected ? t("Bank account connected") : t("Get Paid to Your Bank Account")}</h2>
         <BankStatusBadge status={status} />
       </div>
     </div>
     {connected
-      ? <p>Payouts for your sales go to the bank account you added in Stripe. You can change it any time from <Link href="/vendor/earnings">Earnings &amp; payouts</Link>.</p>
+      ? <p>{t("Payouts for your sales go to the bank account you added in Stripe. You can change it any time from")}{" "}<Link href="/vendor/earnings">{t("Earnings & payouts")}</Link>.</p>
       : <>
-        <p>Add your bank account securely through Stripe to receive payouts when your products are sold.</p>
-        <p className="bank-connect-secure"><ShieldCheck size={16} aria-hidden="true" /> Stripe keeps your bank details. GramerBazaar never sees your full account number.</p>
+        <p>{t("Add your bank account securely through Stripe to receive payouts when your products are sold.")}</p>
+        <p className="bank-connect-secure"><ShieldCheck size={16} aria-hidden="true" />{" "}{t("Stripe keeps your bank details. GramerBazaar never sees your full account number.")}</p>
         <div className="bank-connect-actions">
           <button className="button-primary bank-connect-button" type="button" disabled={busy} onClick={() => void connect()}>
-            {busy ? "Opening Stripe…" : status === "INCOMPLETE" ? "Finish Bank Account Setup" : "Connect Bank Account"}
+            {busy ? t("Opening Stripe…") : status === "INCOMPLETE" ? t("Finish Bank Account Setup") : t("Connect Bank Account")}
           </button>
-          {variant === "join" && <Link className="button-outline" href="/vendor">Skip for now</Link>}
+          {variant === "join" && <Link className="button-outline" href="/vendor">{t("Skip for now")}</Link>}
         </div>
-        {variant === "join" && <p className="bank-connect-later">You can connect it later from your Vendor Dashboard. We&apos;ll remind you there.</p>}
+        {variant === "join" && <p className="bank-connect-later">{t("You can connect it later from your Vendor Dashboard. We'll remind you there.")}</p>}
       </>}
-    {notice && <p className="form-success" role="status">{notice}</p>}
-    {needsCode && <p className="notice" role="alert">For your security, confirm it&apos;s you with a code sent to your email, then connect your bank. <Link className="button-outline" href="/vendor/earnings">Verify &amp; connect</Link></p>}
-    {error && <p className="form-error" role="alert">{error}</p>}
-    {stripeUrl && <p role="status">Stripe did not open automatically. <a className="button-outline" href={stripeUrl} target="_top" rel="noopener">Continue to Stripe</a></p>}
+    {notice && <p className="form-success" role="status">{t(notice)}</p>}
+    {needsCode && <p className="notice" role="alert">{t("For your security, confirm it's you with a code sent to your email, then connect your bank.")}{" "}<Link className="button-outline" href="/vendor/earnings">{t("Verify & connect")}</Link></p>}
+    {error && <p className="form-error" role="alert">{t(error)}</p>}
+    {stripeUrl && <p role="status">{t("Stripe did not open automatically.")}{" "}<a className="button-outline" href={stripeUrl} target="_top" rel="noopener">{t("Continue to Stripe")}</a></p>}
   </section>;
 }

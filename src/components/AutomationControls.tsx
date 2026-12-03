@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Toggle } from "@/components/SocialAutoPost";
+import { useI18n } from "@/components/I18nProvider";
 
 type Props = {
   endpoint: string;
@@ -22,6 +23,7 @@ async function post(endpoint: string, body: unknown) {
 
 /** On/off switch, optional "send N days after delivery" choice, Run now and Send test for an email automation. */
 export function AutomationControls({ endpoint, enabled, enabledLabel, delayDays, delayChoices, canTest = true }: Props) {
+  const { t } = useI18n();
   const router = useRouter();
   const [on, setOn] = useState(enabled);
   const [days, setDays] = useState(delayDays ?? 1);
@@ -46,26 +48,26 @@ export function AutomationControls({ endpoint, enabled, enabledLabel, delayDays,
     return "Saved.";
   });
 
-  return <section className="form-card mk-settings" aria-label="Automation settings">
-    <Toggle label={on ? `${enabledLabel}: ON` : `${enabledLabel}: OFF`} checked={on} disabled={busy} onChange={(value) => { setOn(value); void save(value, days); }} />
+  return <section className="form-card mk-settings" aria-label={t("Automation settings")}>
+    <Toggle label={`${enabledLabel}: ${on ? t("ON") : t("OFF")}`} checked={on} disabled={busy} onChange={(value) => { setOn(value); void save(value, days); }} />
     {delayChoices && <fieldset className="mk-fieldset mk-inline-choices">
-      <legend>Send</legend>
+      <legend>{t("Send")}</legend>
       {delayChoices.map((choice) => <label key={choice} className="mk-chip-radio">
         <input type="radio" name="delayDays" value={choice} checked={days === choice} disabled={busy} onChange={() => { setDays(choice); void save(on, choice); }} />
-        <span>{choice} day{choice === 1 ? "" : "s"} after delivery</span>
+        <span>{t.num(choice)}{" "}{t("day")}{choice === 1 ? "" : "s"}{" "}{t("after delivery")}</span>
       </label>)}
     </fieldset>}
     <div className="mk-card-actions">
       <button type="button" className="button-primary" disabled={busy || !on} onClick={() => void run(async () => {
         const result = await post(endpoint, { action: "run" });
         return `Run finished: ${Number(result.sent ?? 0)} sent, ${Number(result.failed ?? 0)} failed${result.skipped !== undefined ? `, ${Number(result.skipped)} skipped` : ""}.`;
-      })}>Run now</button>
+      })}>{t("Run now")}</button>
       {canTest && <button type="button" className="button-outline" disabled={busy} onClick={() => void run(async () => {
         const result = await post(endpoint, { action: "test" });
         return `Test email sent to ${String(result.sent ?? "you")}.`;
-      })}>Send test email to me</button>}
+      })}>{t("Send test email to me")}</button>}
     </div>
-    {message && <p role="status" className="mk-feedback">{message}</p>}
-    {error && <p role="alert" className="mk-feedback mk-feedback-error">{error}</p>}
+    {message && <p role="status" className="mk-feedback">{t(message)}</p>}
+    {error && <p role="alert" className="mk-feedback mk-feedback-error">{t(error)}</p>}
   </section>;
 }

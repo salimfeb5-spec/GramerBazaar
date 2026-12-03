@@ -3,19 +3,22 @@ import { getAuthSecret } from "@/lib/auth-secret";
 
 /** Shared HTML for marketing-style emails (vendor engagement, review requests). Inline styles only. */
 
+/** Absolute URL of the GramerBazaar logo for emails (email clients need a public https URL). */
+export const EMAIL_LOGO_URL = "https://gramerbazaar.com/assets/logo/gramerbazaar-logo-email.png";
+
 export const escapeEmailHtml = (value: string) => value.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
 export function emailButton(href: string, label: string) {
-  return `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:22px 0"><tr><td style="border-radius:8px;background:#0b6bcb"><a href="${escapeEmailHtml(href)}" style="display:inline-block;padding:13px 24px;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px">${escapeEmailHtml(label)}</a></td></tr></table>`;
+  return `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:22px 0"><tr><td style="border-radius:8px;background:#006a4e"><a href="${escapeEmailHtml(href)}" style="display:inline-block;padding:13px 24px;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px">${escapeEmailHtml(label)}</a></td></tr></table>`;
 }
 
-export function emailLayout(input: { preheader: string; bodyHtml: string; footerHtml: string; pixelUrl?: string }) {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GramerBazaar</title></head>
+export function emailLayout(input: { preheader: string; bodyHtml: string; footerHtml: string; pixelUrl?: string; lang?: "bn" | "en" }) {
+  return `<!DOCTYPE html><html lang="${input.lang === "en" ? "en-BD" : "bn-BD"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GramerBazaar</title></head>
 <body style="margin:0;padding:0;background:#f3f6f9">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeEmailHtml(input.preheader)}</span>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f6f9"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:12px;border:1px solid #dfe7ee">
-<tr><td style="padding:22px 26px 6px;font-family:Arial,sans-serif;font-size:20px;font-weight:bold;color:#0b2540"><span style="color:#006a4e">Gramer</span><span style="color:#f42a41">Bazaar</span></td></tr>
+<tr><td style="padding:20px 26px 6px"><img src="${EMAIL_LOGO_URL}" width="180" alt="GramerBazaar" style="display:block;border:0;width:180px;max-width:100%;height:auto"></td></tr>
 <tr><td style="padding:6px 26px 24px;font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#172536">${input.bodyHtml}</td></tr>
 </table>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px"><tr><td style="padding:14px 26px;font-family:Arial,sans-serif;font-size:12px;line-height:1.5;color:#5b6b7a">${input.footerHtml}</td></tr></table>

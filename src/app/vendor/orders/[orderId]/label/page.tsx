@@ -2,8 +2,10 @@ import Link from "next/link";
 import { ShippingLabelPreview } from "@/components/ShippingLabelPreview";
 import { requireVendor } from "@/lib/portal-access";
 import { prisma } from "@/lib/prisma";
+import { getT } from "@/lib/i18n/server";
 
 export default async function VendorShippingLabelPage({ params }: { params: Promise<{ orderId: string }> }) {
+  const t = await getT();
   const { vendor } = await requireVendor();
   const { orderId } = await params;
   const order = await prisma.order.findFirst({
@@ -25,7 +27,7 @@ export default async function VendorShippingLabelPage({ params }: { params: Prom
       }
     }
   });
-  if (!order) return <main className="subpage"><h1>Order not found</h1><p>This order is not part of your shop.</p><Link href="/vendor/orders">Back to orders</Link></main>;
+  if (!order) return <main className="subpage"><h1>{t("Order not found")}</h1><p>{t("This order is not part of your shop.")}</p><Link href="/vendor/orders">{t("Back to orders")}</Link></main>;
   return <ShippingLabelPreview label={{
     orderNumber: order.orderNumber,
     vendorName: vendor.name,

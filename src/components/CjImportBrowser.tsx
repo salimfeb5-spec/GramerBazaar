@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useI18n } from "@/components/I18nProvider";
 
 type Category = { id: string; name: string };
 type SearchItem = { pid: string; name: string; sku: string; image: string | null; sellPrice: number | null; inventory: number | null; categoryName: string | null; importedProductId: string | null };
@@ -28,6 +29,7 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function CjImportBrowser({ categories }: { categories: Category[] }) {
+  const { t } = useI18n();
   const [cjCategories, setCjCategories] = useState<Array<{ id: string; path: string }>>([]);
   const [items, setItems] = useState<SearchItem[]>([]);
   const [rows, setRows] = useState<Record<string, RowState>>({});
@@ -122,41 +124,41 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
   return <div style={{ display: "grid", gap: 16 }}>
     <form className="form-card" style={{ width: "100%", margin: 0, display: "grid", gap: 12 }} onSubmit={(event) => search(event, 1)}>
       <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
-        <div className="form-field"><label htmlFor="cj-keyword">Keyword</label><input id="cj-keyword" value={query.keyword} onChange={(event) => setQuery({ ...query, keyword: event.target.value })} placeholder="e.g. phone case" /></div>
-        <div className="form-field"><label htmlFor="cj-category">CJ category</label>
+        <div className="form-field"><label htmlFor="cj-keyword">{t("Keyword")}</label><input id="cj-keyword" value={query.keyword} onChange={(event) => setQuery({ ...query, keyword: event.target.value })} placeholder={t("e.g. phone case")} /></div>
+        <div className="form-field"><label htmlFor="cj-category">{t("CJ category")}</label>
           <select id="cj-category" value={query.categoryId} onChange={(event) => setQuery({ ...query, categoryId: event.target.value })}>
-            <option value="">All categories</option>
+            <option value="">{t("All categories")}</option>
             {cjCategories.map((category) => <option key={category.id} value={category.id}>{category.path}</option>)}
           </select></div>
-        <div className="form-field"><label htmlFor="cj-warehouse">Warehouse</label>
+        <div className="form-field"><label htmlFor="cj-warehouse">{t("Warehouse")}</label>
           <select id="cj-warehouse" value={query.warehouse} onChange={(event) => setQuery({ ...query, warehouse: event.target.value })}>
-            {WAREHOUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {WAREHOUSES.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
           </select></div>
-        <div className="form-field"><label htmlFor="cj-min-stock">Minimum inventory</label><input id="cj-min-stock" type="number" min="0" value={query.minStock} onChange={(event) => setQuery({ ...query, minStock: event.target.value })} /></div>
+        <div className="form-field"><label htmlFor="cj-min-stock">{t("Minimum inventory")}</label><input id="cj-min-stock" type="number" min="0" value={query.minStock} onChange={(event) => setQuery({ ...query, minStock: event.target.value })} /></div>
       </div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        <button className="button-primary" disabled={busy}>{busy ? "Working…" : "Search CJ"}</button>
-        <small>Only products with USA-warehouse stock can be imported (Phase 1).</small>
+        <button className="button-primary" disabled={busy}>{busy ? t("Working…") : t("Search CJ")}</button>
+        <small>{t("Only products with USA-warehouse stock can be imported (Phase 1).")}</small>
       </div>
     </form>
 
-    {error && <p className="form-error" role="alert">{error}</p>}
+    {error && <p className="form-error" role="alert">{t(error)}</p>}
 
     {items.length > 0 && <section className="form-card" style={{ width: "100%", margin: 0 }}>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "end", marginBottom: 12 }}>
-        <div className="form-field" style={{ margin: 0 }}><label htmlFor="cj-target">Import into category</label>
+        <div className="form-field" style={{ margin: 0 }}><label htmlFor="cj-target">{t("Import into category")}</label>
           <select id="cj-target" value={targetCategory} onChange={(event) => setTargetCategory(event.target.value)}>
-            <option value="auto">Auto (best match)</option>
+            <option value="auto">{t("Auto (best match)")}</option>
             {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select></div>
-        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={draft} onChange={(event) => setDraft(event.target.checked)} /> Import as draft (hidden from customers)</label>
-        <button type="button" className="button-primary" disabled={busy || !selected.size} onClick={importSelected}>Import selected ({selected.size})</button>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={draft} onChange={(event) => setDraft(event.target.checked)} />{" "}{t("Import as draft (hidden from customers)")}</label>
+        <button type="button" className="button-primary" disabled={busy || !selected.size} onClick={importSelected}>{t("Import selected (")}{t.num(selected.size)})</button>
         {bulkStatus && <span role="status">{bulkStatus}</span>}
       </div>
-      <p style={{ marginTop: 0 }}>{total ? `${total.total.toLocaleString("en-US")} results · page ${query.page} of ${total.totalPages}` : null}</p>
+      <p style={{ marginTop: 0 }}>{total ? `${t.num(total.total)} results · page ${query.page} of ${total.totalPages}` : null}</p>
       <div style={{ overflowX: "auto" }}>
         <table className="admin-payments-table">
-          <thead><tr><th></th><th>Image</th><th>Product</th><th>CJ product ID</th><th>Variants</th><th>USA stock</th><th>Warehouses</th><th>Shipping (US→US)</th><th>Weight</th><th>Dimensions</th><th>Est. cost</th><th>Selling price</th><th>Est. delivery</th><th>Action</th></tr></thead>
+          <thead><tr><th></th><th>{t("Image")}</th><th>{t("Product")}</th><th>{t("CJ product ID")}</th><th>{t("Variants")}</th><th>{t("USA stock")}</th><th>{t("Warehouses")}</th><th>{t("Shipping (US→US)")}</th><th>{t("Weight")}</th><th>{t("Dimensions")}</th><th>{t("Est. cost")}</th><th>{t("Selling price")}</th><th>{t("Est. delivery")}</th><th>{t("Action")}</th></tr></thead>
           <tbody>
             {items.map((item) => {
               const row = rows[item.pid] ?? {};
@@ -165,12 +167,12 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
               return <tr key={item.pid}>
                 <td><input type="checkbox" aria-label={`Select ${item.name}`} disabled={!canImport || busy} checked={selected.has(item.pid)} onChange={() => toggle(item.pid)} /></td>
                 <td>{item.image ? <img src={item.image} alt="" width={64} height={64} referrerPolicy="no-referrer" loading="lazy" style={{ objectFit: "cover", borderRadius: 6 }} /> : "—"}</td>
-                <td style={{ minWidth: 200 }}>{item.name}<br /><small>{item.categoryName ?? ""}</small>{p?.cleanTitle && p.cleanTitle !== item.name ? <><br /><small>Store title: {p.cleanTitle}</small></> : null}</td>
+                <td style={{ minWidth: 200 }}>{item.name}<br /><small>{item.categoryName ?? ""}</small>{p?.cleanTitle && p.cleanTitle !== item.name ? <><br /><small>{t("Store title:")}{" "}{p.cleanTitle}</small></> : null}</td>
                 <td><code style={{ fontSize: 11 }}>{item.pid}</code></td>
                 <td>{p ? `${p.importableVariants}/${p.variantCount}` : row.loading ? "…" : "—"}</td>
-                <td>{p ? p.usStock.toLocaleString("en-US") : row.loading ? "…" : "—"}</td>
-                <td>{p ? p.warehouses.filter((w) => w.total > 0).map((w) => `${w.countryCode} ${w.total}`).join(", ") || "none" : "—"}</td>
-                <td>{p?.shipping ? `${p.shipping.logisticName} ${money(p.shipping.price)}` : p ? "none" : "—"}</td>
+                <td>{p ? t.num(p.usStock) : row.loading ? "…" : "—"}</td>
+                <td>{p ? p.warehouses.filter((w) => w.total > 0).map((w) => `${w.countryCode} ${w.total}`).join(", ") || t("none") : "—"}</td>
+                <td>{p?.shipping ? `${p.shipping.logisticName} ${money(p.shipping.price)}` : p ? t("none") : "—"}</td>
                 <td>{p?.packingWeightGrams ?? p?.productWeightGrams ? `${Math.round((p.packingWeightGrams ?? p.productWeightGrams)!)} g` : "—"}</td>
                 <td>{p?.dimensionsMm ? `${p.dimensionsMm.length}×${p.dimensionsMm.width}×${p.dimensionsMm.height} mm` : "—"}</td>
                 <td>{p?.estimatedCost ? `${money(p.estimatedCost.product)} + ${money(p.estimatedCost.shipping)}` : "—"}</td>
@@ -178,9 +180,9 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
                 <td>{p?.estimatedDelivery ? `${p.estimatedDelivery.min ?? "?"}–${p.estimatedDelivery.max} days` : "—"}</td>
                 <td style={{ minWidth: 150 }}>
                   {item.importedProductId
-                    ? <Link href="/admin/cj/products">Imported ✓</Link>
-                    : <button type="button" className="button-outline" disabled={!canImport || busy || row.importing} onClick={() => importOne(item.pid)}>{row.importing ? "Importing…" : "Import"}</button>}
-                  {p && !p.importable && !item.importedProductId && <><br /><small>{p.reason}</small></>}
+                    ? <Link href="/admin/cj/products">{t("Imported ✓")}</Link>
+                    : <button type="button" className="button-outline" disabled={!canImport || busy || row.importing} onClick={() => importOne(item.pid)}>{row.importing ? t("Importing…") : t("Import")}</button>}
+                  {p && !p.importable && !item.importedProductId && <><br /><small>{t.status(p.reason)}</small></>}
                   {row.previewError && <><br /><small className="form-error">{row.previewError}</small></>}
                   {row.result && <><br /><small role="status" style={{ color: row.ok ? "var(--success, #067647)" : "#b42318" }}>{row.result}</small></>}
                 </td>
@@ -190,8 +192,8 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
         </table>
       </div>
       {total && total.totalPages > 1 && <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-        <button type="button" className="button-outline" disabled={busy || query.page <= 1} onClick={() => search(undefined, query.page - 1)}>← Previous</button>
-        <button type="button" className="button-outline" disabled={busy || query.page >= total.totalPages} onClick={() => search(undefined, query.page + 1)}>Next →</button>
+        <button type="button" className="button-outline" disabled={busy || query.page <= 1} onClick={() => search(undefined, query.page - 1)}>{t("← Previous")}</button>
+        <button type="button" className="button-outline" disabled={busy || query.page >= total.totalPages} onClick={() => search(undefined, query.page + 1)}>{t("Next →")}</button>
       </div>}
     </section>}
   </div>;

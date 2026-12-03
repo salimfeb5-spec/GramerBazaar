@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useRef, useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 
 type PaperSize = "A4" | "LETTER" | "LABEL_4X6";
 type Orientation = "portrait" | "landscape";
@@ -29,6 +30,7 @@ function CityStateZip({ address }: { address: LabelAddress }) {
 }
 
 export function ShippingLabelPreview({ label }: { label: ShippingLabelData }) {
+  const { t } = useI18n();
   const [paperSize, setPaperSize] = useState<PaperSize>("LABEL_4X6");
   const [orientation, setOrientation] = useState<Orientation>("portrait");
   const labelRef = useRef<HTMLElement>(null);
@@ -69,21 +71,21 @@ export function ShippingLabelPreview({ label }: { label: ShippingLabelData }) {
   return <main className="subpage shipping-label-page">
     <div className="shipping-label-tools">
       <div>
-        <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Print preview</span>
-        <h1>Shipping label</h1>
+        <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Print preview")}</span>
+        <h1>{t("Shipping label")}</h1>
       </div>
       <div className="shipping-label-settings">
-        <label>Paper size<select value={paperSize} onChange={(event) => setPaperSize(event.target.value as PaperSize)}>
-          <option value="A4">A4</option><option value="LETTER">Letter</option><option value="LABEL_4X6">4 × 6 in label</option>
+        <label>{t("Paper size")}<select value={paperSize} onChange={(event) => setPaperSize(event.target.value as PaperSize)}>
+          <option value="A4">A4</option><option value="LETTER">{t("Letter")}</option><option value="LABEL_4X6">{t("4 × 6 in label")}</option>
         </select></label>
-        <label>Orientation<select value={orientation} onChange={(event) => setOrientation(event.target.value as Orientation)}>
-          <option value="portrait">Portrait</option><option value="landscape">Landscape</option>
+        <label>{t("Orientation")}<select value={orientation} onChange={(event) => setOrientation(event.target.value as Orientation)}>
+          <option value="portrait">{t("Portrait")}</option><option value="landscape">{t("Landscape")}</option>
         </select></label>
-        <label>Printer<select value="system" disabled><option value="system">Choose in print dialog</option></select></label>
+        <label>{t("Printer")}<select value="system" disabled><option value="system">{t("Choose in print dialog")}</option></select></label>
       </div>
       <div className="shipping-label-actions">
-        <button className="button-primary" type="button" onClick={printLabel}>Print Label</button>
-        <button className="button-outline" type="button" onClick={() => window.history.back()}>Back</button>
+        <button className="button-primary" type="button" onClick={printLabel}>{t("Print Label")}</button>
+        <button className="button-outline" type="button" onClick={() => window.history.back()}>{t("Back")}</button>
       </div>
     </div>
     <style>{`@media print{@page{size:${cssSize};margin:0}}`}</style>
@@ -93,7 +95,7 @@ export function ShippingLabelPreview({ label }: { label: ShippingLabelData }) {
       </header>
       <div className="shipping-label-divider" />
       <section className="shipping-label-address shipping-label-sender">
-        <h2>FROM (SENDER)</h2>
+        <h2>{t("FROM (SENDER)")}</h2>
         <strong>{label.vendorName}</strong>
         {label.vendorAddress.line1 && <p>{label.vendorAddress.line1}</p>}
         {label.vendorAddress.line2 && <p>{label.vendorAddress.line2}</p>}
@@ -102,7 +104,7 @@ export function ShippingLabelPreview({ label }: { label: ShippingLabelData }) {
       </section>
       <div className="shipping-label-divider" />
       <section className="shipping-label-address shipping-label-receiver">
-        <h2>TO (RECEIVER)</h2>
+        <h2>{t("TO (RECEIVER)")}</h2>
         <strong>{label.recipientName}</strong>
         {label.recipientAddress.line1 && <p>{label.recipientAddress.line1}</p>}
         {label.recipientAddress.line2 && <p>{label.recipientAddress.line2}</p>}
@@ -111,15 +113,15 @@ export function ShippingLabelPreview({ label }: { label: ShippingLabelData }) {
       </section>
       {label.skus.length > 0 && <section className="shipping-label-skus">
         <div className="shipping-label-divider" />
-        <h2>SKU NUMBER</h2>
+        <h2>{t("SKU NUMBER")}</h2>
         {label.skus.map((sku) => <div className="shipping-label-sku" key={sku}>
           <strong>{sku}</strong>
         </div>)}
       </section>}
       <div className="shipping-label-divider" />
       <footer className="shipping-label-footer">
-        <Image src="/assets/logo/logo.png" alt="GramerBazaar" width={88} height={88} priority />
-        <strong>GramerBazaar.com</strong>
+        <Image src="/assets/logo/logo.png" alt={t("GramerBazaar")} width={88} height={88} priority />
+        <strong>{t("GramerBazaar.com")}</strong>
       </footer>
     </article>
   </main>;

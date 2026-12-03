@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { getSession, signIn } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/components/I18nProvider";
 
 export function VerifyEmailSignIn({ token }: { token: string }) {
+  const { t } = useI18n();
   const started = useRef(false);
   const [error, setError] = useState("");
 
@@ -28,10 +30,10 @@ export function VerifyEmailSignIn({ token }: { token: string }) {
 
   return <main className="subpage" style={{ paddingTop: 32 }}>
     <div className="form-card">
-      <h1>Verify your email</h1>
+      <h1>{t("Verify your email")}</h1>
       {error
-        ? <div role="alert" className="form-error">{error} <Link href="/verify-email">Request a new link</Link> or <Link href="/login">sign in</Link>.</div>
-        : <p role="status">Verifying your email and signing you in…</p>}
+        ? <div role="alert" className="form-error">{t(error)} <Link href="/verify-email">{t("Request a new link")}</Link>{" "}{t("or")}{" "}<Link href="/login">{t("sign in")}</Link>.</div>
+        : <p role="status">{t("Verifying your email and signing you in…")}</p>}
     </div>
   </main>;
 }

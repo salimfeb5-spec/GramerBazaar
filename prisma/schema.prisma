@@ -126,6 +126,8 @@ model User {
   imageType                  String?
   notificationSoundEnabled   Boolean                    @default(true)
   themePreference            String                     @default("light")
+  /// Website and email language: "bn" (Bengali, default) or "en". Set by the language toggle when signed in.
+  languagePreference         String                     @default("bn")
   registrationCountry        String?
   registrationState          String?
   registrationDistrict       String?

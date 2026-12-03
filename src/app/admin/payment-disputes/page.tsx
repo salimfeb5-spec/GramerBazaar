@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/portal-access";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/currency";
 import { MARKET_LOCALE, MARKET_TIMEZONE } from "@/lib/market";
+import { getT } from "@/lib/i18n/server";
+import type { Translate } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +27,12 @@ type Row = {
   open: boolean;
 };
 
-function date(value: Date | null) {
-  return value ? value.toLocaleString(MARKET_LOCALE, { timeZone: MARKET_TIMEZONE, dateStyle: "medium", timeStyle: "short" }) : "—";
+function date(t: Translate, value: Date | null) {
+  return value ? t.date(value, { dateStyle: "medium", timeStyle: "short" }) : "—";
 }
 
 export default async function AdminPaymentDisputesPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
+  const t = await getT();
   await requireAdmin();
   const { filter } = await searchParams;
   const [paypalDisputes, stripeDisputes, reversals, audits] = await Promise.all([
@@ -86,69 +89,69 @@ export default async function AdminPaymentDisputesPage({ searchParams }: { searc
   const recoveryTotal = reversals.flatMap((reversal) => reversal.allocations).reduce((sum, allocation) => sum + Number(allocation.recoveryAmount), 0);
 
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Marketplace operations</span>
-    <h1>Payment disputes</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Marketplace operations")}</span>
+    <h1>{t("Payment disputes")}</h1>
     <PortalNavigation type="admin" />
     <div className="portal-grid">
-      <article className="portal-card"><p>Open disputes (payouts frozen)</p><strong>{openCount}</strong></article>
-      <article className="portal-card"><p>Amount under dispute</p><strong>{formatCurrency(openAmount)}</strong></article>
-      <article className="portal-card"><p>Reversed (PayPal / Venmo)</p><strong>{formatCurrency(reversedTotal)}</strong></article>
-      <article className="portal-card"><p>Vendor recovery created</p><strong>{formatCurrency(recoveryTotal)}</strong></article>
+      <article className="portal-card"><p>{t("Open disputes (payouts frozen)")}</p><strong>{t.num(openCount)}</strong></article>
+      <article className="portal-card"><p>{t("Amount under dispute")}</p><strong>{t.money(openAmount)}</strong></article>
+      <article className="portal-card"><p>{t("Reversed (PayPal / Venmo)")}</p><strong>{t.money(reversedTotal)}</strong></article>
+      <article className="portal-card"><p>{t("Vendor recovery created")}</p><strong>{t.money(recoveryTotal)}</strong></article>
     </div>
     <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <Link className={filter ? "button-outline" : "button-primary"} href="/admin/payment-disputes">All</Link>
-      <Link className={filter === "open" ? "button-primary" : "button-outline"} href="/admin/payment-disputes?filter=open">Open</Link>
-      <Link className={filter === "resolved" ? "button-primary" : "button-outline"} href="/admin/payment-disputes?filter=resolved">Resolved</Link>
+      <Link className={filter ? "button-outline" : "button-primary"} href="/admin/payment-disputes">{t("All")}</Link>
+      <Link className={filter === "open" ? "button-primary" : "button-outline"} href="/admin/payment-disputes?filter=open">{t("Open")}</Link>
+      <Link className={filter === "resolved" ? "button-primary" : "button-outline"} href="/admin/payment-disputes?filter=resolved">{t("Resolved")}</Link>
     </p>
-    <section className="portal-card" style={{ overflowX: "auto" }} aria-label="Disputes">
-      <h2>Disputes</h2>
-      {!shown.length ? <p>No disputes.</p> : <table className="admin-payments-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+    <section className="portal-card" style={{ overflowX: "auto" }} aria-label={t("Disputes")}>
+      <h2>{t("Disputes")}</h2>
+      {!shown.length ? <p>{t("No disputes.")}</p> : <table className="admin-payments-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
         <thead><tr style={{ textAlign: "left" }}>
-          <th scope="col">Dispute ID</th><th scope="col">Order</th><th scope="col">Provider</th><th scope="col">Amount</th>
-          <th scope="col">Status</th><th scope="col">Outcome</th><th scope="col">Created</th><th scope="col">Resolved</th>
+          <th scope="col">{t("Dispute ID")}</th><th scope="col">{t("Order")}</th><th scope="col">{t("Provider")}</th><th scope="col">{t("Amount")}</th>
+          <th scope="col">{t("Status")}</th><th scope="col">{t("Outcome")}</th><th scope="col">{t("Created")}</th><th scope="col">{t("Resolved")}</th>
         </tr></thead>
         <tbody>{shown.map((row) => <tr key={row.key} style={{ borderTop: "1px solid #e2e8e4" }}>
-          <td><code style={{ wordBreak: "break-all" }}>{row.disputeId}</code>{row.reason ? <><br /><small>{row.reason.replaceAll("_", " ").toLowerCase()}</small></> : null}</td>
-          <td>{row.orderNumber ?? <em>No matching order</em>}<br /><small><code>{row.orderId ?? "—"}</code></small></td>
+          <td><code style={{ wordBreak: "break-all" }}>{row.disputeId}</code>{row.reason ? <><br /><small>{t.status(row.reason, row.reason.replaceAll("_", " ").toLowerCase())}</small></> : null}</td>
+          <td>{row.orderNumber ?? <em>{t("No matching order")}</em>}<br /><small><code>{row.orderId ?? "—"}</code></small></td>
           <td>{row.provider}</td>
-          <td>{row.currency} {row.amount.toFixed(2)}</td>
-          <td><strong>{row.status.replaceAll("_", " ")}</strong>{row.open ? <><br /><small>Payouts frozen</small></> : null}</td>
+          <td>{row.currency} {t.digits(row.amount.toFixed(2))}</td>
+          <td><strong>{t.status(row.status, row.status.replaceAll("_", " "))}</strong>{row.open ? <><br /><small>{t("Payouts frozen")}</small></> : null}</td>
           <td>{row.outcome?.replaceAll("_", " ") ?? "—"}</td>
-          <td>{date(row.createdAt)}</td>
-          <td>{date(row.resolvedAt)}</td>
+          <td>{date(t, row.createdAt)}</td>
+          <td>{date(t, row.resolvedAt)}</td>
         </tr>)}</tbody>
       </table>}
     </section>
-    <section className="portal-card" style={{ overflowX: "auto", marginTop: 14 }} aria-label="Payment reversals">
-      <h2>Payment reversals</h2>
-      {!reversals.length ? <p>No PayPal/Venmo reversals.</p> : <table className="admin-payments-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+    <section className="portal-card" style={{ overflowX: "auto", marginTop: 14 }} aria-label={t("Payment reversals")}>
+      <h2>{t("Payment reversals")}</h2>
+      {!reversals.length ? <p>{t("No PayPal/Venmo reversals.")}</p> : <table className="admin-payments-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
         <thead><tr style={{ textAlign: "left" }}>
-          <th scope="col">Reference</th><th scope="col">Order</th><th scope="col">Source</th><th scope="col">Requested</th><th scope="col">Applied</th>
-          <th scope="col">Vendor / commission / affiliate / shipping</th><th scope="col">Recovery</th><th scope="col">Status</th><th scope="col">Settled</th>
+          <th scope="col">{t("Reference")}</th><th scope="col">{t("Order")}</th><th scope="col">{t("Source")}</th><th scope="col">{t("Requested")}</th><th scope="col">{t("Applied")}</th>
+          <th scope="col">{t("Vendor / commission / affiliate / shipping")}</th><th scope="col">{t("Recovery")}</th><th scope="col">{t("Status")}</th><th scope="col">{t("Settled")}</th>
         </tr></thead>
         <tbody>{reversals.map((reversal) => <tr key={reversal.id} style={{ borderTop: "1px solid #e2e8e4" }}>
           <td><code style={{ wordBreak: "break-all" }}>{reversal.providerReference}</code></td>
           <td>{reversal.order.orderNumber}</td>
           <td>{reversal.source.replaceAll("_", " ")} ({reversal.provider})</td>
-          <td>{formatCurrency(Number(reversal.requestedAmount))}</td>
-          <td>{formatCurrency(Number(reversal.amount))}</td>
+          <td>{t.money(Number(reversal.requestedAmount))}</td>
+          <td>{t.money(Number(reversal.amount))}</td>
           <td>{[reversal.vendorAmount, reversal.commissionAmount, reversal.affiliateAmount, reversal.shippingAmount].map((value) => Number(value).toFixed(2)).join(" / ")}
-            {reversal.allocations.length > 0 && <details><summary>Per item</summary>{reversal.allocations.map((allocation) => <p key={allocation.id} style={{ margin: 0 }}>
-              {allocation.orderItem.productName} ({allocation.orderItem.vendor?.name ?? "Marketplace"}): vendor {Number(allocation.vendorAmount).toFixed(2)} · commission {Number(allocation.commissionAmount).toFixed(2)} · affiliate {Number(allocation.affiliateAmount).toFixed(2)} · payout {allocation.payoutStatus ?? "—"}
+            {reversal.allocations.length > 0 && <details><summary>{t("Per item")}</summary>{reversal.allocations.map((allocation) => <p key={allocation.id} style={{ margin: 0 }}>
+              {allocation.orderItem.productName} ({allocation.orderItem.vendor?.name ?? t("Marketplace")}{t("): vendor")}{" "}{t.digits(Number(allocation.vendorAmount).toFixed(2))}{" "}{t("· commission")}{" "}{t.digits(Number(allocation.commissionAmount).toFixed(2))}{" "}{t("· affiliate")}{" "}{t.digits(Number(allocation.affiliateAmount).toFixed(2))}{" "}{t("· payout")}{" "}{allocation.payoutStatus ?? "—"}
             </p>)}</details>}
           </td>
-          <td>{formatCurrency(reversal.allocations.reduce((sum, allocation) => sum + Number(allocation.recoveryAmount), 0))}</td>
-          <td>{reversal.status.replaceAll("_", " ")}</td>
-          <td>{date(reversal.settledAt)}</td>
+          <td>{t.money(reversal.allocations.reduce((sum, allocation) => sum + Number(allocation.recoveryAmount), 0))}</td>
+          <td>{t.status(reversal.status, reversal.status.replaceAll("_", " "))}</td>
+          <td>{date(t, reversal.settledAt)}</td>
         </tr>)}</tbody>
       </table>}
     </section>
-    <section className="portal-card" style={{ marginTop: 14 }} aria-label="Audit history">
-      <h2>Audit history</h2>
-      {!audits.length ? <p>No events yet.</p> : <details open>
-        <summary>Latest {audits.length} events</summary>
+    <section className="portal-card" style={{ marginTop: 14 }} aria-label={t("Audit history")}>
+      <h2>{t("Audit history")}</h2>
+      {!audits.length ? <p>{t("No events yet.")}</p> : <details open>
+        <summary>{t("Latest")}{" "}{t.num(audits.length)}{" "}{t("events")}</summary>
         {audits.map((audit) => <p key={audit.id} style={{ margin: "6px 0", fontSize: 13 }}>
-          {date(audit.createdAt)} · <strong>{audit.action.replaceAll("_", " ")}</strong>{audit.order ? ` · ${audit.order.orderNumber}` : ""}
+          {date(t, audit.createdAt)} · <strong>{audit.action.replaceAll("_", " ")}</strong>{audit.order ? ` · ${audit.order.orderNumber}` : ""}
           {audit.details ? <> · <code style={{ wordBreak: "break-all" }}>{JSON.stringify(audit.details)}</code></> : null}
         </p>)}
       </details>}

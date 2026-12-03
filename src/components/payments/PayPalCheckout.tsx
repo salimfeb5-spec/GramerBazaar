@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { FUNDING, PayPalButtons, PayPalMarks, PayPalMessages, PayPalScriptProvider, usePayPalScriptReducer } from "@paypal/react-paypal-js";
 import { MARKET_CURRENCY } from "@/lib/market";
+import { useI18n } from "@/components/I18nProvider";
 
 /**
  * PayPal checkout with @paypal/react-paypal-js: PayPal, Venmo and PayPal Pay Later buttons.
@@ -81,6 +82,7 @@ type Props = {
 };
 
 export function PayPalCheckout(props: Props) {
+  const { t } = useI18n();
   const [{ isPending, isRejected }] = usePayPalScriptReducer();
   // The SDK keeps the callbacks from its first render; read the latest props through a ref.
   const latest = useRef(props);
@@ -97,10 +99,10 @@ export function PayPalCheckout(props: Props) {
     if (order) await postJson("/api/paypal/cancel-order", order).catch(() => null);
   }
 
-  if (isRejected) return <p className="form-error" role="alert">PayPal could not be loaded. Disable content blockers or choose another payment method.</p>;
+  if (isRejected) return <p className="form-error" role="alert">{t("PayPal could not be loaded. Disable content blockers or choose another payment method.")}</p>;
 
   return <div className="paypal-checkout" aria-busy={isPending}>
-    {isPending && <p className="paypal-checkout-status">Loading {name}…</p>}
+    {isPending && <p className="paypal-checkout-status">{t("Loading")}{" "}{name}…</p>}
     <PayPalButtons
       fundingSource={fundingSources[props.funding]}
       forceReRender={[props.funding]}
@@ -158,10 +160,10 @@ export function PayPalCheckout(props: Props) {
       {/* Rendered by the SDK wrapper when this funding source is not eligible for the buyer. */}
       <p className="notice" role="status">
         {props.funding === "VENMO"
-          ? "Venmo isn’t available in this browser or device. Venmo works for US buyers in supported mobile and desktop browsers. Choose PayPal or card instead."
+          ? t("Venmo isn’t available in this browser or device. Venmo works for US buyers in supported mobile and desktop browsers. Choose PayPal or card instead.")
           : props.funding === "PAYLATER"
-            ? "Pay Later isn’t available for this order or account. Choose PayPal or card instead."
-            : "PayPal isn’t available in this browser. Choose another payment method."}
+            ? t("Pay Later isn’t available for this order or account. Choose PayPal or card instead.")
+            : t("PayPal isn’t available in this browser. Choose another payment method.")}
       </p>
     </PayPalButtons>
   </div>;

@@ -4,6 +4,7 @@ import { PAYMENT_METHODS } from "@/lib/payment-methods";
 import { OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { optionalPhoneSchema } from "@/lib/phone";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { protectMutation } from "@/lib/api-security";
@@ -34,7 +35,7 @@ import { MARKET_COUNTRY, stripeCurrency } from "@/lib/market";
 const checkoutSchema = z.object({
   items: z.array(z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(20), variant: z.string().trim().min(1).max(80).optional() })).min(1).max(50),
   recipientName: z.string().trim().min(2).max(100),
-  phone: z.string().trim().max(30).optional(),
+  phone: optionalPhoneSchema(),
   addressLine: z.string().trim().min(5).max(250),
   addressLine2: z.string().trim().max(250).optional(),
   city: z.string().trim().min(2).max(100),
@@ -263,7 +264,7 @@ export async function POST(request: Request) {
       const orderTotal = subtotal + totalShippingCost;
       const created = await transaction.order.create({
         data: {
-          orderNumber: `MBA-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`,
+          orderNumber: `GB-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`,
           userId: customerId,
           guestCheckout: isGuestOrder,
           guestAccountRequested: guest?.createAccount === true,

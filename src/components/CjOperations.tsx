@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 async function post<T>(url: string, body: unknown): Promise<T> {
   const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -24,6 +25,7 @@ export type CjOrderActionRow = {
 
 /** Approve / Pay CJ Order / Cancel / Resync / Retry for one CJ order. Pay needs an explicit confirmation of the amount. */
 export function CjOrderActions({ row }: { row: CjOrderActionRow }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
@@ -57,25 +59,25 @@ export function CjOrderActions({ row }: { row: CjOrderActionRow }) {
 
   return <div style={{ display: "grid", gap: 6, minWidth: 220 }}>
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-      {canApprove && <button type="button" className="button-primary" disabled={busy !== null} onClick={() => act("approve")}>{busy === "approve" ? "Approving…" : "Approve"}</button>}
-      {canPay && !confirmPay && <button type="button" className="button-primary" disabled={busy !== null} onClick={() => setConfirmPay(true)}>Pay CJ Order</button>}
-      {canResync && <button type="button" className="button-outline" disabled={busy !== null} onClick={() => act("resync")}>{busy === "resync" ? "Resyncing…" : "Resync"}</button>}
-      {canRetry && <button type="button" className="button-outline" disabled={busy !== null} onClick={() => act("retry")}>{busy === "retry" ? "Queuing…" : "Retry"}</button>}
-      {canCancel && !confirmCancel && <button type="button" className="button-outline" disabled={busy !== null} onClick={() => setConfirmCancel(true)}>Cancel</button>}
+      {canApprove && <button type="button" className="button-primary" disabled={busy !== null} onClick={() => act("approve")}>{busy === "approve" ? t("Approving…") : t("Approve")}</button>}
+      {canPay && !confirmPay && <button type="button" className="button-primary" disabled={busy !== null} onClick={() => setConfirmPay(true)}>{t("Pay CJ Order")}</button>}
+      {canResync && <button type="button" className="button-outline" disabled={busy !== null} onClick={() => act("resync")}>{busy === "resync" ? t("Resyncing…") : t("Resync")}</button>}
+      {canRetry && <button type="button" className="button-outline" disabled={busy !== null} onClick={() => act("retry")}>{busy === "retry" ? t("Queuing…") : t("Retry")}</button>}
+      {canCancel && !confirmCancel && <button type="button" className="button-outline" disabled={busy !== null} onClick={() => setConfirmCancel(true)}>{t("Cancel")}</button>}
     </div>
-    {confirmPay && row.cjCost !== null && <div role="group" aria-label="Confirm CJ payment" style={{ border: "1px solid var(--border, #ddd)", padding: 8, borderRadius: 6 }}>
-      <p style={{ margin: "0 0 6px" }}><strong>Pay {usd(row.cjCost)} from the CJ wallet</strong> for order {row.orderNumber}?{row.isSandbox ? " (sandbox — simulated, no real charge)" : " This spends real money."}</p>
-      {loss && <label style={{ display: "block", marginBottom: 6 }}><input type="checkbox" checked={allowLoss} onChange={(event) => setAllowLoss(event.target.checked)} /> CJ cost is higher than the customer paid ({usd(row.customerAmount)}). Pay anyway.</label>}
+    {confirmPay && row.cjCost !== null && <div role="group" aria-label={t("Confirm CJ payment")} style={{ border: "1px solid var(--border, #ddd)", padding: 8, borderRadius: 6 }}>
+      <p style={{ margin: "0 0 6px" }}><strong>{t("Pay")}{" "}{usd(row.cjCost)}{" "}{t("from the CJ wallet")}</strong>{" "}{t("for order")}{" "}{row.orderNumber}?{row.isSandbox ? t(" (sandbox — simulated, no real charge)") : t(" This spends real money.")}</p>
+      {loss && <label style={{ display: "block", marginBottom: 6 }}><input type="checkbox" checked={allowLoss} onChange={(event) => setAllowLoss(event.target.checked)} />{" "}{t("CJ cost is higher than the customer paid (")}{usd(row.customerAmount)}{t("). Pay anyway.")}</label>}
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="button" className="button-primary" disabled={busy !== null || (loss && !allowLoss)} onClick={() => act("pay", { confirmAmount: row.cjCost, ...(loss ? { allowLoss } : {}) })}>{busy === "pay" ? "Paying…" : `Confirm ${usd(row.cjCost)}`}</button>
-        <button type="button" className="button-outline" disabled={busy !== null} onClick={() => setConfirmPay(false)}>Back</button>
+        <button type="button" className="button-primary" disabled={busy !== null || (loss && !allowLoss)} onClick={() => act("pay", { confirmAmount: row.cjCost, ...(loss ? { allowLoss } : {}) })}>{busy === "pay" ? t("Paying…") : `Confirm ${usd(row.cjCost)}`}</button>
+        <button type="button" className="button-outline" disabled={busy !== null} onClick={() => setConfirmPay(false)}>{t("Back")}</button>
       </div>
     </div>}
-    {confirmCancel && <div role="group" aria-label="Confirm CJ cancellation" style={{ border: "1px solid var(--border, #ddd)", padding: 8, borderRadius: 6 }}>
-      <p style={{ margin: "0 0 6px" }}>Cancel the CJ order for {row.orderNumber}? The customer is <strong>not</strong> refunded automatically.</p>
+    {confirmCancel && <div role="group" aria-label={t("Confirm CJ cancellation")} style={{ border: "1px solid var(--border, #ddd)", padding: 8, borderRadius: 6 }}>
+      <p style={{ margin: "0 0 6px" }}>{t("Cancel the CJ order for")}{" "}{row.orderNumber}{t("? The customer is")}{" "}<strong>{t("not")}</strong>{" "}{t("refunded automatically.")}</p>
       <div style={{ display: "flex", gap: 6 }}>
-        <button type="button" className="button-primary" disabled={busy !== null} onClick={() => act("cancel")}>{busy === "cancel" ? "Cancelling…" : "Cancel CJ order"}</button>
-        <button type="button" className="button-outline" disabled={busy !== null} onClick={() => setConfirmCancel(false)}>Back</button>
+        <button type="button" className="button-primary" disabled={busy !== null} onClick={() => act("cancel")}>{busy === "cancel" ? t("Cancelling…") : t("Cancel CJ order")}</button>
+        <button type="button" className="button-outline" disabled={busy !== null} onClick={() => setConfirmCancel(false)}>{t("Back")}</button>
       </div>
     </div>}
     {message && <p role={message.error ? "alert" : "status"} className={message.error ? "form-error" : undefined} style={{ margin: 0 }}>{message.text}</p>}
@@ -122,6 +124,7 @@ export function CjManualControls() {
 
 /** Emergency Disable Switch. */
 export function CjEmergencySwitch({ active, reason, since }: { active: boolean; reason: string | null; since: string | null }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState("");
@@ -142,14 +145,14 @@ export function CjEmergencySwitch({ active, reason, since }: { active: boolean; 
   }
   return <div style={{ border: `2px solid ${active ? "#b42318" : "var(--border, #ddd)"}`, borderRadius: 8, padding: 12 }}>
     {active ? <>
-      <p style={{ margin: "0 0 8px", color: "#b42318" }}><strong>EMERGENCY STOP IS ON</strong>{since ? ` since ${since}` : ""}{reason ? ` — ${reason}` : ""}. No CJ calls, no CJ payments, queue paused. Paid orders keep queuing and wait.</p>
-      <button type="button" className="button-primary" disabled={busy} onClick={() => toggle(false)}>{busy ? "Working…" : "Turn emergency stop OFF"}</button>
+      <p style={{ margin: "0 0 8px", color: "#b42318" }}><strong>{t("EMERGENCY STOP IS ON")}</strong>{since ? ` since ${since}` : ""}{reason ? ` — ${reason}` : ""}{t(". No CJ calls, no CJ payments, queue paused. Paid orders keep queuing and wait.")}</p>
+      <button type="button" className="button-primary" disabled={busy} onClick={() => toggle(false)}>{busy ? t("Working…") : t("Turn emergency stop OFF")}</button>
     </> : <>
-      <p style={{ margin: "0 0 8px" }}>Stops every CJ API call, CJ payment and background job immediately. Checkout keeps working; paid orders queue until you resume.</p>
+      <p style={{ margin: "0 0 8px" }}>{t("Stops every CJ API call, CJ payment and background job immediately. Checkout keeps working; paid orders queue until you resume.")}</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <input aria-label="Reason" placeholder="Reason (optional)" maxLength={300} value={text} onChange={(event) => setText(event.target.value)} />
-        <label><input type="checkbox" checked={pauseSales} onChange={(event) => setPauseSales(event.target.checked)} /> Also take CJ products off sale</label>
-        <button type="button" className="button-primary" style={{ background: "#b42318" }} disabled={busy} onClick={() => toggle(true)}>{busy ? "Working…" : "Emergency stop"}</button>
+        <input aria-label={t("Reason")} placeholder={t("Reason (optional)")} maxLength={300} value={text} onChange={(event) => setText(event.target.value)} />
+        <label><input type="checkbox" checked={pauseSales} onChange={(event) => setPauseSales(event.target.checked)} />{" "}{t("Also take CJ products off sale")}</label>
+        <button type="button" className="button-primary" style={{ background: "#b42318" }} disabled={busy} onClick={() => toggle(true)}>{busy ? t("Working…") : t("Emergency stop")}</button>
       </div>
     </>}
     {message && <p role={message.error ? "alert" : "status"} className={message.error ? "form-error" : undefined}>{message.text}</p>}
@@ -158,6 +161,7 @@ export function CjEmergencySwitch({ active, reason, since }: { active: boolean; 
 
 /** Retry / cancel one background job. */
 export function CjJobActions({ id, status }: { id: string; status: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -174,14 +178,15 @@ export function CjJobActions({ id, status }: { id: string; status: string }) {
     }
   }
   return <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-    {["DEAD", "FAILED", "CANCELLED"].includes(status) && <button type="button" className="button-outline" disabled={busy} onClick={() => act("retry")}>Retry</button>}
-    {["PENDING", "DEAD", "FAILED"].includes(status) && <button type="button" className="button-outline" disabled={busy} onClick={() => act("cancel")}>Cancel</button>}
-    {error && <small role="alert" className="form-error">{error}</small>}
+    {["DEAD", "FAILED", "CANCELLED"].includes(status) && <button type="button" className="button-outline" disabled={busy} onClick={() => act("retry")}>{t("Retry")}</button>}
+    {["PENDING", "DEAD", "FAILED"].includes(status) && <button type="button" className="button-outline" disabled={busy} onClick={() => act("cancel")}>{t("Cancel")}</button>}
+    {error && <small role="alert" className="form-error">{t(error)}</small>}
   </span>;
 }
 
 /** Register CJ webhooks (product, stock, order, logistics) to this site's /api/cj/webhook. */
 export function CjWebhookRegister({ registeredAt }: { registeredAt: string | null }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   async function register() {
@@ -197,8 +202,8 @@ export function CjWebhookRegister({ registeredAt }: { registeredAt: string | nul
     }
   }
   return <div>
-    <p style={{ margin: "0 0 6px" }}>Webhooks: {registeredAt ? `registered ${registeredAt}` : "not registered (the scheduled sync still reconciles daily)"}.</p>
-    <button type="button" className="button-outline" disabled={busy} onClick={register}>{busy ? "Registering…" : registeredAt ? "Re-register webhooks" : "Register webhooks"}</button>
+    <p style={{ margin: "0 0 6px" }}>{t("Webhooks:")}{" "}{registeredAt ? `registered ${registeredAt}` : t("not registered (the scheduled sync still reconciles daily)")}.</p>
+    <button type="button" className="button-outline" disabled={busy} onClick={register}>{busy ? t("Registering…") : registeredAt ? t("Re-register webhooks") : t("Register webhooks")}</button>
     {message && <p role={message.error ? "alert" : "status"} className={message.error ? "form-error" : undefined}>{message.text}</p>}
   </div>;
 }

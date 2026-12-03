@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { phoneSchema } from "@/lib/phone";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { protectMutation } from "@/lib/api-security";
@@ -22,7 +23,7 @@ const quoteSchema = z.object({
     variant: z.string().trim().min(1).max(80).optional()
   })).min(1).max(50),
   recipientName: z.string().trim().max(100).optional(),
-  phone: z.string().trim().max(30).optional(),
+  phone: z.string().trim().max(30).optional(), // not used for the quote; validated at checkout
   addressLine: z.string().trim().max(250).optional(),
   addressLine2: z.string().trim().max(250).optional(),
   city: z.string().trim().max(100).optional(),

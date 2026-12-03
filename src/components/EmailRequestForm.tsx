@@ -2,8 +2,10 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
+import { useI18n } from "@/components/I18nProvider";
 
 export function EmailRequestForm({ mode, initialEmail = "" }: { mode: "reset" | "verification"; initialEmail?: string }) {
+  const { t } = useI18n();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,24 +46,22 @@ export function EmailRequestForm({ mode, initialEmail = "" }: { mode: "reset" | 
   }
 
   if (message) return <section className="form-card" aria-live="polite">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Your GramerBazaar account</span>
-    <h1>{mode === "reset" ? "Check your email" : "Check your inbox"}</h1>
-    <div role="status" className="notice">{message}</div>
-    <p className="subpage-lead">If the message does not arrive, check your spam/Junk folder or <Link href="/support">contact support</Link>.</p>
-    <Link href="/login" className="button-light">
-  Back to Login
-</Link>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Your GramerBazaar account")}</span>
+    <h1>{mode === "reset" ? t("Check your email") : t("Check your inbox")}</h1>
+    <div role="status" className="notice">{t(message)}</div>
+    <p className="subpage-lead">{t("If the message does not arrive, check your spam/Junk folder or")}{" "}<Link href="/support">{t("contact support")}</Link>.</p>
+    <Link href="/login" className="button-light">{t("Back to Login")}</Link>
   </section>;
 
   return <form className="form-card" onSubmit={submit}>
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Your GramerBazaar account</span>
-    <h1>{mode === "reset" ? "Reset your password" : "Verify your email"}</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Your GramerBazaar account")}</span>
+    <h1>{mode === "reset" ? t("Reset your password") : t("Verify your email")}</h1>
     <p className="subpage-lead">{mode === "reset"
-      ? "Enter the email address on your account and we’ll send a secure reset link."
-      : "Enter the email address you registered with and we’ll send a fresh verification link."}</p>
-    {error && <div role="alert" className="form-error">{error}</div>}
-    {message && <div role="status" className="notice">{message}</div>}
-    <div className="form-field"><label htmlFor="email">Email address</label><input id="email" name="email" type="email" required autoComplete="email" defaultValue={initialEmail} /></div>
-    <button className="button-primary" disabled={busy}>{busy ? "Sending…" : mode === "verification" ? "Resend verification email" : "Send Reset Link"}</button>
+      ? t("Enter the email address on your account and we’ll send a secure reset link.")
+      : t("Enter the email address you registered with and we’ll send a fresh verification link.")}</p>
+    {error && <div role="alert" className="form-error">{t(error)}</div>}
+    {message && <div role="status" className="notice">{t(message)}</div>}
+    <div className="form-field"><label htmlFor="email">{t("Email address")}</label><input id="email" name="email" type="email" required autoComplete="email" defaultValue={initialEmail} /></div>
+    <button className="button-primary" disabled={busy}>{busy ? t("Sending…") : mode === "verification" ? t("Resend verification email") : t("Send Reset Link")}</button>
   </form>;
 }

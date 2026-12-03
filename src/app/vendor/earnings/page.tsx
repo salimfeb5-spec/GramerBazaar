@@ -9,10 +9,12 @@ import { SecurityCodeGate } from "@/components/SecurityCodeGate";
 import { maskEmail } from "@/lib/security-otp";
 import { logSecurityEvent } from "@/lib/security-audit";
 import { redirectIfEarningsHidden } from "@/lib/earnings-visibility";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function VendorEarningsPage() {
+  const t = await getT();
   const { session, vendor } = await requireVendor();
   // Admin can hide this whole area per vendor (Vendor.hideEarningsTab): direct URL → vendor dashboard.
   await redirectIfEarningsHidden(session.user.id, "/vendor/earnings");
@@ -21,8 +23,8 @@ export default async function VendorEarningsPage() {
   if (!access.granted) {
     await logSecurityEvent("PAYOUT_ACCESS_REQUIRED", { userId: session.user.id, detail: `Earnings page: ${access.reason}` });
     return <main className="subpage">
-      <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Seller payments</span>
-      <h1>Earnings &amp; payouts</h1>
+      <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Seller payments")}</span>
+      <h1>{t("Earnings & payouts")}</h1>
       <PortalNavigation type="vendor" />
       <SecurityCodeGate reason={payoutAccessReasonText[access.reason]} maskedEmail={maskEmail(session.user.email ?? "")} />
     </main>;
@@ -95,13 +97,13 @@ export default async function VendorEarningsPage() {
     })
   ]);
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Seller studio</span>
-    <h1>Earnings</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Seller studio")}</span>
+    <h1>{t("Earnings")}</h1>
     <PortalNavigation type="vendor" />
-    <h2>Earnings summary</h2>
+    <h2>{t("Earnings summary")}</h2>
     <div className="portal-grid">
       {[["Available balance", wallet?.availableBalance ?? 0], ["Pending balance", wallet?.pendingBalance ?? 0], ["Lifetime earnings after adjustments", earnings]].map(([label, amount]) =>
-        <article className="portal-card" key={String(label)}><p>{String(label)}</p><strong>{formatCurrency(Number(amount))}</strong></article>)}
+        <article className="portal-card" key={String(label)}><p>{String(label)}</p><strong>{t.money(Number(amount))}</strong></article>)}
     </div>
     <VendorPaymentInformation
       maskedAccountId={vendor.stripeAccountId ? `acct_****${vendor.stripeAccountId.slice(-4)}` : null}
@@ -113,59 +115,58 @@ export default async function VendorEarningsPage() {
       payoutMethodChosen={vendor.payoutMethod !== null}
       paypalVerified={Boolean(vendor.paypalVerifiedAt)}
     />
-    <h2>Earnings details</h2>
+    <h2>{t("Earnings details")}</h2>
     <div className="portal-grid">
       {[["Recent paid sales (up to 100 items)", gross], ["Marketplace commission after reversals", commission], ["Refunds", refundAmount], ["Replacement costs", replacementCost], ["Vendor earnings after adjustments", earnings], ["Net transferred", paidOut]].map(([label, amount]) =>
-        <article className="portal-card" key={label}><p>{label}</p><strong>{formatCurrency(Number(amount))}</strong></article>)}
+        <article className="portal-card" key={label}><p>{label}</p><strong>{t.money(Number(amount))}</strong></article>)}
     </div>
-    <h2>Vendor wallet</h2>
+    <h2>{t("Vendor wallet")}</h2>
     <div className="portal-grid">
       {[["Held balance / pending earnings", wallet?.pendingBalance ?? 0], ["Available earnings", wallet?.availableBalance ?? 0], ["Paid balance", wallet?.paidBalance ?? 0], ["Recovery balance", wallet?.recoveryBalance ?? 0], ["Refund deductions", wallet?.refundDeductions ?? 0], ["Commission deductions", wallet?.commissionDeductions ?? 0], ["Recovered amount to date", wallet?.recoveredAmount ?? 0]].map(([label, amount]) =>
-        <article className="portal-card" key={String(label)}><p>{String(label)}</p><strong>{formatCurrency(Number(amount))}</strong></article>)}
-      <article className="portal-card"><p>Next scheduled release</p><strong>{nextPayoutOrder?.returnWindowEndsAt?.toLocaleDateString() ?? "No payout currently scheduled"}</strong></article>
+        <article className="portal-card" key={String(label)}><p>{String(label)}</p><strong>{t.money(Number(amount))}</strong></article>)}
+      <article className="portal-card"><p>{t("Next scheduled release")}</p><strong>{(nextPayoutOrder?.returnWindowEndsAt ? t.date(nextPayoutOrder.returnWindowEndsAt) : null) ?? t("No payout currently scheduled")}</strong></article>
     </div>
-    {Number(wallet?.recoveryBalance ?? 0) > 0 && <div className="notice">Your recovery balance is being collected from future earnings before they become available for payout.</div>}
-    <h2>Payment disputes &amp; reversals</h2>
+    {Number(wallet?.recoveryBalance ?? 0) > 0 && <div className="notice">{t("Your recovery balance is being collected from future earnings before they become available for payout.")}</div>}
+    <h2>{t("Payment disputes & reversals")}</h2>
     <div className="portal-grid">
-      <article className="portal-card"><p>Open payment disputes (payout on hold)</p><strong>{openPaymentDisputes.length}</strong></article>
-      <article className="portal-card"><p>Recovery balance (deducted from future payouts)</p><strong>{formatCurrency(Number(wallet?.recoveryBalance ?? 0))}</strong></article>
+      <article className="portal-card"><p>{t("Open payment disputes (payout on hold)")}</p><strong>{t.num(openPaymentDisputes.length)}</strong></article>
+      <article className="portal-card"><p>{t("Recovery balance (deducted from future payouts)")}</p><strong>{t.money(Number(wallet?.recoveryBalance ?? 0))}</strong></article>
     </div>
     {openPaymentDisputes.map((dispute) => <p key={dispute.id} className="notice">
-      {dispute.provider === "VENMO" ? "Venmo" : "PayPal"} dispute on order {dispute.order?.orderNumber ?? "—"} · {dispute.status.replaceAll("_", " ").toLowerCase()} · opened {dispute.createdAt.toLocaleDateString()}. Your payout for this order is on hold until it is resolved.
-    </p>)}
-    {!reversalLines.length ? <p>No payment reversals.</p> : <div style={{ display: "grid", gap: 8 }}>
+      {dispute.provider === "VENMO" ? t("Venmo") : t("PayPal")}{" "}{t("dispute on order")}{" "}{dispute.order?.orderNumber ?? "—"} · {t.status(dispute.status, dispute.status.replaceAll("_", " ").toLowerCase())}{" "}{t("· opened")}{" "}{t.date(dispute.createdAt, { year: "numeric", month: "numeric", day: "numeric" })}{t(". Your payout for this order is on hold until it is resolved.")}</p>)}
+    {!reversalLines.length ? <p>{t("No payment reversals.")}</p> : <div style={{ display: "grid", gap: 8 }}>
       {reversalLines.map((line) => <article className="portal-card" key={line.id}>
-        <p><strong>{line.reversal.order.orderNumber}</strong> · {line.orderItem.productName} · {line.reversal.source === "DISPUTE_LOST" ? "Dispute lost" : line.reversal.source === "CAPTURE_REVERSED" ? "Chargeback" : "Refund in PayPal"} ({line.reversal.provider === "VENMO" ? "Venmo" : "PayPal"}) · {line.reversal.settledAt?.toLocaleDateString() ?? ""}</p>
-        <p>Earnings reversed {formatCurrency(Number(line.vendorAmount))}{Number(line.recoveryAmount) > 0 ? ` · ${formatCurrency(Number(line.recoveryAmount))} already paid out, added to recovery balance` : " · deducted before payout"}</p>
+        <p><strong>{line.reversal.order.orderNumber}</strong> · {line.orderItem.productName} · {line.reversal.source === "DISPUTE_LOST" ? t("Dispute lost") : line.reversal.source === "CAPTURE_REVERSED" ? t("Chargeback") : t("Refund in PayPal")} ({line.reversal.provider === "VENMO" ? t("Venmo") : t("PayPal")}) · {line.reversal.settledAt ? t.date(line.reversal.settledAt) : ""}</p>
+        <p>{t("Earnings reversed")}{" "}{t.money(Number(line.vendorAmount))}{Number(line.recoveryAmount) > 0 ? ` · ${t.money(Number(line.recoveryAmount))} already paid out, added to recovery balance` : t(" · deducted before payout")}</p>
       </article>)}
     </div>}
-    <div className="notice">Transfers are held until delivery is accepted, the dispute period and return window pass, and no open case blocks release.</div>
-    <h2>Paid order items</h2>
-    {!paidItems.length ? <div className="empty-state">Paid sales will appear here.</div> : <div style={{ display: "grid", gap: 10 }}>{paidItems.map((item) => <article className="portal-card" key={item.id}>
-      <strong>{item.productName} × {item.quantity}</strong>
-      <p>{item.order.orderNumber} · {item.order.createdAt.toLocaleDateString()} · {item.order.status.replaceAll("_", " ")}{item.order.deliveryAcceptedAt ? ` · delivery accepted ${item.order.deliveryAcceptedAt.toLocaleDateString()}` : ""}{item.order.returnWindowEndsAt ? ` · return window ends ${item.order.returnWindowEndsAt.toLocaleDateString()}` : ""}{item.order.payoutReadyAt ? ` · payout ready ${item.order.payoutReadyAt.toLocaleDateString()}` : ""}</p>
-      <p>Commission {formatCurrency(Number(item.marketplaceFee))} · Earnings {formatCurrency(Number(item.vendorEarnings))}</p>
+    <div className="notice">{t("Transfers are held until delivery is accepted, the dispute period and return window pass, and no open case blocks release.")}</div>
+    <h2>{t("Paid order items")}</h2>
+    {!paidItems.length ? <div className="empty-state">{t("Paid sales will appear here.")}</div> : <div style={{ display: "grid", gap: 10 }}>{paidItems.map((item) => <article className="portal-card" key={item.id}>
+      <strong>{item.productName} × {t.num(item.quantity)}</strong>
+      <p>{item.order.orderNumber} · {t.date(item.order.createdAt, { year: "numeric", month: "numeric", day: "numeric" })} · {t.status(item.order.status, item.order.status.replaceAll("_", " "))}{item.order.deliveryAcceptedAt ? ` · delivery accepted ${t.date(item.order.deliveryAcceptedAt, { year: "numeric", month: "numeric", day: "numeric" })}` : ""}{item.order.returnWindowEndsAt ? ` · return window ends ${t.date(item.order.returnWindowEndsAt, { year: "numeric", month: "numeric", day: "numeric" })}` : ""}{item.order.payoutReadyAt ? ` · payout ready ${t.date(item.order.payoutReadyAt, { year: "numeric", month: "numeric", day: "numeric" })}` : ""}</p>
+      <p>{t("Commission")}{" "}{t.money(Number(item.marketplaceFee))}{" "}{t("· Earnings")}{" "}{t.money(Number(item.vendorEarnings))}</p>
     </article>)}</div>}
-    <h2 id="payouts" style={{ marginTop: 28 }}>Transfers</h2>
-    {!payouts.length ? <div className="empty-state">No vendor transfers yet.</div> : <div style={{ display: "grid", gap: 10 }}>{payouts.map((payout) => <article className="portal-card" key={payout.id}>
-      <strong>{formatCurrency(Number(payout.amount))}</strong><p>Order {payout.orderId} · {payout.status.toLowerCase()} · Transfer {payout.transferStatus.toLowerCase()} · {payout.createdAt.toLocaleDateString()}</p>
-      <p>Attempt count {payout.attemptCount}{payout.lastAttemptAt ? ` · Last attempt ${payout.lastAttemptAt.toLocaleString()}` : ""}{payout.failureReason ? ` · ${payout.failureReason}` : ""}</p>
-      {payout.attempts.map((attempt) => <p key={attempt.id}>Attempt {attempt.attemptNumber} · {attempt.status}{attempt.stripeTransferId ? ` · ${attempt.stripeTransferId}` : ""}{attempt.failureReason ? ` · ${attempt.failureReason}` : ""}</p>)}
+    <h2 id="payouts" style={{ marginTop: 28 }}>{t("Transfers")}</h2>
+    {!payouts.length ? <div className="empty-state">{t("No vendor transfers yet.")}</div> : <div style={{ display: "grid", gap: 10 }}>{payouts.map((payout) => <article className="portal-card" key={payout.id}>
+      <strong>{t.money(Number(payout.amount))}</strong><p>{t("Order")}{" "}{payout.orderId} · {t.status(payout.status, payout.status.toLowerCase())}{" "}{t("· Transfer")}{" "}{payout.transferStatus.toLowerCase()} · {t.date(payout.createdAt, { year: "numeric", month: "numeric", day: "numeric" })}</p>
+      <p>{t("Attempt count")}{" "}{t.num(payout.attemptCount)}{payout.lastAttemptAt ? ` · Last attempt ${t.date(payout.lastAttemptAt, { dateStyle: "short", timeStyle: "medium" })}` : ""}{payout.failureReason ? ` · ${payout.failureReason}` : ""}</p>
+      {payout.attempts.map((attempt) => <p key={attempt.id}>{t("Attempt")}{" "}{t.num(attempt.attemptNumber)} · {t.status(attempt.status)}{attempt.stripeTransferId ? ` · ${attempt.stripeTransferId}` : ""}{attempt.failureReason ? ` · ${attempt.failureReason}` : ""}</p>)}
     </article>)}</div>}
-    <h2>Refund history</h2>
-    {!caseHistory.length ? <div className="empty-state">No vendor return or refund history.</div> : caseHistory.map((item) => <article className="portal-card" key={item.id}>
-      <p>{item.order.orderNumber} · {item.requestType.toLowerCase()} · {item.status.replaceAll("_", " ")}</p>
-      {item.refunds.map((refund, index) => <p key={`${item.id}-refund-${index}`}>{formatCurrency(Number(refund.amount))} · {refund.status}</p>)}
+    <h2>{t("Refund history")}</h2>
+    {!caseHistory.length ? <div className="empty-state">{t("No vendor return or refund history.")}</div> : caseHistory.map((item) => <article className="portal-card" key={item.id}>
+      <p>{item.order.orderNumber} · {item.requestType.toLowerCase()} · {t.status(item.status, item.status.replaceAll("_", " "))}</p>
+      {item.refunds.map((refund, index) => <p key={`${item.id}-refund-${index}`}>{t.money(Number(refund.amount))} · {t.status(refund.status)}</p>)}
     </article>)}
-    <h2>Delivery dispute history</h2>
-    {!disputes.length ? <div className="empty-state">No delivery disputes involving your orders.</div> : disputes.map((item) => <article className="portal-card" key={item.id}>
-      <p>{item.order.orderNumber} · {item.reason.replaceAll("_", " ")} · {item.status.replaceAll("_", " ")}</p>
-      {item.refundRecord && <p>Refund {formatCurrency(Number(item.refundRecord.amount))} · {item.refundRecord.status}</p>}
+    <h2>{t("Delivery dispute history")}</h2>
+    {!disputes.length ? <div className="empty-state">{t("No delivery disputes involving your orders.")}</div> : disputes.map((item) => <article className="portal-card" key={item.id}>
+      <p>{item.order.orderNumber} · {t.status(item.reason, item.reason.replaceAll("_", " "))} · {t.status(item.status, item.status.replaceAll("_", " "))}</p>
+      {item.refundRecord && <p>{t("Refund")}{" "}{t.money(Number(item.refundRecord.amount))} · {t.status(item.refundRecord.status)}</p>}
       {item.resolution && <p>{item.resolution}</p>}
     </article>)}
-    <h2>Stripe bank payout history</h2>
-    {!bankPayouts.length ? <div className="empty-state">Stripe bank payouts will appear here after Connect activity.</div> : bankPayouts.map((payout) => <article className="portal-card" key={payout.id}>
-      <p>{formatCurrency(Number(payout.amount))} · {payout.status} · {payout.arrivalDate?.toLocaleDateString() ?? "Arrival date pending"}</p>
+    <h2>{t("Stripe bank payout history")}</h2>
+    {!bankPayouts.length ? <div className="empty-state">{t("Stripe bank payouts will appear here after Connect activity.")}</div> : bankPayouts.map((payout) => <article className="portal-card" key={payout.id}>
+      <p>{t.money(Number(payout.amount))} · {t.status(payout.status)} · {(payout.arrivalDate ? t.date(payout.arrivalDate) : null) ?? t("Arrival date pending")}</p>
       {payout.failureMessage && <p className="form-error">{payout.failureMessage}</p>}
     </article>)}
   </main>;

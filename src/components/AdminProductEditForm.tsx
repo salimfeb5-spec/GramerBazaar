@@ -5,6 +5,7 @@ import { PRODUCT_STATUSES, productStatusLabels, type ProductStatus } from "@/lib
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { RichTextEditor } from "@/components/RichTextEditor";
+import { useI18n } from "@/components/I18nProvider";
 
 type CategoryOption = { id: string; name: string };
 type ProductVariantDraft = { attributes: Record<string, string>; stock: string; sku: string; priceAdjustment: string };
@@ -33,6 +34,7 @@ export type AdminEditableProduct = {
 };
 
 export function AdminProductEditForm({ product, categories }: { product: AdminEditableProduct; categories: CategoryOption[] }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [variants, setVariants] = useState(product.variants);
   const variantAxes = [...new Set(variants.flatMap((variant) => Object.keys(variant.attributes)))];
@@ -58,7 +60,7 @@ export function AdminProductEditForm({ product, categories }: { product: AdminEd
       if (!response.ok) {
         throw new Error(typeof body === "object" && body !== null && "error" in body ? String(body.error) : "Product changes could not be saved.");
       }
-      setMessage("Product changes saved. Review and approve when ready.");
+      setMessage(t("Product changes saved. Review and approve when ready."));
       router.refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Product changes could not be saved.");
@@ -68,41 +70,41 @@ export function AdminProductEditForm({ product, categories }: { product: AdminEd
   }
 
   return <form className="admin-product-edit-form" onSubmit={submit}>
-    <h3>Edit product before approval</h3>
+    <h3>{t("Edit product before approval")}</h3>
     <div className="admin-edit-grid">
-      <label>Product name<input name="name" required minLength={3} maxLength={120} defaultValue={product.name} /></label>
-      <label>Category<select name="categoryId" defaultValue={product.categoryId} required>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-      <RichTextEditor name="description" label="Description" required className="admin-edit-full" initialHtml={product.description} maxTextLength={10000} />
-      <label>Price<input name="price" type="number" min="0.01" step="0.01" required defaultValue={product.price} /></label>
-      <label>Compare price<input name="compareAt" type="number" min="0.01" step="0.01" defaultValue={product.compareAt} /></label>
-      <label>Vendor SKU<input name="sku" maxLength={80} defaultValue={product.sku} /></label>
-      <label>Brand<input name="brand" maxLength={100} defaultValue={product.brand} /></label>
-      <label>Package weight (g)<input name="shippingWeight" type="number" min="0.001" step="0.001" defaultValue={product.shippingWeight} /></label>
-      <label>Item length (cm)<input name="itemLength" type="number" min="0.01" step="0.01" defaultValue={product.itemLength} /></label>
-      <label>Item width (cm)<input name="itemWidth" type="number" min="0.01" step="0.01" defaultValue={product.itemWidth} /></label>
-      <label>Item height (cm)<input name="itemHeight" type="number" min="0.01" step="0.01" defaultValue={product.itemHeight} /></label>
-      <label>Shipping length (cm)<input name="shippingLength" type="number" min="0.01" step="0.01" defaultValue={product.shippingLength} /></label>
-      <label>Shipping width (cm)<input name="shippingWidth" type="number" min="0.01" step="0.01" defaultValue={product.shippingWidth} /></label>
-      <label>Shipping height (cm)<input name="shippingHeight" type="number" min="0.01" step="0.01" defaultValue={product.shippingHeight} /></label>
-      <label>Product status<select name="status" defaultValue={product.status}>{PRODUCT_STATUSES.map((status) => <option key={status} value={status}>{productStatusLabels[status]}</option>)}</select></label>
-      <label>Tags (comma separated)<input name="tags" maxLength={1000} defaultValue={product.tags.join(", ")} /></label>
-      <label className="admin-edit-full">Replace product images (optional)<input name="images" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple /><small>Uploading images replaces the current gallery. JPG, PNG, or WEBP; up to 7 images, 5 MB each.</small></label>
+      <label>{t("Product name")}<input name="name" required minLength={3} maxLength={120} defaultValue={product.name} /></label>
+      <label>{t("Category")}<select name="categoryId" defaultValue={product.categoryId} required>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+      <RichTextEditor name="description" label={t("Description")} required className="admin-edit-full" initialHtml={product.description} maxTextLength={10000} />
+      <label>{t("Price")}<input name="price" type="number" min="0.01" step="0.01" required defaultValue={product.price} /></label>
+      <label>{t("Compare price")}<input name="compareAt" type="number" min="0.01" step="0.01" defaultValue={product.compareAt} /></label>
+      <label>{t("Vendor SKU")}<input name="sku" maxLength={80} defaultValue={product.sku} /></label>
+      <label>{t("Brand")}<input name="brand" maxLength={100} defaultValue={product.brand} /></label>
+      <label>{t("Package weight (g)")}<input name="shippingWeight" type="number" min="0.001" step="0.001" defaultValue={product.shippingWeight} /></label>
+      <label>{t("Item length (cm)")}<input name="itemLength" type="number" min="0.01" step="0.01" defaultValue={product.itemLength} /></label>
+      <label>{t("Item width (cm)")}<input name="itemWidth" type="number" min="0.01" step="0.01" defaultValue={product.itemWidth} /></label>
+      <label>{t("Item height (cm)")}<input name="itemHeight" type="number" min="0.01" step="0.01" defaultValue={product.itemHeight} /></label>
+      <label>{t("Shipping length (cm)")}<input name="shippingLength" type="number" min="0.01" step="0.01" defaultValue={product.shippingLength} /></label>
+      <label>{t("Shipping width (cm)")}<input name="shippingWidth" type="number" min="0.01" step="0.01" defaultValue={product.shippingWidth} /></label>
+      <label>{t("Shipping height (cm)")}<input name="shippingHeight" type="number" min="0.01" step="0.01" defaultValue={product.shippingHeight} /></label>
+      <label>{t("Product status")}<select name="status" defaultValue={product.status}>{PRODUCT_STATUSES.map((status) => <option key={status} value={status}>{t(productStatusLabels[status])}</option>)}</select></label>
+      <label>{t("Tags (comma separated)")}<input name="tags" maxLength={1000} defaultValue={product.tags.join(", ")} /></label>
+      <label className="admin-edit-full">{t("Replace product images (optional)")}<input name="images" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple /><small>{t("Uploading images replaces the current gallery. JPG, PNG, or WEBP; up to 7 images, 5 MB each.")}</small></label>
     </div>
     <div className="admin-product-gallery">{product.images.length ? product.images.map((image, index) => <Image key={`${product.id}-admin-image-${index}`} src={image} alt={`${product.name} current image ${index + 1}`} width={120} height={90} unoptimized />) : <Image src={product.image} alt={`${product.name} current image`} width={120} height={90} unoptimized />}</div>
     <section className="admin-variant-editor">
-      <div className="admin-variant-heading"><div><h4>Product options and inventory</h4><p>Each row represents one combination of the vendor’s option types.</p></div><button className="button-outline" type="button" disabled={variants.length >= 50 || !variantAxes.length} onClick={() => setVariants((current) => [...current, { attributes: Object.fromEntries(variantAxes.map((axis) => [axis, ""])), stock: "0", sku: "", priceAdjustment: "" }])}>+ Add variant</button></div>
+      <div className="admin-variant-heading"><div><h4>{t("Product options and inventory")}</h4><p>{t("Each row represents one combination of the vendor’s option types.")}</p></div><button className="button-outline" type="button" disabled={variants.length >= 50 || !variantAxes.length} onClick={() => setVariants((current) => [...current, { attributes: Object.fromEntries(variantAxes.map((axis) => [axis, ""])), stock: "0", sku: "", priceAdjustment: "" }])}>{t("+ Add variant")}</button></div>
       {variants.map((variant, index) => <div className="variant-row" key={`${index}-${Object.values(variant.attributes).join("-")}`}>
         {variantAxes.map((axis) => <label key={axis}>{axis}<input value={variant.attributes[axis] ?? ""} maxLength={80} required onChange={(event) => { const value = event.currentTarget.value; setVariants((current) => current.map((item, row) => row === index ? { ...item, attributes: { ...item.attributes, [axis]: value } } : item)); }} /></label>)}
-        <label>Inventory<input type="number" min="0" max="100000" step="1" value={variant.stock} required onChange={(event) => { const stock = event.currentTarget.value; setVariants((current) => current.map((item, row) => row === index ? { ...item, stock } : item)); }} /></label>
-        <label>Variant SKU<input maxLength={80} value={variant.sku} onChange={(event) => { const sku = event.currentTarget.value; setVariants((current) => current.map((item, row) => row === index ? { ...item, sku } : item)); }} /></label>
-        <label>Price adjustment<input type="number" step="0.01" value={variant.priceAdjustment} onChange={(event) => { const priceAdjustment = event.currentTarget.value; setVariants((current) => current.map((item, row) => row === index ? { ...item, priceAdjustment } : item)); }} /></label>
-        <button className="button-outline" type="button" onClick={() => setVariants((current) => current.filter((_, row) => row !== index))}>Remove</button>
+        <label>{t("Inventory")}<input type="number" min="0" max="100000" step="1" value={variant.stock} required onChange={(event) => { const stock = event.currentTarget.value; setVariants((current) => current.map((item, row) => row === index ? { ...item, stock } : item)); }} /></label>
+        <label>{t("Variant SKU")}<input maxLength={80} value={variant.sku} onChange={(event) => { const sku = event.currentTarget.value; setVariants((current) => current.map((item, row) => row === index ? { ...item, sku } : item)); }} /></label>
+        <label>{t("Price adjustment")}<input type="number" step="0.01" value={variant.priceAdjustment} onChange={(event) => { const priceAdjustment = event.currentTarget.value; setVariants((current) => current.map((item, row) => row === index ? { ...item, priceAdjustment } : item)); }} /></label>
+        <button className="button-outline" type="button" onClick={() => setVariants((current) => current.filter((_, row) => row !== index))}>{t("Remove")}</button>
       </div>)}
-      {!variants.length && <label>Inventory quantity<input name="stock" type="number" min="0" max="100000" step="1" defaultValue={product.stock} required /></label>}
+      {!variants.length && <label>{t("Inventory quantity")}<input name="stock" type="number" min="0" max="100000" step="1" defaultValue={product.stock} required /></label>}
       {variants.length > 0 && <input type="hidden" name="stock" value={variants.reduce((total, item) => total + (Number(item.stock) || 0), 0)} />}
     </section>
-    {error && <p className="form-error" role="alert">{error}</p>}
-    {message && <p className="form-success" role="status">{message}</p>}
-    <button className="button-primary" type="submit" disabled={busy}>{busy ? "Saving changes…" : "Save Changes"}</button>
+    {error && <p className="form-error" role="alert">{t(error)}</p>}
+    {message && <p className="form-success" role="status">{t(message)}</p>}
+    <button className="button-primary" type="submit" disabled={busy}>{busy ? t("Saving changes…") : t("Save Changes")}</button>
   </form>;
 }

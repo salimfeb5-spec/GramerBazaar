@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/portal-access";
 import { prisma } from "@/lib/prisma";
 import { getSocialOverview } from "@/lib/social-connection";
 import { parseSocialSettings, socialSettingsKey } from "@/lib/social-settings";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ const messages: Record<string, string> = {
 };
 
 export default async function SocialAdminPage({ searchParams }: { searchParams: Promise<{ error?: string; connected?: string }> }) {
+  const t = await getT();
   await requireAdmin();
   const { error, connected } = await searchParams;
   const [overview, stored] = await Promise.all([
@@ -34,15 +36,15 @@ export default async function SocialAdminPage({ searchParams }: { searchParams: 
     connectedBy: overview.connectedBy.name ?? overview.connectedBy.email ?? "Admin",
     accounts: overview.accounts.map((account) => ({ ...account, lastCheckedAt: account.lastCheckedAt?.toISOString() ?? null }))
   } : null;
-  const item = (label: string, ok: boolean) => <li key={label}>{ok ? "✓" : "✗"} {label}</li>;
+  const item = (label: string, ok: boolean) => <li key={label}>{ok ? "✓" : "✗"} {t(label)}</li>;
   return <main className="subpage">
-    <h1>Social media</h1>
+    <h1>{t("Social media")}</h1>
     <PortalNavigation type="admin" />
-    <p><Link href="/admin/marketing">Back to marketing</Link> · <Link href="/admin/social/templates">Templates</Link> · <Link href="/admin/social/drafts">Drafts</Link> · <Link href="/admin/social/queue">Approval queue</Link> &middot; <Link href="/admin/social/analytics">Analytics</Link></p>
-    {connected && <p role="status">Meta connected. Review the accounts below and enable the ones to use.</p>}
-    {error && <p role="alert" className="notice">{messages[error] ?? "Something went wrong."}</p>}
+    <p><Link href="/admin/marketing">{t("Back to marketing")}</Link> · <Link href="/admin/social/templates">{t("Templates")}</Link> · <Link href="/admin/social/drafts">{t("Drafts")}</Link> · <Link href="/admin/social/queue">{t("Approval queue")}</Link>{" "}{t("·")}{" "}<Link href="/admin/social/analytics">{t("Analytics")}</Link></p>
+    {connected && <p role="status">{t("Meta connected. Review the accounts below and enable the ones to use.")}</p>}
+    {error && <p role="alert" className="notice">{messages[error] ?? t("Something went wrong.")}</p>}
     <section className="form-card">
-      <h2>Setup checklist</h2>
+      <h2>{t("Setup checklist")}</h2>
       <ul>
         {item("META_APP_ID", setup.appId)}
         {item("META_APP_SECRET", setup.appSecret)}
@@ -50,8 +52,8 @@ export default async function SocialAdminPage({ searchParams }: { searchParams: 
         {item("META_GRAPH_VERSION (latest stable in the Meta Developer Dashboard)", Boolean(setup.graphVersion))}
         {item("SOCIAL_TOKEN_ENCRYPTION_KEY (32 bytes, base64)", setup.encryptionKey)}
       </ul>
-      <p>Graph API version: {setup.graphVersion ?? "not set"}</p>
-      {setup.redirectUri && <p>Add this OAuth redirect URI to the Meta app: <code>{setup.redirectUri}</code></p>}
+      <p>{t("Graph API version:")}{" "}{setup.graphVersion ?? t("not set")}</p>
+      {setup.redirectUri && <p>{t("Add this OAuth redirect URI to the Meta app:")}{" "}<code>{setup.redirectUri}</code></p>}
     </section>
     <SocialAdmin connection={connection} settings={parseSocialSettings(stored?.value)} ready={ready} />
   </main>;

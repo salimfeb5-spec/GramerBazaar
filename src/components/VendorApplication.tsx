@@ -6,10 +6,12 @@ import { useSession } from "next-auth/react";
 import { AddressRegionFields } from "@/components/AddressRegionFields";
 import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { validateVendorShippingAddress, type VendorAddressField } from "@/lib/vendor-shipping-address";
+import { useI18n } from "@/components/I18nProvider";
 
 type FieldErrors = Partial<Record<VendorAddressField | "shopName" | "description", string>>;
 
 export function VendorApplication({ initialCountry, initialState, initialDistrict }: { initialCountry?: string; initialState?: string; initialDistrict?: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const { update: updateSession } = useSession();
   const [error, setError] = useState("");
@@ -37,7 +39,7 @@ export function VendorApplication({ initialCountry, initialState, initialDistric
     if (text("description").length < 20) nextErrors.description = "Describe what you make or sell in at least 20 characters.";
     setFieldErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) {
-      setError("Please complete the highlighted fields. Your shipping address is required so customers can be charged the correct shipping.");
+      setError(t("Please complete the highlighted fields. Your shipping address is required so customers can be charged the correct shipping."));
       event.currentTarget.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       return;
     }
@@ -87,22 +89,22 @@ export function VendorApplication({ initialCountry, initialState, initialDistric
   });
 
   return <form className="form-card" style={{ width: "100%", margin: 0 }} onSubmit={submit} noValidate>
-    <h2>Apply to become a seller</h2>
-    <p className="subpage-lead">Tell our team about your shop. New seller profiles are reviewed before products can be published.</p>
-    {error && <div role="alert" className="form-error">{error}</div>}
-    <div className="form-field"><label htmlFor="shopName">Shop name</label><input id="shopName" name="shopName" required minLength={2} maxLength={100} {...invalid("shopName")} />{fieldError("shopName")}</div>
-    <div className="form-field"><label htmlFor="description">What do you make or sell?</label><textarea id="description" name="description" required minLength={20} maxLength={1000} rows={4} {...invalid("description")} />{fieldError("description")}</div>
+    <h2>{t("Apply to become a seller")}</h2>
+    <p className="subpage-lead">{t("Tell our team about your shop. New seller profiles are reviewed before products can be published.")}</p>
+    {error && <div role="alert" className="form-error">{t(error)}</div>}
+    <div className="form-field"><label htmlFor="shopName">{t("Shop name")}</label><input id="shopName" name="shopName" required minLength={2} maxLength={100} {...invalid("shopName")} />{fieldError("shopName")}</div>
+    <div className="form-field"><label htmlFor="description">{t("What do you make or sell?")}</label><textarea id="description" name="description" required minLength={20} maxLength={1000} rows={4} {...invalid("description")} />{fieldError("description")}</div>
 
-    <h3 style={{ marginBottom: 4 }}>Shipping address</h3>
-    <p style={{ marginTop: 0 }}>Where your orders ship from. All fields are required. We use this address to calculate shipping rates for your customers.</p>
-    <div className="form-field"><label htmlFor="addressLine">Street Address</label><AddressAutocomplete id="addressLine" name="addressLine" required minLength={5} maxLength={250} fields={{ country: "countryCode" }} aria-invalid={Boolean(fieldErrors.addressLine)} aria-describedby={fieldErrors.addressLine ? "apply-addressLine-error" : undefined} onValueChange={() => clear("addressLine")} />{fieldError("addressLine")}</div>
-    <div className="form-field"><label htmlFor="addressLine2">Apartment, suite, unit (optional)</label><input id="addressLine2" name="addressLine2" autoComplete="address-line2" maxLength={250} /></div>
-    <div className="form-field"><label htmlFor="city">City</label><input id="city" name="city" autoComplete="address-level2" required minLength={2} maxLength={100} {...invalid("city")} />{fieldError("city")}</div>
+    <h3 style={{ marginBottom: 4 }}>{t("Shipping address")}</h3>
+    <p style={{ marginTop: 0 }}>{t("Where your orders ship from. All fields are required. We use this address to calculate shipping rates for your customers.")}</p>
+    <div className="form-field"><label htmlFor="addressLine">{t("Street Address")}</label><AddressAutocomplete id="addressLine" name="addressLine" required minLength={5} maxLength={250} fields={{ country: "countryCode" }} aria-invalid={Boolean(fieldErrors.addressLine)} aria-describedby={fieldErrors.addressLine ? "apply-addressLine-error" : undefined} onValueChange={() => clear("addressLine")} />{fieldError("addressLine")}</div>
+    <div className="form-field"><label htmlFor="addressLine2">{t("Apartment, suite, unit (optional)")}</label><input id="addressLine2" name="addressLine2" autoComplete="address-line2" maxLength={250} /></div>
+    <div className="form-field"><label htmlFor="city">{t("City")}</label><input id="city" name="city" autoComplete="address-level2" required minLength={2} maxLength={100} {...invalid("city")} />{fieldError("city")}</div>
     <div onChange={(event) => { const name = (event.target as HTMLInputElement).name; if (name === "state") clear("state"); if (name === "countryCode") { clear("country"); clear("postalCode"); } }}>
       <AddressRegionFields countryName="countryCode" initialCountry={initialCountry} initialState={initialState} initialDistrict={initialDistrict} stateRequired countryError={fieldErrors.country} stateError={fieldErrors.state} />
     </div>
-    <div className="form-field"><label htmlFor="postalCode">ZIP Code</label><input id="postalCode" name="postalCode" autoComplete="postal-code" inputMode="text" required minLength={2} maxLength={20} {...invalid("postalCode")} />{fieldError("postalCode")}</div>
+    <div className="form-field"><label htmlFor="postalCode">{t("ZIP Code")}</label><input id="postalCode" name="postalCode" autoComplete="postal-code" inputMode="text" required minLength={2} maxLength={20} {...invalid("postalCode")} />{fieldError("postalCode")}</div>
 
-    <button className="button-primary" disabled={busy}>{busy ? "Sending…" : "Submit seller application"}</button>
+    <button className="button-primary" disabled={busy}>{busy ? t("Sending…") : t("Submit seller application")}</button>
   </form>;
 }

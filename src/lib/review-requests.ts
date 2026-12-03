@@ -6,6 +6,8 @@ import { MarketingDeliveryError, sendMarketingEmail } from "@/lib/marketing-rese
 import { accountNotificationEmails } from "@/lib/notification-recipients";
 import { siteUrl } from "@/lib/seo";
 import { newTrackingId } from "@/lib/vendor-engagement";
+import { createTranslator, type Translate } from "@/lib/i18n/translate";
+import { emailFont, emailTranslator } from "@/lib/i18n/email";
 
 /**
  * Automatic review requests (Admin → Marketing → Review Requests).
@@ -60,26 +62,28 @@ export function absoluteImage(image: string | null, base = siteUrl()) {
   }
 }
 
-export function buildReviewRequestEmail(input: { customerName: string; orderNumber: string; items: ReviewEmailItem[]; token: string; trackingId: string; userId: string }, base = siteUrl()) {
+export function buildReviewRequestEmail(input: { customerName: string; orderNumber: string; items: ReviewEmailItem[]; token: string; trackingId: string; userId: string }, base = siteUrl(), t: Translate = createTranslator("en")) {
   const reviewUrl = `${base}/review/${input.token}`;
   const optOut = `${base}/review/email-preferences?token=${encodeURIComponent(emailOptOutToken("review-requests", input.userId))}`;
-  const name = input.customerName.trim() || "there";
+  const name = input.customerName.trim() || t("there");
   const rows = input.items.map((item) => {
     const image = absoluteImage(item.image, base);
-    return `<tr><td style="padding:8px 12px 8px 0;width:72px;vertical-align:top">${image ? `<img src="${escapeEmailHtml(image)}" alt="" width="72" height="72" style="display:block;border-radius:8px;object-fit:cover;border:1px solid #dfe7ee">` : ""}</td><td style="padding:8px 0;font-family:Arial,sans-serif;font-size:15px;vertical-align:middle"><strong>${escapeEmailHtml(item.name)}</strong><br><span style="color:#b25e00;font-size:18px;letter-spacing:2px">☆☆☆☆☆</span></td></tr>`;
+    return `<tr><td style="padding:8px 12px 8px 0;width:72px;vertical-align:top">${image ? `<img src="${escapeEmailHtml(image)}" alt="" width="72" height="72" style="display:block;border-radius:8px;object-fit:cover;border:1px solid #dfe7ee">` : ""}</td><td style="padding:8px 0;font-family:${emailFont(t)};font-size:15px;vertical-align:middle"><strong>${escapeEmailHtml(item.name)}</strong><br><span style="color:#b25e00;font-size:18px;letter-spacing:2px">☆☆☆☆☆</span></td></tr>`;
   }).join("");
+  const hi = t("Hi {name},", { name });
   const html = emailLayout({
-    preheader: `Order ${input.orderNumber} — tell other shoppers what you think.`,
+    preheader: t("Order {orderNumber} — tell other shoppers what you think.", { orderNumber: input.orderNumber }),
     pixelUrl: `${base}/api/email/open/${input.trackingId}`,
-    bodyHtml: `<p style="margin:0 0 14px">Hi ${escapeEmailHtml(name)},</p>
-<p style="margin:0 0 14px">Thank you for shopping with GramerBazaar! We hope you love your purchase. Your review helps other shoppers and the independent sellers who made it.</p>
-<p style="margin:0 0 6px;color:#5b6b7a;font-size:13px">Order Number: <strong style="color:#172536">${escapeEmailHtml(input.orderNumber)}</strong></p>
+    lang: t.locale,
+    bodyHtml: `<div style="font-family:${emailFont(t)}"><p style="margin:0 0 14px">${escapeEmailHtml(hi)}</p>
+<p style="margin:0 0 14px">${t("Thank you for shopping with GramerBazaar! We hope you love your purchase. Your review helps other shoppers and the independent sellers who made it.")}</p>
+<p style="margin:0 0 6px;color:#5b6b7a;font-size:13px">${t("Order Number:")} <strong style="color:#172536">${escapeEmailHtml(input.orderNumber)}</strong></p>
 <table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse">${rows}</table>
-${emailButton(reviewUrl, input.items.length > 1 ? "Write Reviews" : "Write a Review")}
-<p style="margin:0;color:#5b6b7a;font-size:13px">It takes less than a minute — no need to sign in. This link works once and expires in 30 days.</p>`,
-    footerHtml: `You received this because you ordered from GramerBazaar. <a href="${escapeEmailHtml(optOut)}" style="color:#5b6b7a">Don't ask me for reviews</a>.`
+${emailButton(reviewUrl, input.items.length > 1 ? t("Write Reviews") : t("Write a Review"))}
+<p style="margin:0;color:#5b6b7a;font-size:13px">${t("It takes less than a minute — no need to sign in. This link works once and expires in 30 days.")}</p></div>`,
+    footerHtml: `${t("You received this because you ordered from GramerBazaar.")} <a href="${escapeEmailHtml(optOut)}" style="color:#5b6b7a">${t("Don't ask me for reviews")}</a>.`
   });
-  const text = `Hi ${name},\n\nThank you for shopping with GramerBazaar! How was your purchase?\n\nOrder Number: ${input.orderNumber}\n${input.items.map((item) => `- ${item.name}`).join("\n")}\n\nWrite a review: ${reviewUrl}\n\nDon't ask me for reviews: ${optOut}`;
+  const text = `${hi}\n\n${t("Thank you for shopping with GramerBazaar! How was your purchase?")}\n\n${t("Order Number:")} ${input.orderNumber}\n${input.items.map((item) => `- ${item.name}`).join("\n")}\n\n${t("Write a review")}: ${reviewUrl}\n\n${t("Don't ask me for reviews")}: ${optOut}`;
   return { html, text, reviewUrl, unsubscribeUrl: `${base}/api/review-requests/email-preferences?token=${encodeURIComponent(emailOptOutToken("review-requests", input.userId))}` };
 }
 
@@ -139,12 +143,14 @@ export async function runReviewRequests(prisma: PrismaClient, options: { now?: D
       throw error;
     }
     if (created.status === "SKIPPED") { skipped += 1; continue; }
-    const email = buildReviewRequestEmail({ customerName: order.user.firstName ?? order.user.name?.split(" ")[0] ?? "", orderNumber: order.orderNumber, items, token, trackingId, userId: order.userId });
+    const emailContent = { customerName: order.user.firstName ?? order.user.name?.split(" ")[0] ?? "", orderNumber: order.orderNumber, items, token, trackingId, userId: order.userId };
     let delivered = 0;
     let lastError = "";
     for (const to of recipients) {
       try {
-        await send({ to, subject: reviewSubject, html: email.html, text: email.text, idempotencyKey: `review-request-${trackingId}-${to}`, marketingEmailId: trackingId, unsubscribeUrl: email.unsubscribeUrl });
+        const t = await emailTranslator(to);
+        const email = buildReviewRequestEmail(emailContent, siteUrl(), t);
+        await send({ to, subject: t(reviewSubject), html: email.html, text: email.text, idempotencyKey: `review-request-${trackingId}-${to}`, marketingEmailId: trackingId, unsubscribeUrl: email.unsubscribeUrl });
         delivered += 1;
       } catch (error) {
         lastError = error instanceof MarketingDeliveryError || error instanceof Error ? error.message : "Delivery failed.";

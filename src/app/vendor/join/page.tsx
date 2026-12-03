@@ -8,14 +8,21 @@ import { prisma } from "@/lib/prisma";
 import { SellingSteps } from "@/components/SellingSteps";
 import { redirect } from "next/navigation";
 import { resolveSellDestination } from "@/lib/vendor-onboarding";
+import { getT } from "@/lib/i18n/server";
+import { localizeMetadata } from "@/lib/seo";
+import { getLocale } from "@/lib/i18n/server";
+import { createTranslator } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return localizeMetadata({
   title: "Sell on GramerBazaar for free | Open your shop",
   description: "Create your seller account and list your first product in one step. No monthly fee, no website needed — reach customers across Bangladesh.",
   robots: { index: true, follow: true },
   alternates: { canonical: "/vendor/join" }
-};
+}, createTranslator(locale), locale);
+}
 
 const perks = [
   { icon: BadgeCheck, text: "No monthly fee" },
@@ -27,15 +34,16 @@ const perks = [
 
 /** One-page vendor onboarding: account (left) + first product (right); stacked on phones. */
 export default async function VendorJoinPage() {
+  const t = await getT();
   const session = await auth();
   const role = session?.user?.id ? session.user.role : null;
   const banner = <section className="join-banner" aria-labelledby="join-title">
     <div>
-      <span className="eyebrow">Become a seller</span>
-      <h1 id="join-title">Sell Across Bangladesh for <span>FREE</span></h1>
-      <p>Create your account and list your first product on one page. It takes about 5 minutes.</p>
+      <span className="eyebrow">{t("Become a seller")}</span>
+      <h1 id="join-title">{t("Sell Across Bangladesh for")}{" "}<span>{t("FREE")}</span></h1>
+      <p>{t("Create your account and list your first product on one page. It takes about 5 minutes.")}</p>
     </div>
-    <ul className="join-perks">{perks.map(({ icon: Icon, text }) => <li key={text}><Icon size={20} aria-hidden="true" /><span>{text}</span></li>)}</ul>
+    <ul className="join-perks">{perks.map(({ icon: Icon, text }) => <li key={text}><Icon size={20} aria-hidden="true" /><span>{t(text)}</span></li>)}</ul>
   </section>;
 
   // Sellers (or customers who already completed a seller profile) never see onboarding again.
@@ -45,9 +53,9 @@ export default async function VendorJoinPage() {
   if (role && role !== "CUSTOMER") {
     return <main className="subpage join-page">{banner}
       <section className="join-card join-message">
-        <h2>{role === "VENDOR" ? "You already have a seller account" : "This account cannot open a shop"}</h2>
-        <p>{role === "VENDOR" ? "Add new products from your Vendor Dashboard." : "Sign out and create a seller account with a different email."}</p>
-        {role === "VENDOR" ? <Link className="button-primary" href="/vendor">Open Vendor Dashboard</Link> : <Link className="button-outline" href="/">Back to the store</Link>}
+        <h2>{role === "VENDOR" ? t("You already have a seller account") : t("This account cannot open a shop")}</h2>
+        <p>{role === "VENDOR" ? t("Add new products from your Vendor Dashboard.") : t("Sign out and create a seller account with a different email.")}</p>
+        {role === "VENDOR" ? <Link className="button-primary" href="/vendor">{t("Open Vendor Dashboard")}</Link> : <Link className="button-outline" href="/">{t("Back to the store")}</Link>}
       </section>
     </main>;
   }

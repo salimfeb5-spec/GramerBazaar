@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/I18nProvider";
 
 export function AdminProductBulkActions({ productIds, children }: { productIds: string[]; children: ReactNode }) {
+  const { t } = useI18n();
   const router = useRouter();
   const queueRef = useRef<HTMLDivElement>(null);
   const [selectedCount, setSelectedCount] = useState(0);
@@ -35,7 +37,7 @@ export function AdminProductBulkActions({ productIds, children }: { productIds: 
     const ids = [...(queueRef.current?.querySelectorAll<HTMLInputElement>('input[name="pending-product-select"]:checked') ?? [])].map((checkbox) => checkbox.value);
     if (!ids.length) return;
     if (!approved && !rejectReason.trim()) {
-      setError("Enter a rejection reason before rejecting selected products.");
+      setError(t("Enter a rejection reason before rejecting selected products."));
       return;
     }
     if (!window.confirm(`${approved ? "Approve" : "Reject"} ${ids.length} selected product${ids.length === 1 ? "" : "s"}?`)) return;
@@ -63,14 +65,14 @@ export function AdminProductBulkActions({ productIds, children }: { productIds: 
 
   return <section className="admin-bulk-queue">
     <div className="admin-bulk-toolbar">
-      <label><input type="checkbox" checked={selectAll} onChange={(event) => toggleAll(event.currentTarget.checked)} /> Select All</label>
-      <strong>{selectedCount} selected</strong>
-      <button className="button-primary" type="button" disabled={!selectedCount || busy} onClick={() => execute(true)}>{busy ? "Processing…" : "Approve Selected"}</button>
-      <input aria-label="Bulk rejection reason" maxLength={1000} placeholder="Rejection reason required" value={rejectReason} onChange={(event) => setRejectReason(event.currentTarget.value)} />
-      <button className="button-outline" type="button" disabled={!selectedCount || busy || !rejectReason.trim()} onClick={() => execute(false)}>Reject Selected</button>
+      <label><input type="checkbox" checked={selectAll} onChange={(event) => toggleAll(event.currentTarget.checked)} />{" "}{t("Select All")}</label>
+      <strong>{t.num(selectedCount)}{" "}{t("selected")}</strong>
+      <button className="button-primary" type="button" disabled={!selectedCount || busy} onClick={() => execute(true)}>{busy ? t("Processing…") : t("Approve Selected")}</button>
+      <input aria-label={t("Bulk rejection reason")} maxLength={1000} placeholder={t("Rejection reason required")} value={rejectReason} onChange={(event) => setRejectReason(event.currentTarget.value)} />
+      <button className="button-outline" type="button" disabled={!selectedCount || busy || !rejectReason.trim()} onClick={() => execute(false)}>{t("Reject Selected")}</button>
     </div>
-    {error && <p className="form-error" role="alert">{error}</p>}
-    {message && <p className="form-success" role="status">{message}</p>}
+    {error && <p className="form-error" role="alert">{t(error)}</p>}
+    {message && <p className="form-success" role="status">{t(message)}</p>}
     <div className="admin-product-queue" ref={queueRef}>{children}</div>
   </section>;
 }

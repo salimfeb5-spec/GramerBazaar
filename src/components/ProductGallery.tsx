@@ -4,6 +4,7 @@ import { SafeImage } from "@/components/SafeImage";
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { useI18n } from "@/components/I18nProvider";
 
 export type ProductGalleryItem = {
   type: "image" | "video";
@@ -12,6 +13,7 @@ export type ProductGalleryItem = {
 };
 
 export function ProductGallery({ items, productName }: { items: ProductGalleryItem[]; productName: string }) {
+  const { t } = useI18n();
   const [activeIndex, setActiveIndex] = useState(0);
   const touchStartX = useRef<number | null>(null);
   const activeItem = items[activeIndex];
@@ -54,9 +56,7 @@ export function ProductGallery({ items, productName }: { items: ProductGalleryIt
       }}
     >
       {activeItem.type === "video"
-        ? <video key={activeItem.src} className="product-gallery-video" controls playsInline preload="metadata" src={activeItem.src}>
-            Your browser does not support product video.
-          </video>
+        ? <video key={activeItem.src} className="product-gallery-video" controls playsInline preload="metadata" src={activeItem.src}>{t("Your browser does not support product video.")}</video>
         : <SafeImage
             key={activeItem.src}
             className="product-gallery-image"
@@ -66,11 +66,11 @@ export function ProductGallery({ items, productName }: { items: ProductGalleryIt
             sizes="(max-width: 700px) 100vw, 55vw"
           />}
       {items.length > 1 && <>
-        <button className="product-gallery-arrow product-gallery-previous" type="button" onClick={showPrevious} aria-label="Previous product media"><ChevronLeft size={22} /></button>
-        <button className="product-gallery-arrow product-gallery-next" type="button" onClick={showNext} aria-label="Next product media"><ChevronRight size={22} /></button>
+        <button className="product-gallery-arrow product-gallery-previous" type="button" onClick={showPrevious} aria-label={t("Previous product media")}><ChevronLeft size={22} /></button>
+        <button className="product-gallery-arrow product-gallery-next" type="button" onClick={showNext} aria-label={t("Next product media")}><ChevronRight size={22} /></button>
       </>}
     </div>
-    {items.length > 1 && <div className="product-media-thumbnails" aria-label="Choose product media">
+    {items.length > 1 && <div className="product-media-thumbnails" aria-label={t("Choose product media")}>
       {items.map((item, index) => <button
         className={`product-media-thumbnail${index === activeIndex ? " is-active" : ""}`}
         key={`${item.type}-${index}-${item.src}`}
@@ -80,7 +80,7 @@ export function ProductGallery({ items, productName }: { items: ProductGalleryIt
         onClick={() => setActiveIndex(index)}
       >
         {item.type === "video"
-          ? <span className="product-video-thumbnail"><Play size={22} fill="currentColor" /><span>Video</span></span>
+          ? <span className="product-video-thumbnail"><Play size={22} fill="currentColor" /><span>{t("Video")}</span></span>
           : <SafeImage src={item.src} alt="" fill sizes="120px" />}
       </button>)}
     </div>}

@@ -3,8 +3,10 @@
 import { useMemo, useState } from "react";
 import { ProductCard } from "@/components/ProductCard";
 import { categories, type Product } from "@/lib/catalog";
+import { useI18n } from "@/components/I18nProvider";
 
 export function SearchCatalog({ initialQuery = "", initialCategory = "", products }: { initialQuery?: string; initialCategory?: string; products: Product[] }) {
+  const { t } = useI18n();
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(() => categories.find((item) => item.slug === initialCategory)?.name ?? "All");
 
@@ -19,17 +21,17 @@ export function SearchCatalog({ initialQuery = "", initialCategory = "", product
   return (
     <>
       <div className="form-field" style={{ maxWidth: 430 }}>
-        <label htmlFor="catalog-search">Search the Bazaar</label>
-        <input id="catalog-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Try artisan, silk, or home..." />
+        <label htmlFor="catalog-search">{t("Search the Bazaar")}</label>
+        <input id="catalog-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Try artisan, silk, or home...")} />
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "15px 0 23px" }}>
         {["All", ...categories.map((item) => item.name)].map((item) => (
           <button key={item} className={category === item ? "button-primary" : "button-light"} style={{ padding: "9px 13px", fontSize: 10 }} onClick={() => setCategory(item)}>{item}</button>
         ))}
       </div>
-      <p className="subpage-lead" style={{ marginBottom: 17 }}>{visible.length} finds to explore</p>
+      <p className="subpage-lead" style={{ marginBottom: 17 }}>{t.num(visible.length)}{" "}{t("finds to explore")}</p>
       <div className="product-grid">
-        {visible.length ? visible.map((product) => <ProductCard key={product.id} product={product} />) : <div className="empty-state">No finds match that search yet. Try another word or category.</div>}
+        {visible.length ? visible.map((product) => <ProductCard key={product.id} product={product} />) : <div className="empty-state">{t("No finds match that search yet. Try another word or category.")}</div>}
       </div>
     </>
   );

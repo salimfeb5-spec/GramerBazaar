@@ -2,10 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useI18n } from "@/components/I18nProvider";
 
 type Values = { firstName: string; lastName: string; phone: string; addressLine: string; addressLine2: string; city: string; state: string; postalCode: string };
 
 export function AccountEditForm({ id, initial }: { id: string; initial: Values }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -22,7 +24,7 @@ export function AccountEditForm({ id, initial }: { id: string; initial: Values }
       const value = String(data.get(key) ?? "").trim();
       if (value !== initial[key]) body[key] = value;
     }
-    if (!Object.keys(body).length) { setBusy(false); setMessage("No changes."); return; }
+    if (!Object.keys(body).length) { setBusy(false); setMessage(t("No changes.")); return; }
     try {
       const response = await fetch(`/api/admin/database/accounts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const result = await response.json() as { error?: string; message?: string };
@@ -37,10 +39,10 @@ export function AccountEditForm({ id, initial }: { id: string; initial: Values }
   }
 
   const field = (name: keyof Values, label: string, extra: { maxLength?: number; pattern?: string } = {}) =>
-    <label>{label}<input name={name} defaultValue={initial[name]} {...extra} /></label>;
+    <label>{t(label)}<input name={name} defaultValue={initial[name]} {...extra} /></label>;
 
   return <form id="edit" className="profile-form account-edit" onSubmit={submit}>
-    <h2>Edit profile</h2>
+    <h2>{t("Edit profile")}</h2>
     {field("firstName", "First name", { maxLength: 60 })}
     {field("lastName", "Last name", { maxLength: 60 })}
     {field("phone", "Phone", { maxLength: 30 })}
@@ -49,9 +51,9 @@ export function AccountEditForm({ id, initial }: { id: string; initial: Values }
     {field("city", "City", { maxLength: 80 })}
     {field("state", "State", { maxLength: 40 })}
     {field("postalCode", "ZIP code", { maxLength: 10, pattern: "\\d{5}(-\\d{4})?" })}
-    <small>Email is the login identity and is not editable here.</small>
-    {error && <p role="alert" className="form-error">{error}</p>}
-    {message && <p role="status">{message}</p>}
-    <button className="button-primary" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
+    <small>{t("Email is the login identity and is not editable here.")}</small>
+    {error && <p role="alert" className="form-error">{t(error)}</p>}
+    {message && <p role="status">{t(message)}</p>}
+    <button className="button-primary" disabled={busy}>{busy ? t("Saving…") : t("Save changes")}</button>
   </form>;
 }

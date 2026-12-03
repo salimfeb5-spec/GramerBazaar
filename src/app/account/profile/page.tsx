@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { FacebookAccountSettings } from "@/components/FacebookAccountSettings";
 import { EmailRequestForm } from "@/components/EmailRequestForm";
 import { MARKET_COUNTRY } from "@/lib/market";
+import { getT } from "@/lib/i18n/server";
 
 export default async function CustomerProfilePage() {
+  const t = await getT();
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/account/profile");
   if (session.user.role === "VENDOR") redirect("/vendor/profile");
@@ -54,8 +56,8 @@ export default async function CustomerProfilePage() {
     country: address?.country ?? account.registrationCountry ?? MARKET_COUNTRY
   };
   return <main className="subpage">
-    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Your account</span>
-    <h1>Profile settings</h1>
+    <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Your account")}</span>
+    <h1>{t("Profile settings")}</h1>
     <ProfileForm profile={profile} />
     {!account.emailVerified && account.email && <EmailRequestForm mode="verification" initialEmail={account.email} />}
     <FacebookAccountSettings userId={session.user.id} returnTo="/account/profile" />

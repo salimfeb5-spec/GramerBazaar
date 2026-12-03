@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supportStatuses, statusLabel } from "@/lib/support-categories";
+import { useI18n } from "@/components/I18nProvider";
 
 export function AdminSupportStatus({ ticketId, status }: { ticketId: string; status: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -25,9 +27,9 @@ export function AdminSupportStatus({ ticketId, status }: { ticketId: string; sta
   }
 
   return <div className="support-filters">
-    <label>Status<select value={status} disabled={busy} onChange={(event) => void update(event.target.value)}>{supportStatuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}</select></label>
-    <button className="button-outline" type="button" disabled={busy || status === "RESOLVED"} onClick={() => void update("RESOLVED")}>Mark resolved</button>
-    <button className="button-outline" type="button" disabled={busy || status === "CLOSED"} onClick={() => { if (window.confirm("Close this ticket?")) void update("CLOSED"); }}>Close ticket</button>
-    {error && <span role="alert" className="field-error">{error}</span>}
+    <label>{t("Status")}<select value={status} disabled={busy} onChange={(event) => void update(event.target.value)}>{supportStatuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}</select></label>
+    <button className="button-outline" type="button" disabled={busy || status === "RESOLVED"} onClick={() => void update("RESOLVED")}>{t("Mark resolved")}</button>
+    <button className="button-outline" type="button" disabled={busy || status === "CLOSED"} onClick={() => { if (window.confirm(t("Close this ticket?"))) void update("CLOSED"); }}>{t("Close ticket")}</button>
+    {error && <span role="alert" className="field-error">{t(error)}</span>}
   </div>;
 }

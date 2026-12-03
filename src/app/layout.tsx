@@ -5,15 +5,24 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
 import { absoluteUrl, defaultOgImage, homeDescription, homeTitle, organizationLogo, siteName, siteUrl } from "@/lib/seo";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Hind_Siliguri, Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { MobileNav } from "@/components/MobileNav";
 import { MARKET_COUNTRY_NAME, MARKET_LOCALE, MARKET_OG_LOCALE } from "@/lib/market";
+import { I18nProvider } from "@/components/I18nProvider";
+import { getLocale } from "@/lib/i18n/server";
+import { LOCALE_TAGS } from "@/lib/i18n/config";
 import "./globals.css";
+import { localizeMetadata } from "@/lib/seo";
+import { createTranslator } from "@/lib/i18n/translate";
 
 const bodyFont = Inter({ subsets: ["latin"], variable: "--font-body", weight: ["400", "500", "600", "700"], display: "swap" });
+// Bengali script font (Inter and Plus Jakarta Sans have no Bengali glyphs).
+const bengaliFont = Hind_Siliguri({ subsets: ["bengali", "latin"], variable: "--font-bengali", weight: ["400", "500", "600", "700"], display: "swap" });
 const headingFont = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-heading", weight: ["500", "600", "700", "800"], display: "swap" });
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return localizeMetadata({
   metadataBase: new URL(siteUrl()),
   title: {
     default: homeTitle,
@@ -47,7 +56,8 @@ export const metadata: Metadata = {
     description: homeDescription,
     images: [defaultOgImage]
   }
-};
+}, createTranslator(locale), locale);
+}
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
 
@@ -73,13 +83,14 @@ const siteSchema = [
     potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${absoluteUrl("/search")}?q={search_term_string}` }, "query-input": "required name=search_term_string" }
   }
 ];
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getLocale();
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${bodyFont.variable} ${headingFont.variable}`} suppressHydrationWarning>
+    <html lang={LOCALE_TAGS[locale]} data-scroll-behavior="smooth" className={`${bodyFont.variable} ${headingFont.variable} ${bengaliFont.variable}`} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.dataset.theme=localStorage.getItem('gramerbazaar-theme')==='dark'?'dark':'light'}catch(e){console.error('Could not restore theme',e)}" }} />
         <JsonLd data={siteSchema} />
-        <Providers><Header />{children}<Assistant /><Footer /><MobileNav /></Providers>
+        <I18nProvider initialLocale={locale}><Providers><Header />{children}<Assistant /><Footer /><MobileNav /></Providers></I18nProvider>
       </body>
     </html>
   );

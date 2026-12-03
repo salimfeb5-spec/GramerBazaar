@@ -1,10 +1,12 @@
+import { getT } from "@/lib/i18n/server";
 /**
  * Small server-rendered single-series bar chart (one measure per chart, one hue, no dual axis).
  * Hover: native SVG <title> tooltip per bar. The same numbers are listed in a table beside it.
  */
 type Point = { label: string; value: number };
 
-export function BarChart({ title, points, format = (value: number) => String(value), color = "#2a78d6" }: { title: string; points: Point[]; format?: (value: number) => string; color?: string }) {
+export async function BarChart({ title, points, format = (value: number) => String(value), color = "#2a78d6" }: { title: string; points: Point[]; format?: (value: number) => string; color?: string }) {
+  const t = await getT();
   const width = 640;
   const height = 180;
   const padding = { top: 12, right: 8, bottom: 26, left: 40 };
@@ -17,7 +19,7 @@ export function BarChart({ title, points, format = (value: number) => String(val
   const ticks = [0, max / 2, max];
   const total = points.reduce((sum, point) => sum + point.value, 0);
   return <figure className="portal-card" style={{ margin: 0 }}>
-    <figcaption style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><strong>{title}</strong><span style={{ color: "#5d6a62" }}>Total {format(total)}</span></figcaption>
+    <figcaption style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><strong>{t(title)}</strong><span style={{ color: "#5d6a62" }}>{t("Total")}{" "}{format(total)}</span></figcaption>
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title}: ${points.map((point) => `${point.label} ${format(point.value)}`).join(", ")}`} style={{ width: "100%", height: "auto", display: "block" }}>
       {ticks.map((tick) => {
         const y = padding.top + plotHeight - (tick / max) * plotHeight;

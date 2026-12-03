@@ -3,6 +3,7 @@
 import { Link2, Mail, Share2 } from "lucide-react";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { FaFacebook, FaFacebookMessenger, FaLinkedin, FaPinterest, FaWhatsapp, FaXTwitter } from "react-icons/fa6";
+import { useI18n } from "@/components/I18nProvider";
 
 type ProductShareProps = {
   productName: string;
@@ -15,22 +16,23 @@ type ProductShareProps = {
 type ShareLink = { label: string; icon: ReactNode; href: string; external?: boolean };
 
 export function ProductShare({ productName, url, price, description, image }: ProductShareProps) {
+  const { t } = useI18n();
   const [message, setMessage] = useState("");
   const canNativeShare = useSyncExternalStore(() => () => {}, () => "share" in navigator, () => false);
 
   const shareText = `${[productName, price].filter(Boolean).join(" - ")} on GramerBazaar`;
   const shortDescription = description ? description.replace(/\s+/g, " ").slice(0, 160) : "";
   const u = encodeURIComponent(url);
-  const t = encodeURIComponent(shareText);
+  const shareTextParam = encodeURIComponent(shareText);
   const messengerAppId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID;
 
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(url);
-      setMessage("Link copied successfully");
+      setMessage(t("Link copied successfully"));
       return true;
     } catch {
-      setMessage("We could not copy the link. Please copy the product URL from your browser.");
+      setMessage(t("We could not copy the link. Please copy the product URL from your browser."));
       return false;
     }
   }
@@ -40,7 +42,7 @@ export function ProductShare({ productName, url, price, description, image }: Pr
     try {
       await navigator.share({ title: productName, text: [shareText, shortDescription].filter(Boolean).join(". "), url });
     } catch (error) {
-      if (!(error instanceof Error && error.name === "AbortError")) setMessage("Sharing could not be opened. Please choose a share option.");
+      if (!(error instanceof Error && error.name === "AbortError")) setMessage(t("Sharing could not be opened. Please choose a share option."));
     }
   }
 
@@ -50,29 +52,29 @@ export function ProductShare({ productName, url, price, description, image }: Pr
     } else if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
       window.location.href = `fb-messenger://share/?link=${u}`;
     } else if (await copyLink()) {
-      setMessage("Link copied. Paste it into Messenger to share.");
+      setMessage(t("Link copied. Paste it into Messenger to share."));
     }
   }
 
   const links: ShareLink[] = [
-    { label: "Facebook", icon: <FaFacebook size={20} color="#1877F2" aria-hidden="true" />, href: `https://www.facebook.com/sharer/sharer.php?u=${u}&quote=${t}`, external: true },
-    { label: "X (Twitter)", icon: <FaXTwitter size={19} color="#111111" aria-hidden="true" />, href: `https://twitter.com/intent/tweet?url=${u}&text=${t}`, external: true },
-    { label: "WhatsApp", icon: <FaWhatsapp size={21} color="#25D366" aria-hidden="true" />, href: `https://wa.me/?text=${t}%20${u}`, external: true },
-    { label: "Pinterest", icon: <FaPinterest size={21} color="#E60023" aria-hidden="true" />, href: `https://www.pinterest.com/pin/create/button/?url=${u}&description=${t}${image ? `&media=${encodeURIComponent(image)}` : ""}`, external: true },
+    { label: "Facebook", icon: <FaFacebook size={20} color="#1877F2" aria-hidden="true" />, href: `https://www.facebook.com/sharer/sharer.php?u=${u}&quote=${shareTextParam}`, external: true },
+    { label: "X (Twitter)", icon: <FaXTwitter size={19} color="#111111" aria-hidden="true" />, href: `https://twitter.com/intent/tweet?url=${u}&text=${shareTextParam}`, external: true },
+    { label: "WhatsApp", icon: <FaWhatsapp size={21} color="#25D366" aria-hidden="true" />, href: `https://wa.me/?text=${shareTextParam}%20${u}`, external: true },
+    { label: "Pinterest", icon: <FaPinterest size={21} color="#E60023" aria-hidden="true" />, href: `https://www.pinterest.com/pin/create/button/?url=${u}&description=${shareTextParam}${image ? `&media=${encodeURIComponent(image)}` : ""}`, external: true },
     { label: "LinkedIn", icon: <FaLinkedin size={20} color="#0A66C2" aria-hidden="true" />, href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}`, external: true },
     { label: "Email", icon: <Mail size={20} color="#475569" aria-hidden="true" />, href: `mailto:?subject=${encodeURIComponent(`${productName} on GramerBazaar`)}&body=${encodeURIComponent([shareText, shortDescription, url].filter(Boolean).join("\n"))}` }
   ];
-  const anchor = (item: ShareLink) => <a key={item.label} className="share-icon" href={item.href} {...(item.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} aria-label={item.label === "Email" ? "Share by email" : `Share on ${item.label}`} title={item.label}>{item.icon}</a>;
+  const anchor = (item: ShareLink) => <a key={item.label} className="share-icon" href={item.href} {...(item.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} aria-label={item.label === "Email" ? t("Share by email") : `Share on ${item.label}`} title={item.label}>{item.icon}</a>;
 
   return <div className="product-share">
-    <div className="share-icons" role="group" aria-label="Share this product">
-      <span className="share-label"><Share2 size={15} aria-hidden="true" /> Share</span>
+    <div className="share-icons" role="group" aria-label={t("Share this product")}>
+      <span className="share-label"><Share2 size={15} aria-hidden="true" />{" "}{t("Share")}</span>
       {links.slice(0, 3).map(anchor)}
-      <button className="share-icon" type="button" onClick={messenger} aria-label="Share on Messenger" title="Messenger"><FaFacebookMessenger size={20} color="#0A7CFF" aria-hidden="true" /></button>
+      <button className="share-icon" type="button" onClick={messenger} aria-label={t("Share on Messenger")} title={t("Messenger")}><FaFacebookMessenger size={20} color="#0A7CFF" aria-hidden="true" /></button>
       {links.slice(3).map(anchor)}
-      <button className="share-icon" type="button" onClick={copyLink} aria-label="Copy link" title="Copy link"><Link2 size={20} color="#475569" aria-hidden="true" /></button>
-      {canNativeShare && <button className="share-icon share-native" type="button" onClick={nativeShare} aria-label="Share using your device" title="More options"><Share2 size={19} color="#475569" aria-hidden="true" /></button>}
+      <button className="share-icon" type="button" onClick={copyLink} aria-label={t("Copy link")} title={t("Copy link")}><Link2 size={20} color="#475569" aria-hidden="true" /></button>
+      {canNativeShare && <button className="share-icon share-native" type="button" onClick={nativeShare} aria-label={t("Share using your device")} title={t("More options")}><Share2 size={19} color="#475569" aria-hidden="true" /></button>}
     </div>
-    {message && <p className="product-share-message" role="status" aria-live="polite">{message}</p>}
+    {message && <p className="product-share-message" role="status" aria-live="polite">{t(message)}</p>}
   </div>;
 }

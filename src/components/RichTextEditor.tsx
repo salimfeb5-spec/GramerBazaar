@@ -6,6 +6,7 @@ import {
   Pilcrow, Redo2, RemoveFormatting, Rows3, Table, Trash2, Underline, Undo2
 } from "lucide-react";
 import { escapeText, looksLikeHtml, plainTextToHtml } from "@/lib/rich-text-plain";
+import { useI18n } from "@/components/I18nProvider";
 
 /**
  * Rich-text editor for product descriptions. Writes HTML into a hidden form field (`name`).
@@ -102,6 +103,7 @@ type Props = {
 };
 
 export function RichTextEditor({ name, label, initialHtml = "", required = false, maxTextLength = 10000, error, disabled = false, hint, onChange, className = "field-grid-full" }: Props) {
+  const { t } = useI18n();
   const id = useId();
   const editor = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
@@ -304,51 +306,51 @@ export function RichTextEditor({ name, label, initialHtml = "", required = false
   const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : "", `${id}-count`].filter(Boolean).join(" ");
   const tooLong = textLength > maxTextLength;
   return <div className={`rich-editor ${className}`}>
-    <span className="rich-editor-label" id={`${id}-label`}>{label}{required ? " *" : ""}</span>
+    <span className="rich-editor-label" id={`${id}-label`}>{t(label)}{required ? " *" : ""}</span>
     {hint && <small id={`${id}-hint`} className="rich-editor-hint">{hint}</small>}
     <div className="rich-editor-frame" aria-disabled={disabled}>
       <div className="rich-editor-toolbar" role="toolbar" aria-label={`${label} formatting`} aria-controls={`${id}-content`}>
         <div className="rich-editor-group">
-          <ToolButton label="Paragraph" active={active.p} onClick={() => run("formatBlock", "<p>")}><Pilcrow size={17} /></ToolButton>
-          <ToolButton label="Heading" active={active.h2} onClick={() => run("formatBlock", "<h2>")}><Heading2 size={17} /></ToolButton>
-          <ToolButton label="Subheading" active={active.h3} onClick={() => run("formatBlock", "<h3>")}><Heading3 size={17} /></ToolButton>
+          <ToolButton label={t("Paragraph")} active={active.p} onClick={() => run("formatBlock", "<p>")}><Pilcrow size={17} /></ToolButton>
+          <ToolButton label={t("Heading")} active={active.h2} onClick={() => run("formatBlock", "<h2>")}><Heading2 size={17} /></ToolButton>
+          <ToolButton label={t("Subheading")} active={active.h3} onClick={() => run("formatBlock", "<h3>")}><Heading3 size={17} /></ToolButton>
         </div>
         <div className="rich-editor-group">
-          <ToolButton label="Bold" active={active.bold} onClick={() => run("bold")}><Bold size={17} /></ToolButton>
-          <ToolButton label="Italic" active={active.italic} onClick={() => run("italic")}><Italic size={17} /></ToolButton>
-          <ToolButton label="Underline" active={active.underline} onClick={() => run("underline")}><Underline size={17} /></ToolButton>
+          <ToolButton label={t("Bold")} active={active.bold} onClick={() => run("bold")}><Bold size={17} /></ToolButton>
+          <ToolButton label={t("Italic")} active={active.italic} onClick={() => run("italic")}><Italic size={17} /></ToolButton>
+          <ToolButton label={t("Underline")} active={active.underline} onClick={() => run("underline")}><Underline size={17} /></ToolButton>
         </div>
         <div className="rich-editor-group">
-          <ToolButton label="Bulleted list" active={active.ul} onClick={() => run("insertUnorderedList")}><List size={17} /></ToolButton>
-          <ToolButton label="Numbered list" active={active.ol} onClick={() => run("insertOrderedList")}><ListOrdered size={17} /></ToolButton>
+          <ToolButton label={t("Bulleted list")} active={active.ul} onClick={() => run("insertUnorderedList")}><List size={17} /></ToolButton>
+          <ToolButton label={t("Numbered list")} active={active.ol} onClick={() => run("insertOrderedList")}><ListOrdered size={17} /></ToolButton>
         </div>
         <div className="rich-editor-group">
-          <ToolButton label="Align left" active={active.left} onClick={() => run("justifyLeft")}><AlignLeft size={17} /></ToolButton>
-          <ToolButton label="Align center" active={active.center} onClick={() => run("justifyCenter")}><AlignCenter size={17} /></ToolButton>
-          <ToolButton label="Align right" active={active.right} onClick={() => run("justifyRight")}><AlignRight size={17} /></ToolButton>
-          <ToolButton label="Justify" active={active.justify} onClick={() => run("justifyFull")}><AlignJustify size={17} /></ToolButton>
+          <ToolButton label={t("Align left")} active={active.left} onClick={() => run("justifyLeft")}><AlignLeft size={17} /></ToolButton>
+          <ToolButton label={t("Align center")} active={active.center} onClick={() => run("justifyCenter")}><AlignCenter size={17} /></ToolButton>
+          <ToolButton label={t("Align right")} active={active.right} onClick={() => run("justifyRight")}><AlignRight size={17} /></ToolButton>
+          <ToolButton label={t("Justify")} active={active.justify} onClick={() => run("justifyFull")}><AlignJustify size={17} /></ToolButton>
         </div>
         <div className="rich-editor-group">
-          <ToolButton label="Insert table" active={tableOpen} onClick={() => setTableOpen((open) => !open)}><Table size={17} /></ToolButton>
+          <ToolButton label={t("Insert table")} active={tableOpen} onClick={() => setTableOpen((open) => !open)}><Table size={17} /></ToolButton>
           {inTable && <>
-            <ToolButton label="Add row below" onClick={addRow}><Rows3 size={17} /></ToolButton>
-            <ToolButton label="Add column right" onClick={addColumn}><Columns3 size={17} /></ToolButton>
-            <ToolButton label="Delete row" onClick={deleteRow}><span className="rich-editor-text-icon">−R</span></ToolButton>
-            <ToolButton label="Delete column" onClick={deleteColumn}><span className="rich-editor-text-icon">−C</span></ToolButton>
-            <ToolButton label="Delete table" onClick={deleteTable}><Trash2 size={17} /></ToolButton>
+            <ToolButton label={t("Add row below")} onClick={addRow}><Rows3 size={17} /></ToolButton>
+            <ToolButton label={t("Add column right")} onClick={addColumn}><Columns3 size={17} /></ToolButton>
+            <ToolButton label={t("Delete row")} onClick={deleteRow}><span className="rich-editor-text-icon">−R</span></ToolButton>
+            <ToolButton label={t("Delete column")} onClick={deleteColumn}><span className="rich-editor-text-icon">−C</span></ToolButton>
+            <ToolButton label={t("Delete table")} onClick={deleteTable}><Trash2 size={17} /></ToolButton>
           </>}
         </div>
         <div className="rich-editor-group">
-          <ToolButton label="Clear formatting" onClick={() => { run("removeFormat"); run("formatBlock", "<p>"); }}><RemoveFormatting size={17} /></ToolButton>
-          <ToolButton label="Undo" onClick={() => run("undo")}><Undo2 size={17} /></ToolButton>
-          <ToolButton label="Redo" onClick={() => run("redo")}><Redo2 size={17} /></ToolButton>
+          <ToolButton label={t("Clear formatting")} onClick={() => { run("removeFormat"); run("formatBlock", "<p>"); }}><RemoveFormatting size={17} /></ToolButton>
+          <ToolButton label={t("Undo")} onClick={() => run("undo")}><Undo2 size={17} /></ToolButton>
+          <ToolButton label={t("Redo")} onClick={() => run("redo")}><Redo2 size={17} /></ToolButton>
         </div>
       </div>
-      {tableOpen && <div className="rich-editor-table-picker" role="group" aria-label="Insert table">
-        <label>Rows <input type="number" min={1} max={30} value={tableRows} onChange={(event) => setTableRows(Number(event.target.value) || 1)} /></label>
-        <label>Columns <input type="number" min={1} max={10} value={tableColumns} onChange={(event) => setTableColumns(Number(event.target.value) || 1)} /></label>
-        <button type="button" className="button-primary" onMouseDown={(event) => event.preventDefault()} onClick={insertTable}>Insert table</button>
-        <small>First row is the header. Paste from Excel, Google Sheets or Word to keep an existing table.</small>
+      {tableOpen && <div className="rich-editor-table-picker" role="group" aria-label={t("Insert table")}>
+        <label>{t("Rows")}{" "}<input type="number" min={1} max={30} value={tableRows} onChange={(event) => setTableRows(Number(event.target.value) || 1)} /></label>
+        <label>{t("Columns")}{" "}<input type="number" min={1} max={10} value={tableColumns} onChange={(event) => setTableColumns(Number(event.target.value) || 1)} /></label>
+        <button type="button" className="button-primary" onMouseDown={(event) => event.preventDefault()} onClick={insertTable}>{t("Insert table")}</button>
+        <small>{t("First row is the header. Paste from Excel, Google Sheets or Word to keep an existing table.")}</small>
       </div>}
       <div
         id={`${id}-content`}
@@ -371,7 +373,7 @@ export function RichTextEditor({ name, label, initialHtml = "", required = false
       />
     </div>
     <input type="hidden" name={name} value={html} />
-    <small id={`${id}-count`} className={`rich-editor-count${tooLong ? " is-over" : ""}`}>{textLength.toLocaleString()} / {maxTextLength.toLocaleString()} characters</small>
-    {error && <p id={`${id}-error`} role="alert" className="field-error-message">{error}</p>}
+    <small id={`${id}-count`} className={`rich-editor-count${tooLong ? " is-over" : ""}`}>{t.num(textLength)} / {t.num(maxTextLength)}{" "}{t("characters")}</small>
+    {error && <p id={`${id}-error`} role="alert" className="field-error-message">{t(error)}</p>}
   </div>;
 }
