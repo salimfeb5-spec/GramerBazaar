@@ -239,7 +239,7 @@ export const bn: Record<string, string> = {
   "Order number": "অর্ডার নম্বর",
   "Email used at checkout": "চেকআউটে ব্যবহৃত ইমেইল",
   "Profile": "প্রোফাইল",
-  "✅ Secure & Trusted | ✅ Cash on Delivery Across Bangladesh | ✅ Dhaka Delivery in 1–2 Days": "✅ নিরাপদ ও বিশ্বস্ত | ✅ সারা বাংলাদেশে ক্যাশ অন ডেলিভারি | ✅ ঢাকায় ১–২ দিনে ডেলিভারি",
+  "✅ Secure & Trusted | ✅ Cash on Delivery Across Bangladesh | ✅ Dhaka Delivery in 1–2 Days": "✅ নিরাপদ ও বিশ্বস্ত | ✅ সারা বাংলাদেশে ক্যাশ অন ডেলিভারি | ✅ দ্রুত ডেলিভারি সারা বাংলাদেশে",
   "Go back": "পেছনে যান",
   "Back": "পেছনে",
   "Open profile menu for {name}": "{name}-এর প্রোফাইল মেনু খুলুন",
