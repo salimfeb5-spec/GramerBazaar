@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "GramerBazaar",
+  "short_name": "GramerBazaar",
+  "description": "Bangladesh's online village marketplace. Shop local sellers with cash on delivery.",
+  "lang": "en-BD",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f9fc",
+  "theme_color": "#006a4e",
+  "categories": ["shopping"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

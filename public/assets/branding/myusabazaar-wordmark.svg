@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="430" height="120" viewBox="0 0 430 120" role="img" aria-labelledby="wordmark-title">
+  <title id="wordmark-title">myUSAbazaar</title>
+  <defs>
+    <linearGradient id="usa-gradient" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset=".48" stop-color="#00AEEF"/>
+      <stop offset="1" stop-color="#0077CC"/>
+    </linearGradient>
+    <filter id="usa-glow" x="-.12" y="-.18" width="1.24" height="1.42" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="blur"/>
+      <feFlood flood-color="#38BDF8" flood-opacity=".24" result="glow"/>
+      <feComposite in="glow" in2="blur" operator="in" result="soft-glow"/>
+      <feMerge>
+        <feMergeNode in="soft-glow"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <style>
+      .wordmark { font-family: Inter, "Avenir Next", "Segoe UI", sans-serif; }
+      .my { fill: #0b1f3a; font-size: 50px; font-weight: 500; letter-spacing: -2.2px; }
+      .usa { fill: url(#usa-gradient); font-size: 68px; font-weight: 800; letter-spacing: -4px; filter: url(#usa-glow); }
+      .bazaar { fill: #07599a; font-size: 50px; font-weight: 600; letter-spacing: -2.7px; }
+      @media (prefers-color-scheme: dark) {
+        .my { fill: #dbeafe; }
+        .bazaar { fill: #7dd3fc; }
+      }
+    </style>
+  </defs>
+  <text class="wordmark" x="12" y="82"><tspan class="my">my</tspan><tspan class="usa">USA</tspan><tspan class="bazaar">bazaar</tspan></text>
+</svg>

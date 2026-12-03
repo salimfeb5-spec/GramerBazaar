@@ -1,0 +1,70 @@
+{
+  "name": "gramerbazaar",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "node scripts/guard-database.mjs && prisma generate && next build",
+    "vercel-build": "node scripts/guard-database.mjs && prisma generate && node scripts/vercel-migrate.mjs && next build",
+    "start": "next start",
+    "guard:db": "node scripts/guard-database.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "node scripts/guard-database.mjs && prisma migrate dev",
+    "db:seed": "node --env-file=.env scripts/guard-database.mjs && node --env-file=.env --import tsx prisma/seed.ts",
+    "db:deploy": "node scripts/guard-database.mjs && prisma migrate deploy"
+  },
+  "dependencies": {
+    "@auth/prisma-adapter": "^2.7.4",
+    "@paypal/react-paypal-js": "^10.6.1",
+    "@prisma/client": "^6.19.3",
+    "@simplewebauthn/browser": "^9.0.1",
+    "@simplewebauthn/server": "^9.0.3",
+    "@simplewebauthn/types": "^9.0.1",
+    "bcryptjs": "^2.4.3",
+    "cloudinary": "^2.8.0",
+    "lucide-react": "^0.468.0",
+    "next": "^16.4.3",
+    "next-auth": "5.0.0-beta.32",
+    "nodemailer": "^8.0.11",
+    "openai": "^7.47.0",
+    "pdf-lib": "^1.17.1",
+    "pg": "^8.23.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-icons": "^5.7.0",
+    "sanitize-html": "^2.17.0",
+    "sharp": "^0.35.5",
+    "stripe": "^23.1.0",
+    "svix": "^1.99.1",
+    "web-push": "^3.6.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "@electric-sql/pglite-socket": "^0.2.19",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.10.5",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/sanitize-html": "^2.16.0",
+    "@types/web-push": "^3.6.4",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^10.14.0",
+    "eslint-config-next": "^16.4.3",
+    "postcss": "^8.4.49",
+    "prisma": "^6.19.3",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "overrides": {
+    "deepmerge-ts": "^8.0.2"
+  }
+}

@@ -1,0 +1,16 @@
+# Files the Vercel CLI must NOT upload (CLI deploys send the local folder, not a Git commit).
+# Secrets: production values come from Vercel Environment Variables only.
+.env
+.env.*
+!.env.example
+# Local snapshot of the project (never built or deployed)
+backup-before-migration
+# Local artifacts
+*.log
+*.tsbuildinfo
+coverage
+out
+.vercel
+test_checkout_logic.js
+test_live_data.js
+cleanup-pre-mobile.ps1

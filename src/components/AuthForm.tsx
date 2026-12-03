@@ -1,0 +1,172 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useState, useSyncExternalStore } from "react";
+import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
+import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
+import { useRouter } from "next/navigation";
+import { getSession, signIn } from "next-auth/react";
+import { PasswordField } from "@/components/PasswordField";
+import { AddressRegionFields } from "@/components/AddressRegionFields";
+import { isAdminRole } from "@/lib/admin-roles";
+
+class AuthFormError extends Error {}
+
+const subscribeNothing = () => () => undefined;
+
+const signInMessages: Record<string, string> = {
+  "invalid-credentials": "Invalid email or password",
+  "email-verification-required": "Email verification required",
+  "account-suspended": "Account suspended",
+  "vendor-pending-approval": "Account pending approval",
+  "authentication-unavailable": "Sign-in is unavailable because the database is not configured. Please contact support."
+};
+
+export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER" }: { mode: "login" | "register"; redirectTo?: string; accountType?: "CUSTOMER" | "AFFILIATE" }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmPasswordError, setConfirmPasswordError] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const isRegister = mode === "register";
+  const [rememberMe, setRememberMe] = useState(true);
+  const passkeySupported = useSyncExternalStore(subscribeNothing, () => browserSupportsWebAuthn(), () => false);
+
+  async function goToAccount() {
+    const session = await getSession();
+    if (!session?.user) throw new AuthFormError("Sign-in could not be completed. Please try again.");
+    const roleRedirect = isAdminRole(session.user.role)
+      ? "/admin"
+      : session.user.role === "VENDOR"
+        ? "/vendor"
+        : session.user.role === "AFFILIATE"
+          ? "/affiliate"
+          : "/account";
+    router.push(redirectTo === "/" ? roleRedirect : redirectTo);
+    router.refresh();
+  }
+
+  /** Face ID / Touch ID / fingerprint / Windows Hello sign-in (registered passkey). */
+  async function passkeySignIn() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/auth/passkey/options", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok || typeof body !== "object" || body === null || !("options" in body) || !("challengeId" in body)) {
+        throw new AuthFormError(typeof body === "object" && body !== null && "error" in body ? String(body.error) : "Biometric sign-in is unavailable. Use your email and password.");
+      }
+      const assertion = await startAuthentication(body.options as PublicKeyCredentialRequestOptionsJSON);
+      const result = await signIn("passkey", { challengeId: String(body.challengeId), response: JSON.stringify(assertion), rememberMe: String(rememberMe), redirect: false });
+      if (result?.error) throw new AuthFormError(result.code && signInMessages[result.code] && result.code !== "invalid-credentials" ? signInMessages[result.code] : "Face ID / fingerprint was not recognized for an account. Sign in with your email and password, then enable it in Settings → Security.");
+      await goToAccount();
+    } catch (caught) {
+      if (caught instanceof AuthFormError) setError(caught.message);
+      else {
+        const message = caught instanceof Error ? caught.message : "";
+        setError(/NotAllowedError|cancel|timed out/i.test(message) ? "Biometric sign-in was cancelled. You can sign in with your email and password." : "Biometric sign-in could not be completed. Use your email and password.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email")).trim().toLowerCase();
+    const enteredPassword = String(formData.get("password"));
+    if (isRegister && enteredPassword !== String(formData.get("confirmPassword"))) {
+      setConfirmPasswordError("Passwords do not match.");
+      setBusy(false);
+      return;
+    }
+    setConfirmPasswordError("");
+    try {
+      if (isRegister) {
+        const response = await fetch("/api/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: formData.get("name"), email, password: enteredPassword, confirmPassword: formData.get("confirmPassword"), callbackUrl: redirectTo, country: formData.get("country"), state: formData.get("state"), district: formData.get("district") || "", marketingEmailsEnabled: formData.has("marketingEmailsEnabled"), accountType })
+        });
+        const body: unknown = await response.json();
+        if (!response.ok) {
+          const message = typeof body === "object" && body !== null && "error" in body ? String(body.error) : "We could not create your account.";
+          throw new AuthFormError(message);
+        }
+        const verificationEmailSent = typeof body === "object" && body !== null && "verificationEmailSent" in body && body.verificationEmailSent === true;
+        const destination = verificationEmailSent ? "/verify-email?sent=1" : "/verify-email?sent=0";
+        router.push(destination);
+        router.refresh();
+        return;
+      }
+      const result = await signIn("credentials", { email, password: enteredPassword, rememberMe: String(rememberMe), redirect: false });
+      if (result?.error) {
+        if (result.error !== "CredentialsSignin") {
+          throw new AuthFormError("Sign-in could not be completed. Please try again.");
+        }
+        throw new AuthFormError(signInMessages[result.code ?? ""] ?? "Invalid email or password");
+      }
+      await goToAccount();
+    } catch (caught) {
+      if (caught instanceof AuthFormError) {
+        setError(caught.message);
+      } else {
+        console.error("Authentication form request failed.", caught);
+        setError(isRegister
+          ? "We could not complete registration. Please try again."
+          : "Sign-in could not be completed. Please try again.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function socialSignIn(provider: "google" | "facebook") {
+    setError("");
+    try {
+      await signIn(provider, { callbackUrl: redirectTo === "/" ? "/account" : redirectTo });
+    } catch (caught) {
+      console.error(`${provider} sign-in failed.`, caught);
+      setError(`${provider === "google" ? "Google" : "Facebook"} sign-in could not be completed. Please try email and password.`);
+    }
+  }
+
+  return <main className="subpage" style={{ paddingTop: 32 }}>
+    <div className="form-card">
+      <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>Your GramerBazaar account</span>
+      <h1>{isRegister && accountType === "AFFILIATE" ? "Create an affiliate account" : isRegister ? "Join the GramerBazaar" : "Welcome back"}</h1>
+      <p className="subpage-lead">{isRegister && accountType === "AFFILIATE" ? "Create affiliate links and track qualifying referrals. Approved earnings are paid through Stripe after you connect a payout account." : isRegister ? "Save your finds and keep track of every order." : "Sign in to your account."}</p>
+      <form onSubmit={submit}>
+        {error && <div role="alert" className="form-error">{error}</div>}
+        {isRegister && <div className="form-field"><label htmlFor="name">Your name</label><input id="name" name="name" required minLength={2} maxLength={80} autoComplete="name" /></div>}
+        {isRegister && <AddressRegionFields />}
+        {isRegister && <label><input type="checkbox" name="marketingEmailsEnabled" defaultChecked /> Send me marketing emails. I can unsubscribe or change my preferences at any time.</label>}
+        <div className="form-field"><label htmlFor="email">Email address</label><input id="email" name="email" type="email" required autoComplete="email" /></div>
+        <div className="form-field"><label htmlFor="password">Password</label><PasswordField id="password" name="password" required minLength={isRegister ? 10 : 1} autoComplete={isRegister ? "new-password" : "current-password"} value={isRegister ? password : undefined} onChange={(event) => setPassword(event.currentTarget.value)} />{isRegister && <small style={{ color: "#758078" }}>At least 10 characters, with uppercase, lowercase, and a number.</small>}</div>
+        {isRegister && <div className="form-field"><label htmlFor="confirmPassword">Confirm password</label><PasswordField id="confirmPassword" name="confirmPassword" required minLength={10} maxLength={128} autoComplete="new-password" value={confirmPassword} aria-invalid={Boolean(confirmPasswordError)} aria-describedby={confirmPasswordError ? "confirm-password-error" : undefined} onChange={(event) => { setConfirmPassword(event.currentTarget.value); setConfirmPasswordError(""); }} />{confirmPasswordError && <span id="confirm-password-error" className="field-error-message" role="alert">{confirmPasswordError}</span>}</div>}
+        {!isRegister && <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "4px 0 12px" }}>
+          <input type="checkbox" name="rememberMe" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /> Remember me
+          <small style={{ color: "#758078" }}>(stay signed in for 30 days on this device)</small>
+        </label>}
+        <button className="button-primary" style={{ width: "100%" }} disabled={busy}>{busy ? "One moment…" : isRegister ? "Create your account" : "Sign in"}</button>
+      </form>
+      {!isRegister && passkeySupported && <button type="button" className="button-outline" style={{ width: "100%", marginTop: 10 }} disabled={busy} onClick={() => void passkeySignIn()}>Sign in with Face ID / Fingerprint</button>}
+      {!(isRegister && accountType === "AFFILIATE") && <>
+        <div className="divider">or continue with</div>
+        <div className="social-buttons">
+          <button type="button" onClick={() => socialSignIn("google")}>Continue with Google</button>
+          <button type="button" onClick={() => socialSignIn("facebook")}>Continue with Facebook</button>
+        </div>
+      </>}
+      <p style={{ textAlign: "center", fontSize: 11, color: "#758078", margin: "18px 0 0" }}>
+        {isRegister ? "Already have an account? " : "New to the Bazaar? "}
+        <Link style={{ color: "var(--primary-dark)", fontWeight: 700 }} href={isRegister ? "/login" : "/register"}>{isRegister ? "Sign in" : "Create an account"}</Link>
+      </p>
+      {!isRegister && <p style={{ textAlign: "center", fontSize: 11, margin: "10px 0 0" }}><Link style={{ color: "var(--primary-dark)", fontWeight: 700 }} href="/forgot-password">Forgot password?</Link> · <Link style={{ color: "var(--primary-dark)", fontWeight: 700 }} href="/verify-email">Resend verification</Link></p>}
+    </div>
+  </main>;
+}
