@@ -11,7 +11,7 @@ const BENGALI_PLACES: Record<string, string> = {
   Bogura: "বগুড়া", Joypurhat: "জয়পুরহাট", Naogaon: "নওগাঁ", Natore: "নাটোর", Chapainawabganj: "চাঁপাইনবাবগঞ্জ", Pabna: "পাবনা", Sirajganj: "সিরাজগঞ্জ",
   Dinajpur: "দিনাজপুর", Gaibandha: "গাইবান্ধা", Kurigram: "কুড়িগ্রাম", Lalmonirhat: "লালমনিরহাট", Nilphamari: "নীলফামারী", Panchagarh: "পঞ্চগড়", Thakurgaon: "ঠাকুরগাঁও",
   Habiganj: "হবিগঞ্জ", Moulvibazar: "মৌলভীবাজার", Sunamganj: "সুনামগঞ্জ",
-  Bangladesh: "বাংলাদেশ"
+  Bangladesh: "বাংলাদেশ", India: "ভারত", Pakistan: "পাকিস্তান", "United States": "যুক্তরাষ্ট্র", Canada: "কানাডা", "United Kingdom": "যুক্তরাজ্য", Australia: "অস্ট্রেলিয়া"
 };
 
 export function placeLabel(name: string, locale: Locale) {

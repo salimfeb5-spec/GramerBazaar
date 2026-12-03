@@ -8,6 +8,7 @@ import { ArrowRight, Mic, MicOff, Search, Sparkles } from "lucide-react";
 import { categories, imageUrl, productPath, type Product } from "@/lib/catalog";
 import { formatCurrency } from "@/lib/currency";
 import { useI18n } from "@/components/I18nProvider";
+import { categoryLabel } from "@/lib/i18n/categories";
 
 type AiAnswer = { answer: string; products: Product[]; suggestions: string[]; categorySuggestions: string[]; available: boolean };
 type SpeechResultEvent = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
@@ -72,7 +73,7 @@ function errorMessage(value: unknown, fallback: string) {
 }
 
 export function MarketplaceSearch() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -93,8 +94,8 @@ export function MarketplaceSearch() {
   const matchingCategories = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return categories.slice(0, 4);
-    return categories.filter((category) => category.name.toLowerCase().includes(needle)).slice(0, 3);
-  }, [query]);
+    return categories.filter((category) => (category.name.toLowerCase().includes(needle) || categoryLabel(category.slug, category.name, locale).includes(needle))).slice(0, 3);
+  }, [query, locale]);
 
   useEffect(() => () => recognitionRef.current?.stop(), []);
 
@@ -134,7 +135,7 @@ export function MarketplaceSearch() {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [query]);
+  }, [query, locale]);
 
   useEffect(() => {
     const value = query.trim();
@@ -320,7 +321,7 @@ export function MarketplaceSearch() {
           {answer.suggestions.length > 0 && <div className="search-ai-suggestions"><div className="search-dropdown-heading">{t("Try one of these searches")}</div>{answer.suggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => void searchWithAi(suggestion)}>{suggestion}</button>)}</div>}
           {answer.categorySuggestions.length > 0 && <div className="search-categories">{answer.categorySuggestions.map((name) => {
             const category = categories.find((item) => item.name.toLowerCase() === name.toLowerCase());
-            return category ? <button type="button" key={category.slug} onClick={() => selectCategory(category.slug, category.name)}>{category.name}<ArrowRight size={13} /></button> : null;
+            return category ? <button type="button" key={category.slug} onClick={() => selectCategory(category.slug, category.name)}>{categoryLabel(category.slug, category.name, locale)}<ArrowRight size={13} /></button> : null;
           })}</div>}
         </> : <>
           <div className="search-dropdown-heading">{query.trim() ? t("Quick matches") : t("A little inspiration")}</div>
@@ -330,7 +331,7 @@ export function MarketplaceSearch() {
             <span className="suggestion-copy"><strong>{product.name}</strong><small>{product.category}</small></span>
             <strong className="suggestion-price">{t.money(product.price)}</strong>
           </button>)}</div>}
-          {!query.trim() && <div className="search-categories">{matchingCategories.map((category) => <button type="button" key={category.slug} onClick={() => selectCategory(category.slug, category.name)}>{category.name}<ArrowRight size={13} /></button>)}</div>}
+          {!query.trim() && <div className="search-categories">{matchingCategories.map((category) => <button type="button" key={category.slug} onClick={() => selectCategory(category.slug, category.name)}>{categoryLabel(category.slug, category.name, locale)}<ArrowRight size={13} /></button>)}</div>}
           {query.trim().length >= 2 && suggestions.length === 0 && !suggestionError && <p className="search-empty">{t("No quick matches yet. Search all products or ask AI for ideas.")}</p>}
           {query.trim() && <button className="search-all-results" type="button" onClick={() => searchProducts()}>{t("Search all products for “")}{query.trim()}” <ArrowRight size={14} /></button>}
           {aiMode && query.trim().length >= 5 && smartSuggestions.length > 0 && <div className="search-ai-suggestions"><div className="search-dropdown-heading"><Sparkles size={13} />{" "}{t("Smart suggestions")}</div>{smartSuggestions.map((suggestion) => <button type="button" key={suggestion} onClick={() => void searchWithAi(suggestion)}>{suggestion}</button>)}</div>}

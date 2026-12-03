@@ -80,7 +80,11 @@ export function breadcrumbLd(items: { name: string; path: string }[]) {
  * the Open Graph locale.
  */
 export function localizeMetadata(metadata: Metadata, t: (text: string) => string, locale: "bn" | "en"): Metadata {
-  const tr = (value: string) => value.split(/( \| | — )/).map((part) => (part === " | " || part === " — " ? part : t(part))).join("");
+  const tr = (value: string) => {
+    const whole = t(value);
+    if (whole !== value || locale === "en") return whole;
+    return value.split(/( \| | — )/).map((part) => (part === " | " || part === " — " ? part : t(part))).join("");
+  };
   const visit = (value: unknown, key = ""): unknown => {
     if (typeof value === "string") return ["title", "description", "default", "absolute", "template", "alt"].includes(key) ? tr(value) : value;
     if (Array.isArray(value)) return value.map((item) => visit(item, key === "images" ? "" : key));

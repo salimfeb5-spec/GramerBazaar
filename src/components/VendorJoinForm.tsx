@@ -11,6 +11,8 @@ import { calculateProductPricing } from "@/lib/product-pricing";
 import { MARKET_COUNTRY } from "@/lib/market";
 import { formatCurrency } from "@/lib/currency";
 import { useI18n } from "@/components/I18nProvider";
+import { placeLabel } from "@/lib/i18n/places";
+import { categoryNameLabel } from "@/lib/i18n/categories";
 
 export type JoinCategory = { id: string; name: string };
 export type JoinViewer = { kind: "guest" } | { kind: "customer"; name: string; email: string };
@@ -51,7 +53,7 @@ async function shrinkPhoto(file: File, maxSide = 1800, quality = 0.86): Promise<
 }
 
 function Field({ id, label, error, hint, children, optional }: { id: string; label: string; error?: string; hint?: string; optional?: boolean; children: React.ReactNode }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return <div className={`join-field${error ? " has-error" : ""}`}>
     <label htmlFor={id}>{t(label)}{optional && <small>{" "}{t("(optional)")}</small>}</label>
     {children}
@@ -61,7 +63,7 @@ function Field({ id, label, error, hint, children, optional }: { id: string; lab
 }
 
 export function VendorJoinForm({ categories, viewer, commissionRate, oauth }: { categories: JoinCategory[]; viewer: JoinViewer; commissionRate: number; oauth: { google: boolean; facebook: boolean } }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const { update: updateSession } = useSession();
   const formRef = useRef<HTMLFormElement>(null);
@@ -280,17 +282,17 @@ export function VendorJoinForm({ categories, viewer, commissionRate, oauth }: { 
             <Field id="state" label={t("State")} error={errors.state}><input id="state" name="state" autoComplete="address-level1" required maxLength={100} aria-invalid={Boolean(errors.state)} /></Field>
             <Field id="postalCode" label={t("ZIP code")} error={errors.postalCode}><input id="postalCode" name="postalCode" autoComplete="postal-code" inputMode="numeric" required maxLength={20} aria-invalid={Boolean(errors.postalCode)} /></Field>
           </div>
-          <Field id="countryCode" label={t("Country")} error={errors.countryCode}><select id="countryCode" name="countryCode" defaultValue={MARKET_COUNTRY} autoComplete="country">{countries.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></Field>
+          <Field id="countryCode" label={t("Country")} error={errors.countryCode}><select id="countryCode" name="countryCode" defaultValue={MARKET_COUNTRY} autoComplete="country">{countries.map(([code, name]) => <option key={code} value={code}>{placeLabel(name, locale)}</option>)}</select></Field>
         </fieldset>
       </section>
 
       <section className="join-card" aria-labelledby="join-product-heading">
         <h2 id="join-product-heading"><span className="join-step" aria-hidden="true">2</span>{" "}{t("Your first product")}</h2>
         <Field id="name" label={t("Product name")} error={errors.name}><input id="name" name="name" required minLength={3} maxLength={120} aria-invalid={Boolean(errors.name)} aria-describedby={describe("name")} placeholder={t("e.g. Handwoven Jute Tote Bag")} /></Field>
-        <Field id="categoryId" label={t("Category")} error={errors.categoryId}><select id="categoryId" name="categoryId" required defaultValue="" aria-invalid={Boolean(errors.categoryId)}><option value="" disabled>{t("Choose a category")}</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
+        <Field id="categoryId" label={t("Category")} error={errors.categoryId}><select id="categoryId" name="categoryId" required defaultValue="" aria-invalid={Boolean(errors.categoryId)}><option value="" disabled>{t("Choose a category")}</option>{categories.map((category) => <option key={category.id} value={category.id}>{categoryNameLabel(category.name, locale)}</option>)}</select></Field>
         {initialDescription !== null && <RichTextEditor name="description" label={t("Product description")} required className="join-field join-description" initialHtml={initialDescription} maxTextLength={10000} error={errors.description} hint={t("What is it, what is it made of, sizes, what's included. Lists and tables are supported.")} onChange={() => setErrors((current) => current.description ? { ...current, description: undefined } : current)} />}
         <div className="join-two">
-          <Field id="vendorPrice" label={t("Price (৳ BDT)")} error={errors.vendorPrice} hint={listing ? `You receive ${t.money(Number(Number(price)))}. Customers pay ${t.money(Number(listing))}${shippingIncluded ? " with free shipping" : " + shipping"}.` : "The amount you receive per item."}>
+          <Field id="vendorPrice" label={t("Price (৳ BDT)")} error={errors.vendorPrice} hint={listing ? t(shippingIncluded ? "You receive {receive}. Customers pay {pay} with free shipping." : "You receive {receive}. Customers pay {pay} + shipping.", { receive: t.money(Number(price)), pay: t.money(Number(listing)) }) : t("The amount you receive per item.")}>
             <div className="join-money"><span aria-hidden="true">৳</span><input id="vendorPrice" name="vendorPrice" inputMode="decimal" type="number" min="0.01" step="0.01" required value={price} onChange={(event) => setPrice(event.target.value)} aria-invalid={Boolean(errors.vendorPrice)} aria-describedby={describe("vendorPrice")} /></div>
           </Field>
           {!hasVariants && <Field id="stock" label={t("Inventory quantity")} error={errors.stock}><input id="stock" name="stock" type="number" inputMode="numeric" min="0" step="1" defaultValue="1" required /></Field>}

@@ -4,9 +4,10 @@ import { useMemo, useState } from "react";
 import { ProductCard } from "@/components/ProductCard";
 import { categories, type Product } from "@/lib/catalog";
 import { useI18n } from "@/components/I18nProvider";
+import { categoryNameLabel } from "@/lib/i18n/categories";
 
 export function SearchCatalog({ initialQuery = "", initialCategory = "", products }: { initialQuery?: string; initialCategory?: string; products: Product[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(() => categories.find((item) => item.slug === initialCategory)?.name ?? "All");
 
@@ -26,7 +27,7 @@ export function SearchCatalog({ initialQuery = "", initialCategory = "", product
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "15px 0 23px" }}>
         {["All", ...categories.map((item) => item.name)].map((item) => (
-          <button key={item} className={category === item ? "button-primary" : "button-light"} style={{ padding: "9px 13px", fontSize: 10 }} onClick={() => setCategory(item)}>{item}</button>
+          <button key={item} className={category === item ? "button-primary" : "button-light"} style={{ padding: "9px 13px", fontSize: 10 }} onClick={() => setCategory(item)}>{item === "All" ? t("All") : categoryNameLabel(item, locale)}</button>
         ))}
       </div>
       <p className="subpage-lead" style={{ marginBottom: 17 }}>{t.num(visible.length)}{" "}{t("finds to explore")}</p>

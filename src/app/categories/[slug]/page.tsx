@@ -10,6 +10,7 @@ import { getT } from "@/lib/i18n/server";
 import { localizeMetadata } from "@/lib/seo";
 import { getLocale } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n/translate";
+import { categoryLabel } from "@/lib/i18n/categories";
 
 type CategoryRouteProps = { params: Promise<{ slug: string }> };
 
@@ -34,14 +35,21 @@ async function baseGenerateMetadata({ params }: CategoryRouteProps): Promise<Met
 
 export async function generateMetadata(props: CategoryRouteProps): Promise<Metadata> {
   const locale = await getLocale();
-  return localizeMetadata(await baseGenerateMetadata(props), createTranslator(locale), locale);
+  const { slug } = await props.params;
+  const found = await findCategory(slug);
+  const base = createTranslator(locale);
+  const label = found ? categoryLabel(found.slug, found.name, locale) : "";
+  const t = Object.assign((text: string) => base(found ? text.split(found.name).join(label).split(found.name.toLowerCase()).join(label) : text), base) as typeof base;
+  return localizeMetadata(await baseGenerateMetadata(props), t, locale);
 }
 
 export default async function CategoryPage({ params }: CategoryRouteProps) {
   const t = await getT();
+  const locale = await getLocale();
   const { slug } = await params;
   const category = await findCategory(slug);
   if (!category) notFound();
+  const label = categoryLabel(category.slug, category.name, locale);
   const products = await getCatalogProducts();
   const inCategory = products.filter((product) => product.category === category.name);
   const path = `/categories/${category.slug}`;
@@ -59,8 +67,8 @@ export default async function CategoryPage({ params }: CategoryRouteProps) {
   return <main className="subpage">
     <JsonLd data={[schema, breadcrumbLd([{ name: "Home", path: "/" }, { name: category.name, path }])]} />
     <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Shop by category")}</span>
-    <h1>{category.name}</h1>
-    <p className="subpage-lead">{t("Browse")}{" "}{category.name.toLowerCase()}{" "}{t("from trusted sellers across Bangladesh.")}</p>
+    <h1>{label}</h1>
+    <p className="subpage-lead">{locale === "bn" ? `${label} — ${t("from trusted sellers across Bangladesh.")}` : <>{t("Browse")}{" "}{category.name.toLowerCase()}{" "}{t("from trusted sellers across Bangladesh.")}</>}</p>
     <div style={{ marginTop: 25 }}>
       <SearchCatalog initialCategory={category.slug} products={products} />
     </div>

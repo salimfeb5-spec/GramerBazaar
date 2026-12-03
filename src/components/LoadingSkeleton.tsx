@@ -1,3 +1,7 @@
+"use client";
+
+import { useI18n } from "@/components/I18nProvider";
+
 type SkeletonPageType = "home" | "catalog" | "product" | "vendors" | "vendor" | "dashboard" | "cart" | "checkout" | "form";
 
 function Line({ width = "100%", height = 14 }: { width?: string; height?: number }) {
@@ -44,14 +48,17 @@ function CartContent({ checkout = false }: { checkout?: boolean }) {
 }
 
 export function CartLoadingSkeleton({ checkout = false }: { checkout?: boolean }) {
-  return <div role="status" aria-label={checkout ? "Loading checkout" : "Loading shopping bag"} aria-busy="true">
-    <span className="visually-hidden">{checkout ? "Loading checkout" : "Loading shopping bag"}</span>
+  const { t } = useI18n();
+  const label = t(checkout ? "Loading checkout" : "Loading shopping bag");
+  return <div role="status" aria-label={label} aria-busy="true">
+    <span className="visually-hidden">{label}</span>
     <div aria-hidden="true"><CartContent checkout={checkout} /></div>
   </div>;
 }
 
 export function LoadingSkeleton({ type }: { type: SkeletonPageType }) {
-  const label = type === "product" ? "Loading product" : type === "vendor" || type === "vendors" ? "Loading vendors" : type === "cart" ? "Loading shopping bag" : type === "checkout" ? "Loading checkout" : "Loading page";
+  const { t } = useI18n();
+  const label = t(type === "product" ? "Loading product" : type === "vendor" || type === "vendors" ? "Loading vendors" : type === "cart" ? "Loading shopping bag" : type === "checkout" ? "Loading checkout" : "Loading page");
   return <main className="subpage skeleton-page" role="status" aria-busy="true" aria-label={label}>
     <span className="visually-hidden">{label}</span>
     <div aria-hidden="true">
