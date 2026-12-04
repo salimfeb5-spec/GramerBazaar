@@ -42,7 +42,11 @@ const PAID_AT_CJ = new Set(["UNSHIPPED", "PENDING", "PROCESSING", "SHIPPED", "DE
 const UNPAID_AT_CJ = new Set(["CREATED", "IN_CART", "UNPAID"]);
 const DELETABLE_AT_CJ = new Set(["CREATED", "IN_CART"]);
 
-type Line = { orderItemId: string; productId: string; vid: string | null; quantity: number; unitPrice: number; cjUnitCost: number | null; cjUnitCostEstimate: number | null };
+/**
+ * unitPrice is in USD (converted from the BDT price with the product's exchange rate) so it compares with CJ costs.
+ * shippingMethod: the CJ method behind the delivery option the customer chose; fromCountry: source warehouse.
+ */
+type Line = { orderItemId: string; productId: string; vid: string | null; quantity: number; unitPrice: number; cjUnitCost: number | null; cjUnitCostEstimate: number | null; unitPriceBdt?: number; shippingPaidUsd?: number; shippingMethod?: string | null; fromCountry?: string | null };
 
 const money = (value: number) => Math.round(value * 100) / 100;
 const num = (value: unknown) => {
@@ -77,12 +81,12 @@ export async function queueCjOrderForPaidOrder(db: PrismaClient, orderId: string
   if (!vendorIds.length) return null;
   const order = await db.order.findUnique({
     where: { id: orderId },
-    select: { id: true, orderNumber: true, paymentStatus: true, items: { where: { vendorId: { in: vendorIds } }, select: { id: true, productId: true, productVariantId: true, quantity: true, unitPrice: true } } }
+    select: { id: true, orderNumber: true, paymentStatus: true, items: { where: { vendorId: { in: vendorIds } }, select: { id: true, productId: true, productVariantId: true, quantity: true, unitPrice: true, shippingMethod: true, shippingCost: true } } }
   });
   if (!order || order.paymentStatus !== "PAID" || !order.items.length) return null;
   const links = await db.cjProductLink.findMany({
     where: { productId: { in: [...new Set(order.items.map((item) => item.productId))] } },
-    select: { productId: true, estShippingCost: true, cjProductCost: true, variants: { select: { cjVid: true, productVariantId: true, cjCost: true } } }
+    select: { productId: true, estShippingCost: true, cjProductCost: true, warehouseCountry: true, exchangeRateUsed: true, logisticName: true, variants: { select: { cjVid: true, productVariantId: true, cjCost: true } } }
   });
   if (!links.length) return null;
   const byProduct = new Map(links.map((link) => [link.productId, link]));
@@ -93,13 +97,18 @@ export async function queueCjOrderForPaidOrder(db: PrismaClient, orderId: string
     const variant = item.productVariantId
       ? link.variants.find((entry) => entry.productVariantId === item.productVariantId)
       : link.variants.length === 1 ? link.variants[0] : link.variants.find((entry) => entry.productVariantId === null);
+    const rate = Number(link.exchangeRateUsed ?? 0) > 0 ? Number(link.exchangeRateUsed) : 1;
     lines.push({
       orderItemId: item.id, productId: item.productId, vid: variant?.cjVid ?? null, quantity: item.quantity,
-      unitPrice: Number(item.unitPrice), cjUnitCost: null, cjUnitCostEstimate: variant ? Number(variant.cjCost) : Number(link.cjProductCost)
+      unitPrice: money(Number(item.unitPrice) / rate), unitPriceBdt: Number(item.unitPrice),
+      shippingPaidUsd: item.shippingCost === null ? 0 : money(Number(item.shippingCost) / rate),
+      cjUnitCost: null, cjUnitCostEstimate: variant ? Number(variant.cjCost) : Number(link.cjProductCost),
+      shippingMethod: item.shippingMethod ?? link.logisticName ?? null, fromCountry: link.warehouseCountry
     });
   }
   if (!lines.length) return null;
-  const customerAmount = money(lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0));
+  // USD: item prices plus the delivery fees the customer paid for these lines (both converted from BDT).
+  const customerAmount = money(lines.reduce((sum, line) => sum + line.unitPrice * line.quantity + (line.shippingPaidUsd ?? 0), 0));
   const shippingEstimate = Math.max(0, ...lines.map((line) => Number(byProduct.get(line.productId)?.estShippingCost ?? 0)));
   const estimatedCost = money(lines.reduce((sum, line) => sum + (line.cjUnitCostEstimate ?? 0) * line.quantity, 0) + shippingEstimate);
   let row: { id: string; status: string };
@@ -157,7 +166,8 @@ export async function createCjOrderRemote(deps: CjOrderDeps, cjOrderRowId: strin
     return { skipped: "order not paid" };
   }
   const country = str(order.country).toUpperCase();
-  const missing = [["name", order.recipientName], ["address", order.addressLine], ["city", order.city], ["state", order.state], ["country", country], ["ZIP code", order.postalCode]].filter(([, value]) => !str(value)).map(([label]) => label);
+  // Bangladeshi addresses often have no postal code; every other country still needs one.
+  const missing = [["name", order.recipientName], ["address", order.addressLine], ["city", order.city], ["state", order.state], ["country", country], ...(country === "BD" ? [] : [["ZIP code", order.postalCode]])].filter(([, value]) => !str(value)).map(([label]) => label);
   if (missing.length) {
     await needsAttention(deps, row.id, order.orderNumber, `Shipping address is missing ${missing.join(", ")}. Fix the address, then Retry.`);
     throw new CjJobPermanentError("Incomplete shipping address.");
@@ -171,11 +181,18 @@ export async function createCjOrderRemote(deps: CjOrderDeps, cjOrderRowId: strin
 
   try {
     const products = lines.map((line) => ({ vid: line.vid!, quantity: line.quantity }));
-    const freight = await estimateCjOrderFreight(deps.call, products, "US", country).catch(() => ({ chosen: null, options: [] }));
-    const fallback = await deps.db.cjProductLink.findFirst({ where: { productId: { in: lines.map((line) => line.productId) }, logisticName: { not: null } }, select: { logisticName: true } });
-    const logisticName = freight.chosen?.logisticName ?? fallback?.logisticName ?? null;
+    // Ship from the source warehouse of the items (most common), with the method the customer chose when CJ still offers it.
+    const mostCommon = (values: Array<string | null | undefined>) => {
+      const counts = new Map<string, number>();
+      for (const value of values) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+      return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    };
+    const fromCountry = mostCommon(lines.map((line) => line.fromCountry)) ?? "CN";
+    const wanted = mostCommon(lines.map((line) => line.shippingMethod));
+    const freight = await estimateCjOrderFreight(deps.call, products, fromCountry, country).catch(() => ({ chosen: null, options: [] as Array<{ logisticName: string }> }));
+    const logisticName = (wanted && freight.options.some((option) => option.logisticName === wanted) ? wanted : null) ?? freight.chosen?.logisticName ?? wanted ?? null;
     if (!logisticName) {
-      await needsAttention(deps, row.id, order.orderNumber, `CJ has no shipping method from a USA warehouse to ${country}.`);
+      await needsAttention(deps, row.id, order.orderNumber, `CJ has no shipping method from the ${fromCountry} warehouse to ${country}.`);
       throw new CjJobPermanentError("No CJ shipping method.");
     }
     const sandbox = cjOrderSandbox(deps.env);
@@ -186,7 +203,7 @@ export async function createCjOrderRemote(deps: CjOrderDeps, cjOrderRowId: strin
       shippingProvince: str(order.state).slice(0, 50),
       shippingCity: str(order.city).slice(0, 50),
       ...(str(order.district) ? { shippingCounty: str(order.district).slice(0, 50) } : {}),
-      shippingZip: str(order.postalCode).slice(0, 20),
+      ...(str(order.postalCode) ? { shippingZip: str(order.postalCode).slice(0, 20) } : {}),
       ...(str(order.phone) ? { shippingPhone: str(order.phone).replace(/[^\d+]/g, "").slice(0, 20) } : {}),
       shippingCustomerName: str(order.recipientName).slice(0, 50),
       shippingAddress: str(order.addressLine).slice(0, 500),
@@ -194,7 +211,7 @@ export async function createCjOrderRemote(deps: CjOrderDeps, cjOrderRowId: strin
       payType: 3,
       isSandbox: sandbox ? 1 : 0,
       logisticName,
-      fromCountryCode: "US",
+      fromCountryCode: fromCountry,
       products: lines.map((line) => ({ vid: line.vid, quantity: line.quantity, storeLineItemId: line.orderItemId }))
     };
     let data: Record<string, unknown>;

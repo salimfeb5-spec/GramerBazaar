@@ -1,14 +1,19 @@
 /**
  * Pure mapping from CJ data to a GramerBazaar product plan (no I/O; unit-tested).
- * Phase 1 rules: USA-warehouse stock only; price = (CJ cost + estimated CJ shipping) × (1 + markup);
- * shipping included ("Free Shipping"); every customer-facing field cleaned of CJ references.
+ * Bangladesh rules:
+ *   - stock from one source warehouse (the one with a delivery method to Bangladesh)
+ *   - price USD = CJ cost × (1 + markup); shown to customers in BDT (ceil(USD × rate))
+ *   - delivery is charged separately per chosen option (Express / Standard / Economy), stored in USD and BDT
+ *   - only products with an image, a delivery method to Bangladesh and a valid price are importable
+ *   - every customer-facing field cleaned of CJ references
  */
 import type { CjFreightOption, CjInventory, CjProductDetail, CjVariantDetail } from "@/lib/cj/catalog";
-import { cjSellingPrice } from "@/lib/cj/pricing";
+import { computeBdtPrices, planDeliveryOptions, type PlannedShippingOption } from "@/lib/cj/bd-delivery";
 import { cleanCjDescription, cleanCjTitle } from "@/lib/cj/sanitize";
 
 export const MAX_IMPORT_VARIANTS = 50;
-export const MAX_IMPORT_IMAGES = 8;
+// "All product images": CJ products rarely have more; the cap protects storage.
+export const MAX_IMPORT_IMAGES = 20;
 
 export type PlannedVariant = {
   vid: string;
@@ -16,8 +21,12 @@ export type PlannedVariant = {
   key: string;
   attributes: Record<string, string>;
   cjCost: number;
+  /** Stock at the source warehouse (field name kept from the USA-only phase). */
   usStock: number;
+  /** BDT */
   sellingPrice: number;
+  sellingPriceUsd: number;
+  /** BDT difference from the base price */
   priceAdjustment: number;
   weightGrams: number | null;
   lengthMm: number | null;
@@ -33,10 +42,18 @@ export type ImportPlan = {
   variants: PlannedVariant[];
   /** Single CJ variant → no ProductVariant rows; the product itself carries stock and price. */
   singleVariant: boolean;
+  /** USD */
   baseCost: number;
+  /** USD cost of the default delivery option */
   shippingCost: number;
   markupPercent: number;
+  /** BDT (customer price) */
   basePrice: number;
+  basePriceUsd: number;
+  exchangeRate: number;
+  /** One option per delivery tier to Bangladesh (USD and BDT). */
+  shippingOptions: PlannedShippingOption[];
+  /** Source-warehouse stock total (field name kept from the USA-only phase). */
   usStockTotal: number;
   logisticName: string;
   deliveryDaysMin: number | null;
@@ -81,54 +98,67 @@ export function cjOptionAttributes(variants: Pick<CjVariantDetail, "key" | "name
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+export type ImportPlanOptions = { markupPercent: number; usdToBdtRate: number; processingDaysMin?: number; processingDaysMax?: number };
+
+/** Warehouse countries with stock for any of the variants, most stock first (China first on ties). */
+export function stockCountries(inventory: CjInventory, variantIds: string[]) {
+  const totals = new Map<string, number>();
+  for (const vid of variantIds) for (const [country, stock] of Object.entries(inventory.byVariant.get(vid) ?? {})) if (stock > 0) totals.set(country, (totals.get(country) ?? 0) + stock);
+  return [...totals.entries()].sort((a, b) => b[1] - a[1] || Number(b[0] === "CN") - Number(a[0] === "CN")).map(([country, stock]) => ({ country, stock }));
+}
+
+/**
+ * @param freightOptions CJ freight quote from `sourceCountry` to Bangladesh (all methods).
+ * @param sourceCountry  warehouse the product ships from, or null when no warehouse has stock.
+ */
 export function buildImportPlan(
   detail: CjProductDetail,
   inventory: CjInventory,
-  freight: CjFreightOption | null,
-  options: { markupPercent: number; allowNonUsWarehouses?: boolean }
+  freightOptions: CjFreightOption[],
+  sourceCountry: string | null,
+  options: ImportPlanOptions
 ): ImportPlanResult {
   const title = cleanCjTitle(detail.name);
   if (title.length < 3) return { ok: false, reason: "CJ product has no usable English title." };
   if (!detail.variants.length) return { ok: false, reason: "CJ product has no variants." };
 
-  const withStock = detail.variants.map((variant) => {
-    const counts = inventory.byVariant.get(variant.vid) ?? {};
-    const usStock = counts.US ?? 0;
-    const anyStock = Object.values(counts).reduce((sum, value) => sum + value, 0);
-    return { variant, usStock: Math.min(usStock, 100_000), anyStock };
-  });
-  const eligible = withStock.filter((row) => (options.allowNonUsWarehouses ? row.anyStock : row.usStock) > 0);
-  if (!eligible.length) return { ok: false, reason: "No stock in a USA warehouse (USA warehouses only)." };
-  if (!freight) return { ok: false, reason: "CJ has no shipping method from its USA warehouse to the USA for this product." };
+  const images = [...new Set([...detail.images, ...detail.variants.map((variant) => variant.image).filter((url): url is string => Boolean(url))])].slice(0, MAX_IMPORT_IMAGES);
+  if (!images.length) return { ok: false, reason: "CJ product has no images." };
+  if (!sourceCountry) return { ok: false, reason: "No warehouse has stock for this product." };
 
-  // Keep up to 50 variants with the most US stock, in CJ's original order.
-  const kept = [...eligible].sort((a, b) => b.usStock - a.usStock).slice(0, MAX_IMPORT_VARIANTS);
-  const keptSet = new Set(kept.map((row) => row.variant.vid));
-  const ordered = eligible.filter((row) => keptSet.has(row.variant.vid));
+  const withStock = detail.variants.map((variant) => ({ variant, usStock: Math.min(inventory.byVariant.get(variant.vid)?.[sourceCountry] ?? 0, 100_000) }));
+  const eligible = withStock.filter((row) => row.usStock > 0 && row.variant.price > 0);
+  if (!eligible.length) return { ok: false, reason: `No priced variant has stock in the ${sourceCountry} warehouse.` };
+
+  const shippingOptions = planDeliveryOptions(freightOptions, options.usdToBdtRate, { min: options.processingDaysMin ?? 1, max: options.processingDaysMax ?? 3 });
+  if (!shippingOptions.length) return { ok: false, reason: "CJ has no delivery method to Bangladesh for this product." };
+  const defaultOption = shippingOptions.find((option) => option.isDefault) ?? shippingOptions[0];
+
+  // Keep up to 50 variants with the most stock, in CJ's original order.
+  const kept = new Set([...eligible].sort((a, b) => b.usStock - a.usStock).slice(0, MAX_IMPORT_VARIANTS).map((row) => row.variant.vid));
+  const ordered = eligible.filter((row) => kept.has(row.variant.vid));
 
   const attributes = cjOptionAttributes(ordered.map((row) => row.variant), detail.variantKeyNames);
-  const seenCombos = new Set<string>();
-  const shippingCost = round2(freight.price);
-  const baseCost = round2(Math.min(...ordered.map((row) => row.variant.price)));
-  if (!(baseCost > 0)) return { ok: false, reason: "CJ returned no product cost." };
-  const basePrice = cjSellingPrice(baseCost, shippingCost, options.markupPercent);
+  const prices = computeBdtPrices(ordered.map((row) => ({ vid: row.variant.vid, cost: round2(row.variant.price) })), options.markupPercent, options.usdToBdtRate);
+  if (!(prices.baseCost > 0) || !(prices.basePriceBdt > 0)) return { ok: false, reason: "CJ returned no valid product price." };
 
+  const seenCombos = new Set<string>();
   const variants: PlannedVariant[] = [];
   ordered.forEach((row, index) => {
     const combo = JSON.stringify(Object.entries(attributes[index]).map(([k, v]) => [k.toLowerCase(), v.toLowerCase()]).sort());
     if (seenCombos.has(combo)) return;
     seenCombos.add(combo);
-    const cost = round2(row.variant.price);
-    const sellingPrice = cjSellingPrice(cost, shippingCost, options.markupPercent);
+    const price = prices.variants.get(row.variant.vid)!;
     variants.push({
       vid: row.variant.vid,
       cjSku: row.variant.sku || null,
       key: row.variant.key,
       attributes: attributes[index],
-      cjCost: cost,
+      cjCost: round2(row.variant.price),
       usStock: row.usStock,
-      sellingPrice,
-      priceAdjustment: round2(sellingPrice - basePrice),
+      sellingPrice: price.priceBdt,
+      sellingPriceUsd: price.priceUsd,
+      priceAdjustment: price.adjustmentBdt,
       weightGrams: row.variant.weightGrams,
       lengthMm: row.variant.lengthMm,
       widthMm: row.variant.widthMm,
@@ -140,9 +170,7 @@ export function buildImportPlan(
   const dims = first?.lengthMm && first.widthMm && first.heightMm
     ? { length: round2(first.lengthMm / 10), width: round2(first.widthMm / 10), height: round2(first.heightMm / 10) }
     : null;
-  const shippingWeightGrams = detail.packingWeightGrams ?? detail.productWeightGrams ?? Math.max(0, ...variants.map((variant) => variant.weightGrams ?? 0)) ?? null;
-  const images = [...new Set([...detail.images, ...ordered.map((row) => row.variant.image).filter((url): url is string => Boolean(url))])].slice(0, MAX_IMPORT_IMAGES);
-  if (!images.length) return { ok: false, reason: "CJ product has no images." };
+  const shippingWeightGrams = detail.packingWeightGrams ?? detail.productWeightGrams ?? Math.max(0, ...variants.map((variant) => variant.weightGrams ?? 0));
 
   return {
     ok: true,
@@ -151,19 +179,22 @@ export function buildImportPlan(
     images,
     variants,
     singleVariant: variants.length === 1,
-    baseCost,
-    shippingCost,
+    baseCost: prices.baseCost,
+    shippingCost: defaultOption.costUsd,
     markupPercent: options.markupPercent,
-    basePrice,
+    basePrice: prices.basePriceBdt,
+    basePriceUsd: prices.basePriceUsd,
+    exchangeRate: options.usdToBdtRate,
+    shippingOptions,
     usStockTotal: variants.reduce((sum, variant) => sum + variant.usStock, 0),
-    logisticName: freight.logisticName,
-    deliveryDaysMin: freight.daysMin,
-    deliveryDaysMax: freight.daysMax,
+    logisticName: defaultOption.methodName,
+    deliveryDaysMin: defaultOption.deliveryDaysMin,
+    deliveryDaysMax: defaultOption.deliveryDaysMax,
     productWeightGrams: detail.productWeightGrams,
     packingWeightGrams: detail.packingWeightGrams,
     shippingWeightGrams: shippingWeightGrams && shippingWeightGrams > 0 ? shippingWeightGrams : null,
     dimensionsCm: dims,
-    warehouseCountry: options.allowNonUsWarehouses ? (inventory.warehouses.find((w) => w.total > 0)?.countryCode ?? "US") : "US",
+    warehouseCountry: sourceCountry,
     warehouses: inventory.warehouses,
     skippedVariants: detail.variants.length - variants.length
   };

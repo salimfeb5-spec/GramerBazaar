@@ -59,6 +59,9 @@ export async function getCjOverview(now = new Date()) {
     connectedAt: row?.connectedAt ?? null,
     enabled: row?.enabled ?? false,
     markupPercent: row ? Number(row.markupPercent) : DEFAULT_CJ_MARKUP_PERCENT,
+    usdToBdtRate: row ? Number(row.usdToBdtRate) : 122,
+    processingDaysMin: row?.processingDaysMin ?? 1,
+    processingDaysMax: row?.processingDaysMax ?? 3,
     allowNonUsWarehouses: row?.allowNonUsWarehouses ?? false,
     autoApproveAndPay: row?.autoApproveAndPay ?? false,
     webhooksRegisteredAt: row?.webhooksRegisteredAt ?? null

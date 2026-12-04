@@ -5,11 +5,19 @@ import Link from "next/link";
 import { useI18n } from "@/components/I18nProvider";
 
 type Category = { id: string; name: string };
-type SearchItem = { pid: string; name: string; sku: string; image: string | null; sellPrice: number | null; inventory: number | null; categoryName: string | null; importedProductId: string | null };
+type SearchItem = { pid: string; name: string; sku: string; image: string | null; sellPrice: number | null; inventory: number | null; categoryName: string | null; hasVideo?: boolean; importedProductId: string | null };
+type DeliveryOption = { tier: "EXPRESS" | "STANDARD" | "ECONOMY"; methodName: string; costUsd: number; costBdt: number; deliveryDaysMin: number; deliveryDaysMax: number; isDefault: boolean };
 type Preview = {
   variantCount: number; importableVariants: number; usStock: number; imageCount: number;
   warehouses: Array<{ countryCode: string; name: string; total: number }>;
-  shipping: { logisticName: string; price: number; daysMin: number | null; daysMax: number | null } | null;
+  sourceWarehouse: string | null;
+  deliveryOptions: DeliveryOption[];
+  bangladeshShipping: boolean;
+  hasVideo: boolean;
+  videoCount: number;
+  preferenceScore: number;
+  sellingPriceUsd: number | null;
+  exchangeRate: number | null;
   productWeightGrams: number | null; packingWeightGrams: number | null;
   dimensionsMm: { length: number; width: number; height: number } | null;
   estimatedCost: { product: number; shipping: number; total: number } | null;
@@ -19,7 +27,9 @@ type Preview = {
 type RowState = { preview?: Preview; previewError?: string; loading?: boolean; importing?: boolean; result?: string; ok?: boolean; productId?: string | null };
 
 const money = (value: number | null | undefined) => (value === null || value === undefined ? "—" : `$${value.toFixed(2)}`);
-const WAREHOUSES = [["US", "USA warehouses (default)"], ["ALL", "All warehouses"], ["CN", "China"], ["GB", "United Kingdom"], ["DE", "Germany"]] as const;
+const taka = (value: number | null | undefined) => (value === null || value === undefined ? "—" : `৳${Math.round(value).toLocaleString("en-US")}`);
+const TIER: Record<DeliveryOption["tier"], string> = { EXPRESS: "🚀 Express", STANDARD: "📦 Standard", ECONOMY: "🌍 Economy" };
+const WAREHOUSES = [["ALL", "All warehouses (default)"], ["CN", "China"], ["US", "USA"], ["GB", "United Kingdom"], ["DE", "Germany"]] as const;
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -34,7 +44,8 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
   const [items, setItems] = useState<SearchItem[]>([]);
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [query, setQuery] = useState({ keyword: "", categoryId: "", warehouse: "US", minStock: "1", page: 1 });
+  const [query, setQuery] = useState({ keyword: "", categoryId: "", warehouse: "ALL", minStock: "1", videoOnly: false, page: 1 });
+  const [bestFirst, setBestFirst] = useState(true);
   const [total, setTotal] = useState<{ total: number; totalPages: number } | null>(null);
   const [targetCategory, setTargetCategory] = useState("auto");
   const [draft, setDraft] = useState(false);
@@ -70,7 +81,7 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
     setSelected(new Set());
     const id = ++searchId.current;
     try {
-      const params = new URLSearchParams({ keyword: query.keyword, warehouse: query.warehouse, minStock: query.minStock || "0", page: String(page), size: "20" });
+      const params = new URLSearchParams({ keyword: query.keyword, warehouse: query.warehouse, minStock: query.minStock || "0", page: String(page), size: "20", ...(query.videoOnly ? { videoOnly: "1" } : {}) });
       if (query.categoryId) params.set("categoryId", query.categoryId);
       const data = await getJson<{ items: SearchItem[]; total: number; totalPages: number }>(`/api/admin/cj/catalog/search?${params}`);
       setQuery((current) => ({ ...current, page }));
@@ -90,10 +101,10 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
     const row = rows[pid];
     const categoryId = targetCategory === "auto" ? row?.preview?.suggestedCategoryId ?? null : targetCategory;
     try {
-      const result = await getJson<{ productId: string; name: string; price: number; variants: number; usStock: number }>("/api/admin/cj/import", {
+      const result = await getJson<{ productId: string; name: string; price: number; priceUsd: number; variants: number; usStock: number; video: boolean; deliveryOptions: number }>("/api/admin/cj/import", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pid, categoryId, draft })
       });
-      patchRow(pid, { importing: false, ok: true, productId: result.productId, result: `Imported at ${money(result.price)} · ${result.variants} variant(s) · ${result.usStock} in USA stock` });
+      patchRow(pid, { importing: false, ok: true, productId: result.productId, result: `Imported at ${taka(result.price)} (${money(result.priceUsd)}) · ${result.variants} variant(s) · ${result.usStock} in stock · ${result.deliveryOptions} delivery option(s) · ${result.video ? "video" : "no video"}` });
       setItems((current) => current.map((item) => item.pid === pid ? { ...item, importedProductId: result.productId } : item));
       return true;
     } catch (caught) {
@@ -136,9 +147,13 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
           </select></div>
         <div className="form-field"><label htmlFor="cj-min-stock">{t("Minimum inventory")}</label><input id="cj-min-stock" type="number" min="0" value={query.minStock} onChange={(event) => setQuery({ ...query, minStock: event.target.value })} /></div>
       </div>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={query.videoOnly} onChange={(event) => setQuery({ ...query, videoOnly: event.target.checked })} />{" "}{t("Only products with a video")}</label>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={bestFirst} onChange={(event) => setBestFirst(event.target.checked)} />{" "}{t("Best first (video, cheaper and faster delivery)")}</label>
+      </div>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <button className="button-primary" disabled={busy}>{busy ? t("Working…") : t("Search CJ")}</button>
-        <small>{t("Only products with USA-warehouse stock can be imported (Phase 1).")}</small>
+        <small>{t("Only products with at least one image, a delivery method to Bangladesh and a valid price can be imported.")}</small>
       </div>
     </form>
 
@@ -158,9 +173,9 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
       <p style={{ marginTop: 0 }}>{total ? `${t.num(total.total)} results · page ${query.page} of ${total.totalPages}` : null}</p>
       <div style={{ overflowX: "auto" }}>
         <table className="admin-payments-table">
-          <thead><tr><th></th><th>{t("Image")}</th><th>{t("Product")}</th><th>{t("CJ product ID")}</th><th>{t("Variants")}</th><th>{t("USA stock")}</th><th>{t("Warehouses")}</th><th>{t("Shipping (US→US)")}</th><th>{t("Weight")}</th><th>{t("Dimensions")}</th><th>{t("Est. cost")}</th><th>{t("Selling price")}</th><th>{t("Est. delivery")}</th><th>{t("Action")}</th></tr></thead>
+          <thead><tr><th></th><th>{t("Image")}</th><th>{t("Product")}</th><th>{t("CJ product ID")}</th><th>{t("Variants")}</th><th>{t("Stock")}</th><th>{t("Warehouses")}</th><th>{t("Video")}</th><th>{t("Bangladesh delivery")}</th><th>{t("Weight")}</th><th>{t("Cost (USD)")}</th><th>{t("Selling price")}</th><th>{t("Score")}</th><th>{t("Action")}</th></tr></thead>
           <tbody>
-            {items.map((item) => {
+            {(bestFirst ? [...items].sort((a, b) => (rows[b.pid]?.preview?.preferenceScore ?? (b.hasVideo ? 1 : 0)) - (rows[a.pid]?.preview?.preferenceScore ?? (a.hasVideo ? 1 : 0))) : items).map((item) => {
               const row = rows[item.pid] ?? {};
               const p = row.preview;
               const canImport = !item.importedProductId && (p ? p.importable : false);
@@ -172,12 +187,12 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
                 <td>{p ? `${p.importableVariants}/${p.variantCount}` : row.loading ? "…" : "—"}</td>
                 <td>{p ? t.num(p.usStock) : row.loading ? "…" : "—"}</td>
                 <td>{p ? p.warehouses.filter((w) => w.total > 0).map((w) => `${w.countryCode} ${w.total}`).join(", ") || t("none") : "—"}</td>
-                <td>{p?.shipping ? `${p.shipping.logisticName} ${money(p.shipping.price)}` : p ? t("none") : "—"}</td>
+                <td>{p ? (p.hasVideo ? `${t("Yes")} (${p.videoCount})` : t("No")) : item.hasVideo ? t("Yes") : "—"}</td>
+                <td style={{ minWidth: 220 }}>{p ? (p.deliveryOptions.length ? <>{p.deliveryOptions.map((option) => <div key={option.tier}>{TIER[option.tier]}: <strong>{taka(option.costBdt)}</strong> <small>({money(option.costUsd)} · {option.deliveryDaysMin}–{option.deliveryDaysMax} {t("days")} · {option.methodName})</small></div>)}<small>{t("from")} {p.sourceWarehouse}</small></> : <span className="form-error">{t("No delivery to Bangladesh")}</span>) : row.loading ? "…" : "—"}</td>
                 <td>{p?.packingWeightGrams ?? p?.productWeightGrams ? `${Math.round((p.packingWeightGrams ?? p.productWeightGrams)!)} g` : "—"}</td>
-                <td>{p?.dimensionsMm ? `${p.dimensionsMm.length}×${p.dimensionsMm.width}×${p.dimensionsMm.height} mm` : "—"}</td>
-                <td>{p?.estimatedCost ? `${money(p.estimatedCost.product)} + ${money(p.estimatedCost.shipping)}` : "—"}</td>
-                <td><strong>{money(p?.sellingPrice)}</strong></td>
-                <td>{p?.estimatedDelivery ? `${p.estimatedDelivery.min ?? "?"}–${p.estimatedDelivery.max} days` : "—"}</td>
+                <td>{p?.estimatedCost ? money(p.estimatedCost.product) : "—"}</td>
+                <td><strong>{taka(p?.sellingPrice)}</strong>{p?.sellingPriceUsd ? <><br /><small>{money(p.sellingPriceUsd)}{p.exchangeRate ? ` · ৳${p.exchangeRate}/$` : ""}</small></> : null}</td>
+                <td>{p ? t.num(p.preferenceScore) : "—"}</td>
                 <td style={{ minWidth: 150 }}>
                   {item.importedProductId
                     ? <Link href="/admin/cj/products">{t("Imported ✓")}</Link>

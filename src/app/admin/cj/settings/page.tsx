@@ -28,6 +28,9 @@ export default async function CjSettingsPage() {
       disabledByEnv={overview.disabledByEnv}
       enabled={overview.enabled}
       markupPercent={overview.markupPercent}
+      usdToBdtRate={overview.usdToBdtRate}
+      processingDaysMin={overview.processingDaysMin}
+      processingDaysMax={overview.processingDaysMax}
     />
   </main>;
 }

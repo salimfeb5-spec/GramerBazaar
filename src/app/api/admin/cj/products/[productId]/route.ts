@@ -19,7 +19,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
   if (!parsed.success) return NextResponse.json({ error: "Send { price } or { reset: true }." }, { status: 400 });
   try {
     const result = await setCjProductPrice(prisma, productId, parsed.data);
-    await cjLog("PRODUCT_SYNC", "INFO", "reset" in parsed.data ? `Price reset to markup rule: $${result.price.toFixed(2)}.` : `Price set by admin: $${result.price.toFixed(2)} (locked).`, { ref: productId, actorId: guard.session.user.id });
+    await cjLog("PRODUCT_SYNC", "INFO", "reset" in parsed.data ? `Price reset to markup rule: ৳${result.price}.` : `Price set by admin: ৳${result.price} (locked).`, { ref: productId, actorId: guard.session.user.id });
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not update the price." }, { status: 400 });

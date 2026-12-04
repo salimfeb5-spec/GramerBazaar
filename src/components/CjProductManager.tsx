@@ -59,7 +59,7 @@ export function CjSyncControls({ productIds, count }: { productIds?: string[]; c
 export function CjPriceEditor({ productId, price, locked }: { productId: string; price: number; locked: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
-  const [value, setValue] = useState(price.toFixed(2));
+  const [value, setValue] = useState(String(Math.round(price)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function save(body: unknown) {
@@ -75,9 +75,9 @@ export function CjPriceEditor({ productId, price, locked }: { productId: string;
     }
   }
   return <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
-    <input aria-label={t("Selling price")} type="number" min="0.01" step="0.01" value={value} onChange={(event) => setValue(event.target.value)} style={{ width: 90 }} />
-    <button type="button" className="button-outline" disabled={busy || Number(value) === price} onClick={() => save({ price: Math.round(Number(value) * 100) / 100 })}>{t("Set")}</button>
-    {locked && <button type="button" className="button-outline" disabled={busy} onClick={() => save({ reset: true })} title={t("Back to (cost + shipping) × markup")}>{t("Use markup")}</button>}
+    <span aria-hidden="true">৳</span><input aria-label={t("Selling price (BDT)")} type="number" min="1" step="1" value={value} onChange={(event) => setValue(event.target.value)} style={{ width: 90 }} />
+    <button type="button" className="button-outline" disabled={busy || Number(value) === price || !(Number(value) >= 1)} onClick={() => save({ price: Math.round(Number(value)) })}>{t("Set")}</button>
+    {locked && <button type="button" className="button-outline" disabled={busy} onClick={() => save({ reset: true })} title={t("Back to CJ cost × markup, converted to BDT")}>{t("Use markup")}</button>}
     {locked && <small>{t("🔒 locked")}</small>}
     {error && <small className="form-error">{t(error)}</small>}
   </div>;

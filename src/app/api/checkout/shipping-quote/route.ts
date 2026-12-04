@@ -11,6 +11,7 @@ import {
   ShippingUnavailableError
 } from "@/lib/checkout-shipping";
 import { MARKET_COUNTRY } from "@/lib/market";
+import { SHIPPING_TIERS, type ShippingTier } from "@/lib/delivery-options";
 
 /**
  * Live shipping quote for the checkout summary.
@@ -20,7 +21,8 @@ const quoteSchema = z.object({
   items: z.array(z.object({
     productId: z.string().min(1),
     quantity: z.number().int().min(1).max(20),
-    variant: z.string().trim().min(1).max(80).optional()
+    variant: z.string().trim().min(1).max(80).optional(),
+    shippingTier: z.enum(SHIPPING_TIERS).optional()
   })).min(1).max(50),
   recipientName: z.string().trim().max(100).optional(),
   phone: z.string().trim().max(30).optional(), // not used for the quote; validated at checkout
@@ -57,16 +59,20 @@ export async function POST(request: Request) {
   }
 
   try {
-    const quote = await quoteShipping(products, quantities, parsed.data);
+    const tiers = new Map<string, ShippingTier>();
+    for (const item of parsed.data.items) if (item.shippingTier && !tiers.has(item.productId)) tiers.set(item.productId, item.shippingTier);
+    const quote = await quoteShipping(products, quantities, parsed.data, undefined, tiers);
     return NextResponse.json({
       shipping: quote.totalShippingCost,
+      // Chosen delivery option per product (no internal method names).
+      delivery: Object.fromEntries([...quote.lineDelivery].map(([productId, line]) => [productId, { tier: line.tier, unitFee: line.unitFee, total: line.total }])),
       tax: 0,
       freeShippingProductIds: quote.freeShippingProductIds,
       paidShippingProductIds: quote.paidShippingProductIds,
       fallbackUsed: quote.fallbackUsed
     });
   } catch (error) {
-    const paidShippingProductIds = products.filter((product) => !product.shippingIncluded).map((product) => product.id);
+    const paidShippingProductIds = products.filter((product) => !product.shippingIncluded || product.shippingOptions.length).map((product) => product.id);
     if (error instanceof ShippingAddressIncompleteError) {
       return NextResponse.json({ error: error.message, code: "ADDRESS_INCOMPLETE", paidShippingProductIds }, { status: 400 });
     }

@@ -893,6 +893,9 @@ model Product {
   socialAutoPostSkips   SocialAutoPostSkip[]
   /// Admin-only CJ Dropshipping link (fulfillment source). Never exposed to customers.
   cjLink                CjProductLink?
+  /// International delivery options (Express / Standard / Economy) with fees in USD and BDT.
+  /// Products with options charge the chosen option's fee per item instead of the local courier rate.
+  shippingOptions       ProductShippingOption[]
 
   @@index([categoryId, isActive])
   @@index([name])
@@ -933,6 +936,8 @@ model CartItem {
   productVariantId String?
   variantKey       String          @default("")
   quantity         Int
+  /// Chosen delivery option for products with international delivery options (null = default option).
+  shippingTier     ShippingTier?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   product          Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -1099,6 +1104,12 @@ model OrderItem {
   marketplaceFee       Decimal                @default(0) @db.Decimal(12, 2)
   vendorEarnings       Decimal                @default(0) @db.Decimal(12, 2)
   productVariantId     String?
+  /// International delivery option the customer chose (products with delivery options only).
+  shippingTier         ShippingTier?
+  /// Admin-only carrier/method name used to fulfil that option. Never shown to customers.
+  shippingMethod       String?
+  /// Delivery fee charged for this line (BDT, already included in Order.shipping).
+  shippingCost         Decimal?               @db.Decimal(12, 2)
   affiliateAttribution AffiliateAttribution?
   affiliateEarning     AffiliateEarning?
   ledgerEntries        FinancialLedgerEntry[]
@@ -2475,8 +2486,13 @@ model CjConnection {
   officialVendorId      String?   @unique
   /// Module on/off switch (the env CJ_INTEGRATION_ENABLED=false overrides it).
   enabled               Boolean   @default(false)
-  /// Selling price = (CJ cost + estimated CJ shipping) × (1 + markupPercent / 100).
+  /// Selling price (USD) = CJ cost × (1 + markupPercent / 100); shown to customers in BDT.
   markupPercent         Decimal   @default(40) @db.Decimal(5, 2)
+  /// USD → BDT rate used for prices and delivery fees (Taka per 1 USD). Admin-editable.
+  usdToBdtRate          Decimal   @default(122) @db.Decimal(10, 4)
+  /// Supplier processing time before dispatch (days), added to delivery estimates.
+  processingDaysMin     Int       @default(1)
+  processingDaysMax     Int       @default(3)
   allowNonUsWarehouses  Boolean   @default(false)
   /// Phase 1: must stay false. No money is sent to CJ without an admin click.
   autoApproveAndPay     Boolean   @default(false)
@@ -2523,8 +2539,17 @@ model CjProductLink {
   cjCategoryName    String?
   productWeightGrams Int?
   packingWeightGrams Int?
-  /// Sum of USA-warehouse stock across imported variants at the last sync.
+  /// Sum of stock at the source warehouse (warehouseCountry) across imported variants at the last sync.
+  /// (Column name kept from the USA-only phase.)
   usStockTotal      Int             @default(0)
+  /// Selling price in USD before conversion; Product.price holds the BDT price.
+  sellingPriceUsd   Decimal?        @db.Decimal(12, 2)
+  /// USD → BDT rate used for the current BDT prices.
+  exchangeRateUsed  Decimal?        @db.Decimal(10, 4)
+  /// Admin-only source video URL (first available product video). Customers get it via /api/products/:id/media/:mediaId.
+  videoUrl          String?
+  /// True when the supplier offers at least one delivery method to Bangladesh.
+  bdShippingAvailable Boolean       @default(false)
   lastSyncError     String?
   /// Set when the emergency "pause CJ sales" switch hid this product; cleared on resume.
   salesPaused       Boolean         @default(false)
@@ -2533,6 +2558,35 @@ model CjProductLink {
   variants          CjVariantLink[]
 
   @@index([syncStatus])
+}
+
+enum ShippingTier {
+  EXPRESS
+  STANDARD
+  ECONOMY
+}
+
+/// One delivery option per tier for a product (CJ freight to Bangladesh). Fees stored in USD and BDT.
+model ProductShippingOption {
+  id                String       @id @default(cuid())
+  productId         String
+  tier              ShippingTier
+  /// Admin-only carrier/method name (e.g. the CJ logistic name). Customers see the tier and, for known carriers, the carrier brand.
+  methodName        String
+  costUsd           Decimal      @db.Decimal(12, 2)
+  costBdt           Decimal      @db.Decimal(12, 2)
+  processingDaysMin Int?
+  processingDaysMax Int?
+  deliveryDaysMin   Int?
+  deliveryDaysMax   Int?
+  isDefault         Boolean      @default(false)
+  source            String       @default("CJ_DROPSHIPPING")
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  product           Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, tier])
+  @@index([productId])
 }
 
 model CjVariantLink {

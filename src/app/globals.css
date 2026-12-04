@@ -1692,3 +1692,27 @@ html[lang^="bn"] h1, html[lang^="bn"] h2, html[lang^="bn"] h3, html[lang^="bn"] 
   .subpage pre, .subpage code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 html[lang^="bn"] .button-primary, html[lang^="bn"] .button-outline, html[lang^="bn"] .button { white-space: normal; text-align: center; }
+
+/* International delivery options (product page, cart, checkout) */
+.product-price-label { margin: 0 0 2px; font-size: 0.85rem; color: #5d6a62; }
+.delivery-options { margin: 10px 0 16px; padding: 12px; border: 1px solid #e4e9e5; border-radius: 12px; background: #fbfcfb; }
+.delivery-options fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.delivery-options legend { font-weight: 700; margin-bottom: 6px; padding: 0; }
+.delivery-cost-line, .delivery-arrival { margin: 0 0 10px; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.delivery-arrival { margin: 10px 0 0; }
+.delivery-cost-line small { color: #6b7570; }
+.delivery-option { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #dfe5e1; border-radius: 10px; background: #fff; cursor: pointer; min-height: 48px; }
+.delivery-option.is-selected { border-color: var(--primary, #16794a); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary, #16794a) 18%, transparent); }
+.delivery-option input { margin: 0; accent-color: var(--primary, #16794a); }
+.delivery-option-icon { font-size: 1.25rem; line-height: 1; }
+.delivery-option-text { display: grid; gap: 2px; min-width: 0; }
+.delivery-option-text small { color: #6b7570; }
+.delivery-option-fee { font-weight: 700; white-space: nowrap; }
+.cart-delivery { display: grid; gap: 4px; font-size: 0.85rem; flex: 1 1 220px; }
+.cart-row:has(.cart-delivery) { flex-wrap: wrap; }
+.cart-delivery select { max-width: 100%; }
+@media (max-width: 760px) {
+  .delivery-option { grid-template-columns: auto auto 1fr; }
+  .delivery-option-fee { grid-column: 3; justify-self: start; }
+  .cart-delivery { flex-basis: 100%; order: 3; }
+}

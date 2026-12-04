@@ -6,6 +6,8 @@
  *   GET  /product/query?pid=           productNameEn, description, bigImage, productImageSet, productWeight, packingWeight, variants[]
  *   GET  /product/stock/getInventoryByPid?pid=   inventories[], variantInventories[{ vid, inventory[{ countryCode, totalInventory }] }]
  *   POST /logistic/freightCalculate    { startCountryCode, endCountryCode, products[{ vid, quantity }] } → [{ logisticName, logisticPrice, logisticAging }]
+ *   POST /product/queryVideosByProductId { productId } → [{ videoUrl, videoState, coverURL, … }]
+ *        (downloading videoUrl needs Referer: https://developers.cjdropshipping.com/)
  * Units from CJ: weights in grams, dimensions in millimetres, prices in USD.
  */
 import type { CjRequestOptions } from "@/lib/cj/client";
@@ -29,9 +31,11 @@ export type CjSearchItem = {
   inventory: number | null;
   categoryName: string | null;
   verifiedWarehouse: boolean;
+  /** CJ lists at least one product video (isVideo = 1). */
+  hasVideo: boolean;
 };
 
-export type CjSearchParams = { keyword?: string; categoryId?: string; page?: number; size?: number; countryCode?: string | null; minStock?: number | null };
+export type CjSearchParams = { keyword?: string; categoryId?: string; page?: number; size?: number; countryCode?: string | null; minStock?: number | null; videoOnly?: boolean };
 
 type RawListV2 = {
   totalRecords?: number;
@@ -50,6 +54,8 @@ export async function searchCjProducts(call: CjCall, params: CjSearchParams) {
       categoryId: params.categoryId || undefined,
       countryCode: params.countryCode || undefined,
       startWarehouseInventory: params.minStock && params.minStock > 0 ? params.minStock : undefined,
+      // productType 10 = products with a video.
+      productType: params.videoOnly ? 10 : undefined,
       page,
       size
     }
@@ -62,8 +68,11 @@ export async function searchCjProducts(call: CjCall, params: CjSearchParams) {
     sellPrice: num(row.nowPrice) ?? num(row.sellPrice),
     inventory: num(row.warehouseInventoryNum),
     categoryName: str(row.threeCategoryName) || null,
-    verifiedWarehouse: num(row.verifiedWarehouse) === 1
-  })).filter((item) => item.pid);
+    verifiedWarehouse: num(row.verifiedWarehouse) === 1,
+    hasVideo: num(row.isVideo) === 1
+  })).filter((item) => item.pid)
+    // Prefer products with a video (stable: CJ's order otherwise).
+    .map((item, index) => ({ item, index })).sort((a, b) => Number(b.item.hasVideo) - Number(a.item.hasVideo) || a.index - b.index).map(({ item }) => item);
   return { page, size, total: data?.totalRecords ?? items.length, totalPages: data?.totalPages ?? 1, items };
 }
 
@@ -205,4 +214,17 @@ export async function estimateCjOrderFreight(call: CjCall, products: Array<{ vid
   const options: CjFreightOption[] = (rows ?? []).map((row) => ({ logisticName: str(row.logisticName), price: num(row.logisticPrice) ?? Number.NaN, ...parseAging(row.logisticAging) }))
     .filter((option) => option.logisticName && Number.isFinite(option.price) && option.price >= 0);
   return { options, chosen: pickFreightOption(options) };
+}
+
+// ---- Videos -----------------------------------------------------------------------------------
+
+export type CjVideo = { url: string; coverUrl: string | null; durationSeconds: number | null };
+
+/** Listed product videos in CJ's order. The first one is used as the product's video. */
+export async function getCjProductVideos(call: CjCall, pid: string): Promise<CjVideo[]> {
+  const rows = await call<Array<Record<string, unknown>>>("/product/queryVideosByProductId", { method: "POST", body: { productId: pid } });
+  return (Array.isArray(rows) ? rows : [])
+    .filter((row) => !str(row.videoState) || str(row.videoState) === "ON_STATE")
+    .map((row) => ({ url: str(row.videoUrl), coverUrl: str(row.coverURL) || null, durationSeconds: num(row.duration) }))
+    .filter((video) => /^https:\/\//i.test(video.url));
 }

@@ -11,6 +11,8 @@ export type MockCatalogProduct = {
   inventory: Record<string, unknown>;
   listRow?: Record<string, unknown>;
   removed?: boolean;
+  /** Raw /product/queryVideosByProductId data. */
+  videos?: Array<Record<string, unknown>>;
 };
 
 export type MockCjOptions = {
@@ -185,8 +187,23 @@ export function createMockCj(options: MockCjOptions = {}) {
       state.webhookSet = body;
       return reply(200, envelope(true));
     }
+    if (path === "/product/queryVideosByProductId") {
+      const pid = String(body?.productId ?? "");
+      const videos = (options.catalog?.[pid] as { videos?: unknown[] } | undefined)?.videos ?? [];
+      return reply(200, { ...envelope(videos), success: true });
+    }
     if (path === "/logistic/freightCalculate") {
       const start = String(body?.startCountryCode ?? "");
+      // Bangladesh: no route from the USA warehouse; China has express, postal and economy lines.
+      if (String(body?.endCountryCode ?? "") === "BD") {
+        if (start !== "CN") return reply(200, { ...envelope([]), success: true });
+        return reply(200, { ...envelope([
+          { logisticAging: "5-7", logisticPrice: 18.5, logisticName: "DHL Official" },
+          { logisticAging: "12-25", logisticPrice: 6.2, logisticName: "CJPacket Postal" },
+          { logisticAging: "15-30", logisticPrice: 7.1, logisticName: "PostNL" },
+          { logisticAging: "20-45", logisticPrice: 4.1, logisticName: "CJPacket Liquid Line" }
+        ]), success: true });
+      }
       if (start === "US") return reply(200, { ...envelope([
         { logisticAging: "2-5", logisticPrice: 5, logisticPriceCn: 35.5, logisticName: "USPS+" },
         { logisticAging: "5-8", logisticPrice: 3.2, logisticPriceCn: 22.7, logisticName: "CJPacket US Ordinary" }

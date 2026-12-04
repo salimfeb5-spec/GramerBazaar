@@ -6,20 +6,11 @@
  */
 import sharp from "sharp";
 
-const ALLOWED_HOST_SUFFIXES = [".cjdropshipping.com", ".cjdropshipping.cn", ".aliyuncs.com", ".alicdn.com"];
+export { isAllowedCjImageUrl } from "@/lib/supplier-media";
+import { isAllowedCjImageUrl } from "@/lib/supplier-media";
+
 const MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024;
 const MAX_STORED_BYTES = 4.5 * 1024 * 1024;
-
-export function isAllowedCjImageUrl(value: string) {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) return false;
-    const host = url.hostname.toLowerCase();
-    return ALLOWED_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix) || host === suffix.slice(1));
-  } catch {
-    return false;
-  }
-}
 
 export type StoredImage = { data: Uint8Array<ArrayBuffer>; contentType: "image/webp"; width: number; height: number };
 
@@ -45,4 +36,55 @@ export async function downloadCjImage(url: string, fetchImpl: typeof fetch = fet
     }
     quality -= 15;
   }
+}
+
+// ---- Product videos ----------------------------------------------------------------------------
+// CJ video files need this Referer. Videos are cached in GramerBazaar's database when small enough
+// (CJ asks integrators not to hot-link their video URLs); larger ones are streamed through
+// /api/products/:id/media/:mediaId so customers never see a CJ URL.
+
+export { SUPPLIER_VIDEO_REFERER as CJ_VIDEO_REFERER } from "@/lib/supplier-media";
+import { SUPPLIER_VIDEO_REFERER as CJ_VIDEO_REFERER } from "@/lib/supplier-media";
+
+export function cjVideoMaxStoredBytes(env: Record<string, string | undefined> = process.env) {
+  const mb = Number(env.CJ_VIDEO_MAX_STORED_MB ?? 8);
+  return Math.round((Number.isFinite(mb) && mb >= 0 ? Math.min(mb, 40) : 8) * 1024 * 1024);
+}
+
+export type StoredVideo = { data: Uint8Array<ArrayBuffer>; contentType: "video/mp4" } | { data: null; contentType: "video/mp4"; reason: string };
+
+/** Downloads an MP4 up to `maxBytes`. Returns data: null (with a reason) when it is larger, so the caller streams it instead. */
+export async function downloadCjVideo(url: string, maxBytes = cjVideoMaxStoredBytes(), fetchImpl: typeof fetch = fetch): Promise<StoredVideo> {
+  if (!isAllowedCjImageUrl(url)) throw new Error("Video URL is not an allowed CJ host.");
+  if (maxBytes <= 0) return { data: null, contentType: "video/mp4", reason: "video caching disabled" };
+  const response = await fetchImpl(url, { headers: { Referer: CJ_VIDEO_REFERER }, redirect: "follow", signal: AbortSignal.timeout(45_000), cache: "no-store" });
+  if (!response.ok || !response.body) throw new Error(`Video download failed (HTTP ${response.status}).`);
+  if (response.url && !isAllowedCjImageUrl(response.url)) throw new Error("Video redirected to a host that is not allowed.");
+  const type = (response.headers.get("content-type") ?? "").toLowerCase();
+  if (type && !type.startsWith("video/mp4") && !type.startsWith("application/octet-stream")) throw new Error(`Video is not an MP4 (${type}).`);
+  const declared = Number(response.headers.get("content-length") ?? 0);
+  if (declared > maxBytes) {
+    await response.body.cancel().catch(() => undefined);
+    return { data: null, contentType: "video/mp4", reason: `larger than ${Math.round(maxBytes / 1048576)} MB` };
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return { data: null, contentType: "video/mp4", reason: `larger than ${Math.round(maxBytes / 1048576)} MB` };
+    }
+    chunks.push(value);
+  }
+  if (!size) throw new Error("Video is empty.");
+  const data = new Uint8Array(new ArrayBuffer(size));
+  let offset = 0;
+  for (const chunk of chunks) { data.set(chunk, offset); offset += chunk.byteLength; }
+  // MP4 files carry an "ftyp" box at byte 4.
+  if (String.fromCharCode(...data.slice(4, 8)) !== "ftyp") throw new Error("Downloaded file is not an MP4 video.");
+  return { data, contentType: "video/mp4" };
 }

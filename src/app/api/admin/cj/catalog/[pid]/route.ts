@@ -5,7 +5,7 @@ import { CjImportError, planCjImport } from "@/lib/cj/import";
 import { suggestCategory } from "@/lib/cj/product-mapper";
 import { cjCall, cjProductToolsBlocked, describeCjError } from "@/lib/cj/service";
 
-/** Admin-only import preview: variants, USA stock, warehouses, shipping, weight, size, cost and price. */
+/** Admin-only import preview: variants, stock, warehouses, Bangladesh delivery options, video, cost and price (USD and BDT). */
 export async function GET(request: Request, { params }: { params: Promise<{ pid: string }> }) {
   const guard = await guardCjAdmin(request, "preview", { mutation: false });
   if ("response" in guard) return guard.response;
@@ -14,7 +14,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ pid:
   const { pid } = await params;
   if (!/^[A-Za-z0-9-]{6,64}$/.test(pid)) return NextResponse.json({ error: "Invalid CJ product id." }, { status: 400 });
   try {
-    const { detail, inventory, freight, plan, alreadyImportedProductId } = await planCjImport({ db: prisma, call: cjCall }, pid);
+    const { detail, inventory, freight, plan, videos, preferenceScore, alreadyImportedProductId } = await planCjImport({ db: prisma, call: cjCall }, pid);
     const categories = await prisma.category.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
     const first = detail.variants[0];
     return NextResponse.json({
@@ -28,8 +28,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ pid:
       importableVariants: plan.ok ? plan.variants.length : 0,
       usStock: plan.ok ? plan.usStockTotal : 0,
       warehouses: inventory.warehouses,
-      shipping: freight.chosen,
-      shippingOptions: freight.options.slice(0, 6),
+      sourceWarehouse: freight.sourceCountry,
+      shippingOptions: freight.options.slice(0, 10),
+      deliveryOptions: plan.ok ? plan.shippingOptions : [],
+      bangladeshShipping: plan.ok && plan.shippingOptions.length > 0,
+      hasVideo: videos.length > 0,
+      videoCount: videos.length,
+      preferenceScore,
       productWeightGrams: detail.productWeightGrams,
       packingWeightGrams: detail.packingWeightGrams,
       dimensionsMm: first?.lengthMm && first.widthMm && first.heightMm ? { length: first.lengthMm, width: first.widthMm, height: first.heightMm } : null,
@@ -37,6 +42,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ pid:
       suggestedCategoryId: suggestCategory(detail.categoryName, categories),
       estimatedCost: plan.ok ? { product: plan.baseCost, shipping: plan.shippingCost, total: Math.round((plan.baseCost + plan.shippingCost) * 100) / 100 } : null,
       sellingPrice: plan.ok ? plan.basePrice : null,
+      sellingPriceUsd: plan.ok ? plan.basePriceUsd : null,
+      exchangeRate: plan.ok ? plan.exchangeRate : null,
       markupPercent: plan.ok ? plan.markupPercent : null,
       estimatedDelivery: plan.ok && plan.deliveryDaysMax ? { min: plan.deliveryDaysMin, max: plan.deliveryDaysMax } : null,
       importable: plan.ok && !alreadyImportedProductId,

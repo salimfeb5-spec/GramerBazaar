@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 const fmt = (t: Translate, date: Date | null) => date ? t.date(date, { dateStyle: "medium", timeStyle: "short" }) : t("Never");
 const money = (value: unknown) => `$${Number(value).toFixed(2)}`;
+const tierLabel: Record<string, string> = { EXPRESS: "🚀 Express", STANDARD: "📦 Standard", ECONOMY: "🌍 Economy" };
 
 export default async function CjProductsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const t = await getT();
@@ -25,7 +26,11 @@ export default async function CjProductsPage({ searchParams }: { searchParams: P
       select: {
         id: true, cjPid: true, source: true, warehouseCountry: true, cjProductCost: true, estShippingCost: true, markupPercentUsed: true, priceLocked: true,
         usStockTotal: true, syncStatus: true, lastSyncedAt: true, lastSyncError: true, deliveryDaysMin: true, deliveryDaysMax: true, logisticName: true,
-        product: { select: { id: true, name: true, slug: true, price: true, image: true, status: true, sku: true, _count: { select: { productVariants: true } } } }
+        sellingPriceUsd: true, exchangeRateUsed: true, videoUrl: true, bdShippingAvailable: true,
+        product: { select: {
+          id: true, name: true, slug: true, price: true, image: true, status: true, sku: true, video: true, _count: { select: { productVariants: true } },
+          shippingOptions: { select: { tier: true, methodName: true, costUsd: true, costBdt: true, deliveryDaysMin: true, deliveryDaysMax: true, processingDaysMin: true, processingDaysMax: true, isDefault: true }, orderBy: { tier: "asc" } }
+        } }
       }
     });
   } catch {
@@ -40,10 +45,14 @@ export default async function CjProductsPage({ searchParams }: { searchParams: P
     <p>{t("Filter:")}{" "}{["", "OK", "OUT_OF_STOCK", "ERROR", "REMOVED_ON_CJ"].map((value) => <Link key={value || "all"} href={value ? `/admin/cj/products?status=${value}` : "/admin/cj/products"} style={{ marginRight: 10, fontWeight: (status ?? "") === value ? 700 : 400 }}>{value || t("All")}</Link>)}</p>
     {links.length === 0 ? <p>{t("No CJ products yet.")}{" "}<Link href="/admin/cj/products/import">{t("Find & import products")}</Link>.</p> :
     <div style={{ overflowX: "auto" }}><table className="admin-payments-table">
-      <thead><tr><th>{t("Image")}</th><th>{t("Product")}</th><th>{t("Source")}</th><th>{t("CJ product ID")}</th><th>{t("Status")}</th><th>{t("Variants")}</th><th>{t("USA stock")}</th><th>{t("CJ cost")}</th><th>{t("Est. shipping")}</th><th>{t("Selling price")}</th><th>{t("Margin")}</th><th>{t("Delivery")}</th><th>{t("Sync")}</th></tr></thead>
+      <thead><tr><th>{t("Image")}</th><th>{t("Product")}</th><th>{t("Source")}</th><th>{t("CJ product ID")}</th><th>{t("Status")}</th><th>{t("Variants")}</th><th>{t("Stock")}</th><th>{t("CJ cost")}</th><th>{t("Selling price")}</th><th>{t("Shipping Cost (BDT)")}</th><th>{t("Delivery Time")}</th><th>{t("Shipping Method")}</th><th>{t("Video Available")}</th><th>{t("Margin")}</th><th>{t("Sync")}</th></tr></thead>
       <tbody>{links.map((link) => {
-        const cost = Number(link.cjProductCost) + Number(link.estShippingCost);
+        const rate = Number(link.exchangeRateUsed ?? 0);
         const price = Number(link.product.price);
+        const priceUsd = link.sellingPriceUsd === null ? (rate > 0 ? price / rate : null) : Number(link.sellingPriceUsd);
+        const marginUsd = priceUsd === null ? null : priceUsd - Number(link.cjProductCost);
+        const options = link.product.shippingOptions;
+        const hasVideo = Boolean(link.product.video || link.videoUrl);
         return <tr key={link.id}>
           <td><img src={link.product.image} alt="" width={56} height={56} style={{ objectFit: "cover", borderRadius: 6 }} /></td>
           <td style={{ minWidth: 200 }}><Link href={`/products/${link.product.slug}`}>{link.product.name}</Link><br /><small>{t("SKU")}{" "}{link.product.sku}</small></td>
@@ -53,10 +62,12 @@ export default async function CjProductsPage({ searchParams }: { searchParams: P
           <td>{t.num(link.product._count.productVariants || 1)}</td>
           <td>{t.num(link.usStockTotal)}</td>
           <td>{money(link.cjProductCost)}</td>
-          <td>{money(link.estShippingCost)}<br /><small>{link.logisticName ?? ""}</small></td>
-          <td style={{ minWidth: 190 }}><CjPriceEditor key={`${link.product.id}-${price}`} productId={link.product.id} price={price} locked={link.priceLocked} /><small>{link.priceLocked ? t("custom") : `markup ${Number(link.markupPercentUsed)}%`}</small></td>
-          <td>{money(price - cost)} ({t.num(cost > 0 ? Math.round(((price - cost) / price) * 100) : 0)}%)</td>
-          <td>{link.deliveryDaysMax ? `${link.deliveryDaysMin ?? "?"}–${link.deliveryDaysMax} days` : "—"}</td>
+          <td style={{ minWidth: 190 }}><CjPriceEditor key={`${link.product.id}-${price}`} productId={link.product.id} price={price} locked={link.priceLocked} /><small>{priceUsd === null ? "" : `${money(priceUsd)} · `}{rate > 0 ? `৳${rate}/$ · ` : ""}{link.priceLocked ? t("custom") : `markup ${Number(link.markupPercentUsed)}%`}</small></td>
+          <td style={{ minWidth: 150 }}>{options.length ? options.map((option) => <div key={option.tier}>{tierLabel[option.tier]}: <strong>{t.money(Number(option.costBdt))}</strong> <small>({money(option.costUsd)}){option.isDefault ? ` · ${t("default")}` : ""}</small></div>) : <span className="form-error">{t("No Bangladesh delivery")}</span>}</td>
+          <td style={{ minWidth: 130 }}>{options.length ? options.map((option) => <div key={option.tier}>{`${option.deliveryDaysMin ?? "?"}–${option.deliveryDaysMax ?? "?"}`}{" "}{t("days")}{option.processingDaysMax ? <small>{` + ${option.processingDaysMin ?? 0}–${option.processingDaysMax} ${t("processing")}`}</small> : null}</div>) : link.deliveryDaysMax ? `${link.deliveryDaysMin ?? "?"}–${link.deliveryDaysMax} ${t("days")}` : "—"}</td>
+          <td style={{ minWidth: 150 }}>{options.length ? options.map((option) => <div key={option.tier}><small>{option.methodName}</small></div>) : <small>{link.logisticName ?? "—"}</small>}</td>
+          <td>{hasVideo ? t("Yes") : t("No")}</td>
+          <td>{marginUsd === null || priceUsd === null ? "—" : <>{money(marginUsd)} ({t.num(priceUsd > 0 ? Math.round((marginUsd / priceUsd) * 100) : 0)}%)</>}</td>
           <td style={{ minWidth: 160 }}><strong>{link.syncStatus}</strong><br /><small>{fmt(t, link.lastSyncedAt)}</small>{link.lastSyncError ? <><br /><small className="form-error">{link.lastSyncError}</small></> : null}</td>
         </tr>;
       })}</tbody>

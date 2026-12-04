@@ -1,4 +1,5 @@
 import type { ProductStatus } from "@/lib/product-status";
+import type { DeliveryOptionView } from "@/lib/delivery-options";
 
 export type Product = {
   id: string;
@@ -27,6 +28,8 @@ export type Product = {
   vendorReviewCount?: number;
   sold?: number;
   createdAt?: string;
+  /** International delivery options (Express / Standard / Economy) with fees in BDT. */
+  deliveryOptions?: DeliveryOptionView[];
 };
 
 /** Canonical storefront path for a product. */

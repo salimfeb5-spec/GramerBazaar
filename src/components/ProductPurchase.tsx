@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { useCart } from "@/components/CartProvider";
@@ -10,10 +10,20 @@ import { ShippingIncludedBadge } from "@/components/ShippingIncludedBadge";
 import { variantAttributes, variantLabel, variantUnitPrice } from "@/lib/product-variants";
 import type { ProductStatus } from "@/lib/product-status";
 import { useI18n } from "@/components/I18nProvider";
+import { defaultDeliveryOption, estimatedArrival, formatArrivalRange, TIER_INFO, type ShippingTier } from "@/lib/delivery-options";
+
+const noSubscribe = () => () => undefined;
 
 export function ProductPurchase({ product, stock, status = "ACTIVE", shippingIncluded = true }: { product: Product; stock: number; status?: ProductStatus; shippingIncluded?: boolean }) {
-  const { t } = useI18n();
-  const { items, addItem, updateQuantity, ready, available, error } = useCart();
+  const { t, locale } = useI18n();
+  const { items, addItem, updateQuantity, setShippingTier, ready, available, error } = useCart();
+  const deliveryOptions = product.deliveryOptions ?? [];
+  const savedTier = items.find((item) => item.product.id === product.id && item.shippingTier)?.shippingTier;
+  const [tier, setTier] = useState<ShippingTier | null>(() => savedTier ?? defaultDeliveryOption(deliveryOptions)?.tier ?? null);
+  const delivery = deliveryOptions.find((option) => option.tier === tier) ?? defaultDeliveryOption(deliveryOptions);
+  // Arrival dates depend on "today": browser-only (null while server rendering) so the HTML matches.
+  const todayKey = useSyncExternalStore(noSubscribe, () => new Date().toISOString().slice(0, 10), () => null);
+  const today = todayKey ? new Date(`${todayKey}T06:00:00Z`) : null;
   const router = useRouter();
   const [quantity, setQuantity] = useState(1);
   const initialOption = product.variantInventory?.find((option) => option.stock > 0) ?? product.variantInventory?.[0];
@@ -35,8 +45,10 @@ export function ProductPurchase({ product, stock, status = "ACTIVE", shippingInc
     const variantId = selectedVariant?.id ?? (legacyVariant || undefined);
     const inCart = items.some((item) => item.product.id === product.id && item.variant === variantId);
     // Buy Now must set the quantity, not add on top of a line already in the cart.
-    if (buyNow && inCart) updateQuantity(product.id, quantity, variantId);
-    else addItem(product, quantity, variantId);
+    if (buyNow && inCart) {
+      updateQuantity(product.id, quantity, variantId);
+      if (delivery) setShippingTier(product.id, delivery.tier);
+    } else addItem(product, quantity, variantId, delivery?.tier);
     if (buyNow) {
       router.push("/checkout");
       return;
@@ -46,8 +58,30 @@ export function ProductPurchase({ product, stock, status = "ACTIVE", shippingInc
   }
 
   return <div className="product-purchase">
-    {!shippingIncluded && <p className="shipping-disclosure">{t("Shipping cost not included")}</p>}
+    {!shippingIncluded && !deliveryOptions.length && <p className="shipping-disclosure">{t("Shipping cost not included")}</p>}
+    {deliveryOptions.length > 0 && <p className="product-price-label">{t("Product price")}</p>}
     <h2 className="product-purchase-price">{t.money(selectedPrice)}</h2>
+    {deliveryOptions.length > 0 && delivery && <section className="delivery-options" aria-labelledby="delivery-options-heading">
+      <p className="delivery-cost-line"><span>{t("Shipping cost")}</span> <strong>{t.money(delivery.feeBdt)}</strong> <small>{t("per item")}</small></p>
+      <fieldset>
+        <legend id="delivery-options-heading">{t("Delivery option")}</legend>
+        {deliveryOptions.map((option) => {
+          const info = TIER_INFO[option.tier];
+          const id = `delivery-${option.tier.toLowerCase()}`;
+          return <label key={option.tier} htmlFor={id} className={`delivery-option${option.tier === delivery.tier ? " is-selected" : ""}`}>
+            <input type="radio" id={id} name="delivery-option" value={option.tier} checked={option.tier === delivery.tier}
+              onChange={() => { setTier(option.tier); if (items.some((item) => item.product.id === product.id)) setShippingTier(product.id, option.tier); }} />
+            <span className="delivery-option-icon" aria-hidden="true">{info.icon}</span>
+            <span className="delivery-option-text">
+              <strong>{t(info.label)}</strong>
+              <small>{t.digits(option.deliveryDaysMin)}–{t.digits(option.deliveryDaysMax)}{" "}{t("days")}{option.carrier ? ` · ${option.carrier}` : ""}</small>
+            </span>
+            <span className="delivery-option-fee">{t.money(option.feeBdt)}</span>
+          </label>;
+        })}
+      </fieldset>
+      <p className="delivery-arrival"><span>{t("Estimated arrival")}</span> <strong>{today ? formatArrivalRange(estimatedArrival(delivery, today), locale === "bn" ? "bn" : "en") : "…"}</strong></p>
+    </section>}
     {shippingIncluded === true && <div style={{ margin: "0.25rem 0 0.9rem" }}><ShippingIncludedBadge size="large" /></div>}
     {status === "SOLD" && <div className="notice product-sold-notice" role="status">{t("This product has sold and is no longer available to purchase.")}</div>}
     {status !== "SOLD" && <>

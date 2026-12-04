@@ -31,9 +31,10 @@ import { isPayPalMethod, paymentMethodLabel } from "@/lib/payment-methods";
 import { getSiteUrl } from "@/lib/site-url";
 import { customerOrderPath, guestCheckoutSchema, GuestCheckoutError, guestOrderToken, resolveGuestCustomer } from "@/lib/guest-checkout";
 import { MARKET_COUNTRY, stripeCurrency } from "@/lib/market";
+import { SHIPPING_TIERS, type ShippingTier } from "@/lib/delivery-options";
 
 const checkoutSchema = z.object({
-  items: z.array(z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(20), variant: z.string().trim().min(1).max(80).optional() })).min(1).max(50),
+  items: z.array(z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(20), variant: z.string().trim().min(1).max(80).optional(), shippingTier: z.enum(SHIPPING_TIERS).optional() })).min(1).max(50),
   recipientName: z.string().trim().min(2).max(100),
   phone: optionalPhoneSchema(),
   addressLine: z.string().trim().min(5).max(250),
@@ -199,7 +200,10 @@ export async function POST(request: Request) {
       where: { id: { in: [...quantities.keys()] } },
       select: shippingProductSelect
     });
-    const { vendorShippingCosts, totalShippingCost } = await quoteShipping(shippingProducts, quantities, parsed.data);
+    // Chosen international delivery option per product (Express / Standard / Economy); default when not chosen.
+    const tiers = new Map<string, ShippingTier>();
+    for (const item of items) if (item.shippingTier && !tiers.has(item.productId)) tiers.set(item.productId, item.shippingTier);
+    const { vendorShippingCosts, totalShippingCost, lineDelivery } = await quoteShipping(shippingProducts, quantities, parsed.data, undefined, tiers);
     const signedClick = (await cookies()).get(affiliateClickCookie)?.value;
     const secret = signedClick ? getAuthSecret() : undefined;
     if (signedClick && !secret) throw new Error("AUTH_SECRET must be configured for affiliate click attribution.");
@@ -327,6 +331,10 @@ export async function POST(request: Request) {
                 unitPrice: new Prisma.Decimal(variantUnitPrice(Number(product.price), adjustment).toFixed(2)),
                 quantity: item.quantity,
                 vendorId: product.vendorId,
+                ...(lineDelivery.has(product.id) ? (() => {
+                  const delivery = lineDelivery.get(product.id)!;
+                  return { shippingTier: delivery.tier, shippingMethod: delivery.methodName, shippingCost: new Prisma.Decimal((delivery.unitFee * item.quantity).toFixed(2)) };
+                })() : {}),
                 marketplaceFee: new Prisma.Decimal((product.vendorId ? feeBase * item.quantity : 0).toFixed(2)),
                 vendorEarnings: new Prisma.Decimal((product.vendorId ? (vendorBase + adjustment) * item.quantity : 0).toFixed(2))
               };
@@ -528,7 +536,7 @@ export async function POST(request: Request) {
       userId: customerId,
       guest: isGuestOrder,
       paymentMethod: parsed.data.paymentMethod,
-      items: items.map(({ productId, quantity, variant }) => ({ productId, quantity, variant })),
+      items: items.map(({ productId, quantity, variant, shippingTier }) => ({ productId, quantity, variant, ...(shippingTier ? { shippingTier } : {}) })),
       meta: error instanceof Prisma.PrismaClientKnownRequestError ? error.meta : undefined
     }, error);
     const busy = code === "P2034" || code === "P2028";

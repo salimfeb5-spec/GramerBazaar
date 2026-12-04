@@ -33,3 +33,22 @@ test("CJ images: rejects other hosts, bad redirects, HTTP errors and non-images"
   await assert.rejects(downloadCjImage("https://cf.cjdropshipping.com/a.jpg", fakeFetch(image, undefined, 404)), /HTTP 404/);
   await assert.rejects(downloadCjImage("https://cf.cjdropshipping.com/a.jpg", fakeFetch("<html>not an image</html>")));
 });
+
+test("product video: cached when small, streamed when large, CJ hosts only, Referer sent", async () => {
+  const { downloadCjVideo, CJ_VIDEO_REFERER } = await import("@/lib/cj/images");
+  const mp4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 1, 2, 3, 4]);
+  let referer: string | null = null;
+  const fakeFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+    referer = new Headers(init?.headers).get("referer");
+    return new Response(mp4, { headers: { "content-type": "video/mp4", "content-length": String(mp4.length) } });
+  }) as typeof fetch;
+  const url = "https://download-only-api.cjdropshipping.com/abc/case.mp4";
+  const small = await downloadCjVideo(url, 1024, fakeFetch);
+  assert.equal(small.data?.length, mp4.length);
+  assert.equal(referer, CJ_VIDEO_REFERER);
+  const large = await downloadCjVideo(url, 8, fakeFetch);
+  assert.equal(large.data, null);
+  await assert.rejects(downloadCjVideo("https://evil.example.com/x.mp4", 1024, fakeFetch));
+  const notVideo = (async () => new Response(new Uint8Array(16), { headers: { "content-type": "video/mp4" } })) as typeof fetch;
+  await assert.rejects(downloadCjVideo(url, 1024, notVideo), /not an MP4/);
+});

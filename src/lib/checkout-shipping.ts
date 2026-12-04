@@ -6,6 +6,9 @@
  *  - shippingIncluded === false → customer pays shipping, rated by the internal
  *    courier-style calculator (inside / outside Dhaka, per kg) using product weight × quantity,
  *    the vendor's business address (origin) and the customer's address (destination). One box per vendor.
+ *  - Products with international delivery options (ProductShippingOption: Express / Standard / Economy)
+ *    charge the chosen option's fee per item (default option when none was chosen); they are not
+ *    rated by the local courier calculator.
  *  - A paid-shipping product is NEVER silently shipped for ৳0. If it can't be rated,
  *    checkout is blocked unless an admin has set a fallback rate (SiteSetting
  *    "shippingFallbackRate" or env SHIPPING_FALLBACK_RATE, in Taka per vendor shipment).
@@ -15,6 +18,7 @@ import { calculateInternalShippingRate } from "@/lib/internal-shipping";
 import { convertWeight, type WeightUnit } from "@/lib/shipping-calculation";
 import { vendorShippingAddressProblems } from "@/lib/vendor-shipping-address";
 import { MARKET_COUNTRY } from "@/lib/market";
+import { selectedDeliveryOption, type ShippingTier } from "@/lib/delivery-options";
 export const SHIPPING_ORIGIN_MISSING_MESSAGE = "This product cannot be shipped because the seller's shipping address is missing. Please contact the seller.";
 /** e.g. "...seller's shipping address is incomplete (Vendor ZIP code missing). Please contact the seller." */
 export function shippingOriginIncompleteMessage(problems: string[]) {
@@ -74,6 +78,8 @@ export type ShippingProduct = {
   widthUnit: string | null;
   heightUnit: string | null;
   weightUnit: string | null;
+  /** International delivery options; when present they replace the local courier rate. */
+  shippingOptions?: Array<{ tier: ShippingTier; costBdt: DecimalLike; methodName: string; isDefault: boolean }>;
 };
 
 export const shippingProductSelect = {
@@ -88,8 +94,12 @@ export const shippingProductSelect = {
   lengthUnit: true,
   widthUnit: true,
   heightUnit: true,
-  weightUnit: true
+  weightUnit: true,
+  shippingOptions: { select: { tier: true, costBdt: true, methodName: true, isDefault: true } }
 } as const;
+
+/** Delivery fee per product line for products with international delivery options. */
+export type LineDelivery = { tier: ShippingTier; methodName: string; unitFee: number; total: number };
 
 export type ShippingDestination = {
   recipientName?: string;
@@ -156,6 +166,8 @@ export type ShippingQuote = {
   paidShippingProductIds: string[];
   /** Vendor groups priced with the admin fallback rate instead of EasyPost. */
   fallbackUsed: boolean;
+  /** productId → chosen international delivery option and fee (only products with delivery options). */
+  lineDelivery: Map<string, LineDelivery>;
 };
 
 /**
@@ -166,10 +178,13 @@ export async function quoteShipping(
   products: ShippingProduct[],
   quantities: Map<string, number>,
   destination: ShippingDestination,
-  deps: ShippingDeps = defaultDeps
+  deps: ShippingDeps = defaultDeps,
+  tiers: Map<string, ShippingTier> = new Map()
 ): Promise<ShippingQuote> {
-  const freeShippingProductIds = products.filter((product) => product.shippingIncluded === true).map((product) => product.id);
-  const paidProducts = products.filter((product) => product.shippingIncluded !== true);
+  const hasOptions = (product: ShippingProduct) => Boolean(product.shippingOptions?.length);
+  const freeShippingProductIds = products.filter((product) => product.shippingIncluded === true && !hasOptions(product)).map((product) => product.id);
+  const optionProducts = products.filter(hasOptions);
+  const paidProducts = products.filter((product) => product.shippingIncluded !== true && !hasOptions(product));
   const vendorShippingCosts = new Map<string, number>();
   for (const product of products) if (product.vendorId) vendorShippingCosts.set(product.vendorId, 0);
 
@@ -177,9 +192,26 @@ export async function quoteShipping(
     vendorShippingCosts,
     totalShippingCost: 0,
     freeShippingProductIds,
-    paidShippingProductIds: paidProducts.map((product) => product.id),
-    fallbackUsed: false
+    paidShippingProductIds: [...optionProducts, ...paidProducts].map((product) => product.id),
+    fallbackUsed: false,
+    lineDelivery: new Map()
   };
+
+  // International delivery options: chosen (or default) option's fee × quantity, no address needed to price it.
+  for (const product of optionProducts) {
+    const options = product.shippingOptions!.map((option) => ({ ...option, feeBdt: Number(option.costBdt?.toString() ?? Number.NaN) }));
+    const option = selectedDeliveryOption(options, tiers.get(product.id));
+    if (!option || !Number.isFinite(option.feeBdt) || option.feeBdt < 0) {
+      const unavailable = new ShippingUnavailableError([product.id], [product.name], "No delivery option is available for this product.", "carrier_error");
+      unavailable.message = `${product.name}: This product cannot be delivered right now. Please remove it from your cart.`;
+      throw unavailable;
+    }
+    const quantity = quantities.get(product.id) ?? 1;
+    const total = Math.round(option.feeBdt * quantity * 100) / 100;
+    quote.lineDelivery.set(product.id, { tier: option.tier, methodName: option.methodName, unitFee: option.feeBdt, total });
+    if (product.vendorId) vendorShippingCosts.set(product.vendorId, Math.round(((vendorShippingCosts.get(product.vendorId) ?? 0) + total) * 100) / 100);
+    quote.totalShippingCost = Math.round((quote.totalShippingCost + total) * 100) / 100;
+  }
   if (!paidProducts.length) return quote;
 
   // Bangladeshi couriers do not need a postal code; other countries still do.
@@ -222,7 +254,7 @@ export async function quoteShipping(
       cost = fallbackRate;
       quote.fallbackUsed = true;
     }
-    if (vendorId) vendorShippingCosts.set(vendorId, cost);
+    if (vendorId) vendorShippingCosts.set(vendorId, Math.round(((vendorShippingCosts.get(vendorId) ?? 0) + cost) * 100) / 100);
     quote.totalShippingCost = Math.round((quote.totalShippingCost + cost) * 100) / 100;
   }
   return quote;

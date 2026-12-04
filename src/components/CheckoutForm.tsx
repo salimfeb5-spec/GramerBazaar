@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn, useSession } from "next-auth/react";
 import { useCart } from "@/components/CartProvider";
+import { isShippingTier, selectedDeliveryOption, TIER_INFO } from "@/lib/delivery-options";
 import { formatCurrency } from "@/lib/currency";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { AddressRegionFields } from "@/components/AddressRegionFields";
@@ -57,7 +58,7 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
 }) {
   const { t } = useI18n();
   const { data: session, status } = useSession();
-  const { items, clearCart, ready: cartReady, error: cartError } = useCart();
+  const { items, clearCart, setShippingTier, ready: cartReady, error: cartError } = useCart();
   // PayPal / Venmo / Pay Later only when every vendor in the cart has a verified PayPal account.
   const paypalAvailability = usePayPalAvailability(items.map((item) => item.product.id));
   const paypalSupported = paypalAvailability.status === "ready" && paypalAvailability.paypal;
@@ -88,7 +89,7 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
     const unitPrice = item.product.price + (option?.priceAdjustment ?? 0);
     return sum + unitPrice * item.quantity;
   }, 0);
-  const itemsKey = JSON.stringify(items.map(({ product, quantity, variant }) => [product.id, quantity, variant ?? ""]));
+  const itemsKey = JSON.stringify(items.map(({ product, quantity, variant, shippingTier }) => [product.id, quantity, variant ?? "", shippingTier ?? ""]));
   const shippingCost = quote.status === "ready" ? quote.shipping : 0;
   const tax = quote.status === "ready" ? quote.tax : 0;
   const total = subtotal + shippingCost + tax;
@@ -110,7 +111,7 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          items: items.map(({ product, quantity, variant }) => ({ productId: product.id, quantity, ...(variant ? { variant } : {}) })),
+          items: items.map(({ product, quantity, variant, shippingTier }) => ({ productId: product.id, quantity, ...(variant ? { variant } : {}), ...(shippingTier ? { shippingTier } : {}) })),
           recipientName: text("recipientName"),
           phone: text("phone"),
           addressLine: text("addressLine"),
@@ -170,7 +171,7 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        items: items.map(({ product, quantity, variant }) => ({ productId: product.id, quantity, ...(variant ? { variant } : {}) })),
+        items: items.map(({ product, quantity, variant, shippingTier }) => ({ productId: product.id, quantity, ...(variant ? { variant } : {}), ...(shippingTier ? { shippingTier } : {}) })),
         recipientName: fields.get("recipientName"),
         phone: fields.get("phone"),
         addressLine: fields.get("addressLine"),
@@ -379,7 +380,18 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
           return <div className="summary-line" key={`${item.product.id}:${item.variant ?? ""}`} style={{ alignItems: "flex-start" }}>
             <span style={{ display: "grid", gap: "0.25rem" }}>
               <span>{item.product.name} × {t.num(item.quantity)}</span>
-              {freeShippingIds.has(item.product.id) && <ShippingIncludedBadge label={t("Free Shipping")} />}
+              {freeShippingIds.has(item.product.id) && !item.product.deliveryOptions?.length && <ShippingIncludedBadge label={t("Free Shipping")} />}
+              {(() => {
+                const options = item.product.deliveryOptions ?? [];
+                const delivery = selectedDeliveryOption(options, item.shippingTier);
+                if (!delivery) return null;
+                return <label style={{ display: "grid", gap: 2, fontSize: "0.8rem" }}>
+                  <span>{t("Delivery option")}</span>
+                  <select value={delivery.tier} onChange={(event) => { if (isShippingTier(event.target.value)) setShippingTier(item.product.id, event.target.value); }}>
+                    {options.map((option) => <option key={option.tier} value={option.tier}>{`${TIER_INFO[option.tier].icon} ${t(TIER_INFO[option.tier].label)} (${t.digits(option.deliveryDaysMin)}–${t.digits(option.deliveryDaysMax)} ${t("days")}) · ${t.money(option.feeBdt)}`}</option>)}
+                  </select>
+                </label>;
+              })()}
               {blockedIds.has(item.product.id) && <small style={{ color: "#b42318", fontWeight: 600 }}>{t("Cannot be shipped. Contact the seller or remove it from your bag.")}</small>}
               {paypalConfigured && paypalUnsupportedIds.has(item.product.id) && <small style={{ color: "#6b7280" }}>{t("Seller does not accept PayPal")}</small>}
             </span>

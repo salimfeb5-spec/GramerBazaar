@@ -13,6 +13,9 @@ type Props = {
   disabledByEnv: boolean;
   enabled: boolean;
   markupPercent: number;
+  usdToBdtRate: number;
+  processingDaysMin: number;
+  processingDaysMax: number;
 };
 
 async function send(url: string, method: string, body?: unknown) {
@@ -58,7 +61,10 @@ export function CjSettingsPanel(props: Props) {
     });
   }
 
-  const example = Number.isFinite(markup) && markup >= 0 ? cjSellingPrice(20, 5, Math.round(markup * 100) / 100) : null;
+  const example = Number.isFinite(markup) && markup >= 0 ? cjSellingPrice(20, 0, Math.round(markup * 100) / 100) : null;
+  const [rate, setRate] = useState(String(props.usdToBdtRate));
+  const [processingMin, setProcessingMin] = useState(String(props.processingDaysMin));
+  const [processingMax, setProcessingMax] = useState(String(props.processingDaysMax));
 
   return <div style={{ display: "grid", gap: 20 }}>
     {message && <p className="notice" role="status">{t(message)}</p>}
@@ -118,12 +124,37 @@ export function CjSettingsPanel(props: Props) {
             return `Markup saved: ${Math.round(markup * 100) / 100}%. Applies to new imports and the next price sync.`;
           })}>{busy === "markup" ? t("Saving…") : t("Save markup")}</button>
         </div>
-        <small>{t("Selling price = (CJ product cost + estimated CJ shipping) × (1 + markup).")}{" "}{example !== null ? `Example: ($20 + $5) → $${example.toFixed(2)}.` : null}{" "}{t("Admin-only; customers only see the selling price and Free Shipping.")}</small>
+        <small>{t("Selling price = CJ product cost × (1 + markup), converted to Taka. Delivery is charged separately per option (Express / Standard / Economy).")}{" "}{example !== null ? `Example: $20 → $${example.toFixed(2)} → ৳${Math.ceil(example * (Number(rate) || 0))}.` : null}</small>
+      </div>
+
+      <div className="form-field" style={{ marginTop: 16 }}>
+        <label htmlFor="cj-rate">{t("Exchange rate (Taka per 1 USD)")}</label>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <input id="cj-rate" type="number" min="50" max="500" step="0.01" value={rate} onChange={(event) => setRate(event.target.value)} style={{ width: 120 }} />
+          <button type="button" className="button-primary" disabled={busy !== null || !(Number(rate) >= 50)} onClick={() => run("rate", async () => {
+            await send("/api/admin/cj/settings", "PATCH", { usdToBdtRate: Math.round(Number(rate) * 10_000) / 10_000 });
+            return "Exchange rate saved. It applies to new imports and the next price sync.";
+          })}>{busy === "rate" ? t("Saving…") : t("Save rate")}</button>
+        </div>
+        <small>{t("Product prices and delivery fees are converted from USD with this rate and rounded up to whole Taka. Run a price sync after changing it.")}</small>
+      </div>
+
+      <div className="form-field" style={{ marginTop: 16 }}>
+        <label htmlFor="cj-processing-min">{t("Supplier processing time (days)")}</label>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <input id="cj-processing-min" aria-label={t("Minimum processing days")} type="number" min="0" max="30" step="1" value={processingMin} onChange={(event) => setProcessingMin(event.target.value)} style={{ width: 80 }} />
+          <span>–</span>
+          <input aria-label={t("Maximum processing days")} type="number" min="0" max="30" step="1" value={processingMax} onChange={(event) => setProcessingMax(event.target.value)} style={{ width: 80 }} />
+          <button type="button" className="button-primary" disabled={busy !== null} onClick={() => run("processing", async () => {
+            await send("/api/admin/cj/settings", "PATCH", { processingDaysMin: Math.round(Number(processingMin)), processingDaysMax: Math.round(Number(processingMax)) });
+            return "Processing time saved. It applies to new imports and the next price sync.";
+          })}>{busy === "processing" ? t("Saving…") : t("Save")}</button>
+        </div>
+        <small>{t("Added to the delivery time when customers see their estimated arrival date.")}</small>
       </div>
 
       <fieldset style={{ marginTop: 16, border: 0, padding: 0 }}>
         <legend><strong>{t("Phase 1 locks")}</strong></legend>
-        <label style={{ display: "flex", gap: 8 }}><input type="checkbox" checked={false} disabled readOnly />{" "}{t("Allow non-USA warehouses —")}{" "}<em>{t("OFF (USA warehouses only)")}</em></label>
         <label style={{ display: "flex", gap: 8 }}><input type="checkbox" checked={false} disabled readOnly />{" "}{t("Auto Approve & Auto Pay CJ orders —")}{" "}<em>{t("OFF (an admin approves and pays every CJ order)")}</em></label>
       </fieldset>
     </section>

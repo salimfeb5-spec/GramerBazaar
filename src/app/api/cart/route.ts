@@ -8,12 +8,15 @@ import { prisma } from "@/lib/prisma";
 import { lockMarketingCart, updateMarketingCartRevision } from "@/lib/marketing-cart-revisions";
 import { variantAttributes } from "@/lib/product-variants";
 import { productDescriptionText } from "@/lib/rich-text";
+import { SHIPPING_TIERS } from "@/lib/delivery-options";
+import { deliveryOptionViews, deliveryOptionSelect } from "@/lib/delivery-options-server";
 
 const updateSchema = z.object({
   items: z.array(z.object({
     productId: z.string().min(1),
     quantity: z.number().int().min(1).max(20),
-    variant: z.string().trim().min(1).max(80).optional()
+    variant: z.string().trim().min(1).max(80).optional(),
+    shippingTier: z.enum(SHIPPING_TIERS).optional()
   })).max(50)
 });
 
@@ -30,13 +33,14 @@ async function getCartItems(userId: string) {
         include: {
           category: { select: { name: true } },
           productVariants: { select: { id: true, size: true, color: true, attributes: true, sku: true, priceAdjustment: true, stock: true }, orderBy: [{ size: "asc" }, { color: "asc" }] },
-          reviews: { where: { status: "APPROVED" }, select: { rating: true } }
+          reviews: { where: { status: "APPROVED" }, select: { rating: true } },
+          shippingOptions: { select: deliveryOptionSelect }
         }
       }
     },
     orderBy: { createdAt: "asc" }
   });
-  return rows.map(({ product, quantity, variantKey }) => ({
+  return rows.map(({ product, quantity, variantKey, shippingTier }) => ({
     product: {
       id: product.id,
       name: product.name,
@@ -52,10 +56,12 @@ async function getCartItems(userId: string) {
         attributes: variantAttributes(variant),
         priceAdjustment: variant.priceAdjustment === null ? null : Number(variant.priceAdjustment)
       })),
-      status: product.status
+      status: product.status,
+      ...(product.shippingOptions.length ? { deliveryOptions: deliveryOptionViews(product.shippingOptions) } : {})
     },
     quantity,
-    ...(variantKey ? { variant: variantKey } : {})
+    ...(variantKey ? { variant: variantKey } : {}),
+    ...(shippingTier ? { shippingTier } : {})
   }));
 }
 
@@ -126,7 +132,8 @@ export async function PUT(request: Request) {
             productId: item.productId,
             productVariantId: productById.get(item.productId)?.productVariants.some((variant) => variant.id === item.variant) ? item.variant : null,
             variantKey: item.variant ?? "",
-            quantity: item.quantity
+            quantity: item.quantity,
+            shippingTier: item.shippingTier ?? null
           }))
         });
       }

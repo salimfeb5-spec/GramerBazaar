@@ -4,15 +4,19 @@ import { trackEvent } from "@/lib/analytics-client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import type { Product } from "@/lib/catalog";
+import { isShippingTier, type ShippingTier } from "@/lib/delivery-options";
 
-export type CartItem = { product: Product; quantity: number; variant?: string };
+/** shippingTier: chosen delivery option for products with international delivery options. */
+export type CartItem = { product: Product; quantity: number; variant?: string; shippingTier?: ShippingTier };
 type CartContextValue = {
   items: CartItem[];
   count: number;
   ready: boolean;
   available: boolean;
   error: string;
-  addItem: (product: Product, quantity?: number, variant?: string) => void;
+  addItem: (product: Product, quantity?: number, variant?: string, shippingTier?: ShippingTier) => void;
+  /** Delivery option for every line of a product. */
+  setShippingTier: (productId: string, shippingTier: ShippingTier) => void;
   updateQuantity: (productId: string, quantity: number, variant?: string) => void;
   removeItem: (productId: string, variant?: string) => void;
   clearCart: () => Promise<boolean>;
@@ -38,7 +42,8 @@ function isCartItem(value: unknown): value is CartItem {
     "rating" in product && typeof product.rating === "number" &&
     "reviewCount" in product && typeof product.reviewCount === "number" &&
     "image" in product && typeof product.image === "string" &&
-    (!("variant" in value) || typeof value.variant === "string");
+    (!("variant" in value) || typeof value.variant === "string") &&
+    (!("shippingTier" in value) || value.shippingTier === undefined || isShippingTier(value.shippingTier));
 }
 
 function readGuestCart(): CartItem[] {
@@ -150,10 +155,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           method: clear ? "DELETE" : "PUT",
           headers: clear ? undefined : { "Content-Type": "application/json" },
           body: clear ? undefined : JSON.stringify({
-            items: items.map(({ product, quantity, variant }) => ({
+            items: items.map(({ product, quantity, variant, shippingTier }) => ({
               productId: product.id,
               quantity,
-              ...(variant ? { variant } : {})
+              ...(variant ? { variant } : {}),
+              ...(shippingTier ? { shippingTier } : {})
             }))
           })
         });
@@ -192,14 +198,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     else void persistCustomerCart(scope, nextItems);
   }, [persistCustomerCart, ready, scope]);
 
-  const addItem = useCallback((product: Product, quantity = 1, variant?: string) => {
+  const addItem = useCallback((product: Product, quantity = 1, variant?: string, shippingTier?: ShippingTier) => {
     if (!ready || scope === null || scope === "blocked") return;
     const current = cartState.scope === scope ? cartState.items : EMPTY_CART;
     const existing = current.find((item) => item.product.id === product.id && item.variant === variant);
     void trackEvent("ADD_TO_CART", { productId: product.id });
-    saveItems(existing
+    const added = existing
       ? current.map((item) => item.product.id === product.id && item.variant === variant ? { ...item, quantity: Math.min(item.quantity + quantity, 20) } : item)
-      : [...current, { product, quantity: Math.min(Math.max(quantity, 1), 20), ...(variant ? { variant } : {}) }]);
+      : [...current, { product, quantity: Math.min(Math.max(quantity, 1), 20), ...(variant ? { variant } : {}) }];
+    // One delivery option per product: the latest choice applies to all its lines.
+    saveItems(shippingTier ? added.map((item) => item.product.id === product.id ? { ...item, shippingTier } : item) : added);
+  }, [cartState, ready, saveItems, scope]);
+
+  const setShippingTier = useCallback((productId: string, shippingTier: ShippingTier) => {
+    if (!ready || scope === null || scope === "blocked") return;
+    const current = cartState.scope === scope ? cartState.items : EMPTY_CART;
+    saveItems(current.map((item) => item.product.id === productId ? { ...item, shippingTier } : item));
   }, [cartState, ready, saveItems, scope]);
 
   const updateQuantity = useCallback((productId: string, quantity: number, variant?: string) => {
@@ -235,6 +249,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     available,
     error,
     addItem,
+    setShippingTier,
     updateQuantity,
     removeItem,
     clearCart

@@ -34,6 +34,7 @@ import { getT } from "@/lib/i18n/server";
 import { localizeMetadata } from "@/lib/seo";
 import { getLocale } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n/translate";
+import { deliveryOptionSelect, deliveryOptionViews } from "@/lib/delivery-options-server";
 
 type ProductRouteProps = { params: Promise<{ slug: string }> };
 
@@ -73,7 +74,8 @@ export default async function ProductPage({ params }: ProductRouteProps) {
       vendor: { select: { name: true, slug: true, isApproved: true, paypalEmail: true, paypalVerifiedAt: true, isMarketplaceOwned: true, user: { select: { imageType: true, updatedAt: true } } } },
       reviews: { where: { status: "APPROVED" }, include: { user: { select: { name: true } }, media: true }, orderBy: { createdAt: "desc" } },
       media: { select: { id: true, type: true, position: true }, orderBy: { position: "asc" } },
-      productVariants: { select: { id: true, size: true, color: true, attributes: true, sku: true, priceAdjustment: true, stock: true }, orderBy: [{ size: "asc" }, { color: "asc" }] }
+      productVariants: { select: { id: true, size: true, color: true, attributes: true, sku: true, priceAdjustment: true, stock: true }, orderBy: [{ size: "asc" }, { color: "asc" }] },
+      shippingOptions: { select: deliveryOptionSelect }
     }
   }) : null;
   // Demo catalog items exist only for local development without a database.
@@ -139,7 +141,8 @@ export default async function ProductPage({ params }: ProductRouteProps) {
       attributes: variantAttributes(variant),
       priceAdjustment: variant.priceAdjustment === null ? null : Number(variant.priceAdjustment)
     })),
-    status: product.status
+    status: product.status,
+    ...(product.shippingOptions.length ? { deliveryOptions: deliveryOptionViews(product.shippingOptions) } : {})
   };
   const imageMedia = product.media.filter((media) => media.type === "IMAGE");
   const videoMedia = product.media.find((media) => media.type === "VIDEO");
@@ -147,9 +150,12 @@ export default async function ProductPage({ params }: ProductRouteProps) {
     ? product.images.map((image, index) => productImageUrl(product.id, image, index, imageMedia[index]?.id))
     : [productImageUrl(product.id, product.image, 0, imageMedia[0]?.id)];
   const promoLabel = promoBadgeLabel(product.promoBadge);
+  // The product video sits right after the main image so customers find it alongside the photos.
+  const imageItems = mediaImages.map((src, index) => ({ type: "image" as const, src, alt: `${product.name} image ${index + 1}` }));
   const galleryItems: ProductGalleryItem[] = [
-    ...mediaImages.map((src, index) => ({ type: "image" as const, src, alt: `${product.name} image ${index + 1}` })),
-    ...(product.video ? [{ type: "video" as const, src: productVideoUrl(product.id, product.video, videoMedia?.id), alt: `${product.name} video` }] : [])
+    ...imageItems.slice(0, 1),
+    ...(product.video ? [{ type: "video" as const, src: productVideoUrl(product.id, product.video, videoMedia?.id), alt: `${product.name} video` }] : []),
+    ...imageItems.slice(1)
   ];
   const productPath = `/products/${product.slug}`;
   const ageRange = ({ infant: [0, 1], toddler: [1, 5], kids: [5, 13], adult: [13, undefined] } as Record<string, [number, number | undefined]>)[product.ageGroup ?? ""];

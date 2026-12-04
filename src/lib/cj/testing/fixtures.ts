@@ -35,7 +35,12 @@ export const phoneCase: MockCatalogProduct = {
       { vid: "V-CASE-CLEAR-M", inventory: [{ countryCode: "US", totalInventory: 12, cjInventory: 12, factoryInventory: 0, verifiedWarehouse: 1 }] },
       { vid: "V-CASE-PINK-L", inventory: [{ countryCode: "CN", totalInventory: 3000 }] }
     ]
-  }
+  },
+  videos: [
+    { videoId: "vid-removed", videoUrl: "https://download-only-api.cjdropshipping.com/old/removed.mp4", videoState: "DELETE_STATE" },
+    { videoId: "vid-1", videoUrl: "https://download-only-api.cjdropshipping.com/abc/case.mp4", coverURL: "https://cf.cjdropshipping.com/cover.jpg", videoState: "ON_STATE", duration: 39.5 },
+    { videoId: "vid-2", videoUrl: "https://download-only-api.cjdropshipping.com/abc/case-2.mp4", videoState: "ON_STATE" }
+  ]
 };
 
 /** Single-variant kitchen tool in a US warehouse. */

@@ -3,21 +3,26 @@
  * "GramerBazaar Official Store" vendor. Customers see only GramerBazaar data:
  *   - title/description cleaned of CJ, supplier and contact references
  *   - images downloaded and served from /api/products/:id/media/:mediaId (never CJ URLs)
- *   - a GramerBazaar SKU (allocate_product_sku), brand "GramerBazaar", Free Shipping
- * CJ ids, costs, warehouses and freight live only in CjProductLink / CjVariantLink.
+ *   - the first product video cached/streamed via /api/products/:id/media/:mediaId (never a CJ URL)
+ *   - a GramerBazaar SKU (allocate_product_sku), brand "GramerBazaar"
+ *   - price in BDT (USD kept on CjProductLink) and Bangladesh delivery options (Express / Standard /
+ *     Economy) in ProductShippingOption with fees in USD and BDT
+ * CJ ids, costs, warehouses, carrier names and the source video URL live only in admin-only tables.
  */
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
-import { estimateCjFreight, getCjInventory, getCjProductDetail, type CjCall, type CjInventory } from "@/lib/cj/catalog";
+import { getCjInventory, getCjProductDetail, getCjProductVideos, type CjCall, type CjVideo } from "@/lib/cj/catalog";
+import { DEFAULT_USD_TO_BDT, importPreferenceScore } from "@/lib/cj/bd-delivery";
+import { quoteBangladeshFreight } from "@/lib/cj/bd-freight";
 import { CjApiError } from "@/lib/cj/client";
-import { downloadCjImage, type StoredImage } from "@/lib/cj/images";
+import { downloadCjImage, downloadCjVideo, type StoredImage, type StoredVideo } from "@/lib/cj/images";
 import { cjLog } from "@/lib/cj/log";
 import { storeForCjImport } from "@/lib/cj/official-store";
 import { buildImportPlan, suggestCategory, type ImportPlan } from "@/lib/cj/product-mapper";
 import { findCjTraces } from "@/lib/cj/sanitize";
 import { variantLabel } from "@/lib/product-variants";
 
-export type CjImportDeps = { db: PrismaClient; call: CjCall; fetchImage?: typeof fetch; log?: typeof cjLog };
+export type CjImportDeps = { db: PrismaClient; call: CjCall; fetchImage?: typeof fetch; fetchVideo?: typeof fetch; log?: typeof cjLog };
 
 export type CjImportErrorCode = "ALREADY_IMPORTED" | "DUPLICATE_SKU" | "DUPLICATE_VARIANT" | "NOT_ELIGIBLE" | "NOT_FOUND" | "IMAGES_FAILED" | "CJ_TRACE" | "NO_CATEGORY";
 
@@ -31,27 +36,19 @@ export class CjImportError extends Error {
 const PRODUCT_NOT_FOUND_CODES = new Set([1602001, 1602002]);
 const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "product";
 
-async function loadSettings(db: PrismaClient) {
-  const row = await db.cjConnection.findUnique({ where: { id: "default" }, select: { markupPercent: true, allowNonUsWarehouses: true } });
-  return { markupPercent: row ? Number(row.markupPercent) : 40, allowNonUsWarehouses: row?.allowNonUsWarehouses ?? false };
-}
-
-function bestFreightVid(inventory: CjInventory, variantIds: string[], allowNonUs: boolean) {
-  let best: { vid: string; stock: number; country: string } | null = null;
-  for (const vid of variantIds) {
-    const counts = inventory.byVariant.get(vid) ?? {};
-    const us = counts.US ?? 0;
-    if (us > (best?.stock ?? 0)) best = { vid, stock: us, country: "US" };
-  }
-  if (!best && allowNonUs) {
-    for (const vid of variantIds) for (const [country, stock] of Object.entries(inventory.byVariant.get(vid) ?? {})) if (stock > (best?.stock ?? 0)) best = { vid, stock, country };
-  }
-  return best;
+export async function loadCjPricingSettings(db: PrismaClient) {
+  const row = await db.cjConnection.findUnique({ where: { id: "default" }, select: { markupPercent: true, usdToBdtRate: true, processingDaysMin: true, processingDaysMax: true } });
+  return {
+    markupPercent: row ? Number(row.markupPercent) : 40,
+    usdToBdtRate: row ? Number(row.usdToBdtRate) : DEFAULT_USD_TO_BDT,
+    processingDaysMin: row?.processingDaysMin ?? 1,
+    processingDaysMax: row?.processingDaysMax ?? 3
+  };
 }
 
 /** Everything the admin preview shows, and what import uses. No database writes. */
 export async function planCjImport(deps: CjImportDeps, pid: string) {
-  const settings = await loadSettings(deps.db);
+  const settings = await loadCjPricingSettings(deps.db);
   let detail;
   try {
     detail = await getCjProductDetail(deps.call, pid);
@@ -60,11 +57,13 @@ export async function planCjImport(deps: CjImportDeps, pid: string) {
     throw error;
   }
   const inventory = await getCjInventory(deps.call, pid);
-  const source = bestFreightVid(inventory, detail.variants.map((variant) => variant.vid), settings.allowNonUsWarehouses);
-  const freight = source ? await estimateCjFreight(deps.call, source.vid, source.country, "US") : { options: [], chosen: null };
-  const plan = buildImportPlan(detail, inventory, freight.chosen, settings);
+  const freight = await quoteBangladeshFreight(deps.call, inventory, detail.variants.map((variant) => variant.vid));
+  // Videos are optional: a failed lookup never blocks an import.
+  const videos: CjVideo[] = await getCjProductVideos(deps.call, detail.pid).catch(() => []);
+  const plan = buildImportPlan(detail, inventory, freight.options, freight.sourceCountry, settings);
   const existing = await deps.db.cjProductLink.findUnique({ where: { cjPid: detail.pid }, select: { productId: true } });
-  return { detail, inventory, freight, plan, settings, alreadyImportedProductId: existing?.productId ?? null };
+  const preferenceScore = plan.ok ? importPreferenceScore({ hasVideo: videos.length > 0, options: plan.shippingOptions }) : 0;
+  return { detail, inventory, freight, videos, plan, settings, preferenceScore, alreadyImportedProductId: existing?.productId ?? null };
 }
 
 async function downloadImages(urls: string[], fetchImpl: typeof fetch | undefined) {
@@ -86,7 +85,7 @@ export async function importCjProduct(deps: CjImportDeps, input: CjImportInput) 
     const already = await deps.db.cjProductLink.findUnique({ where: { cjPid: pid }, select: { productId: true } });
     if (already) throw new CjImportError("ALREADY_IMPORTED", "This CJ product is already imported.", already.productId);
 
-    const { detail, plan, alreadyImportedProductId } = await planCjImport(deps, pid);
+    const { detail, plan, videos, alreadyImportedProductId } = await planCjImport(deps, pid);
     if (alreadyImportedProductId) throw new CjImportError("ALREADY_IMPORTED", "This CJ product is already imported.", alreadyImportedProductId);
     if (!plan.ok) throw new CjImportError("NOT_ELIGIBLE", plan.reason);
 
@@ -115,15 +114,18 @@ export async function importCjProduct(deps: CjImportDeps, input: CjImportInput) 
     const images = await downloadImages(plan.images, deps.fetchImage);
     if (!images.stored.length) throw new CjImportError("IMAGES_FAILED", `No product image could be downloaded (${images.failures[0] ?? "unknown error"}).`);
 
+    // First available video: cached when small enough, otherwise streamed through GramerBazaar.
+    const video = videos[0] ? await prepareVideo(videos[0].url, deps.fetchVideo, log, pid) : null;
+
     // Sub-Admin import → that Sub-Admin's store; Master Admin (or no store) → GramerBazaar Official Store.
     const vendor = await storeForCjImport(deps.db, input.actorId);
-    const created = await createProduct(deps.db, { plan, detail, images: images.stored, categoryId, vendorId: vendor.id, vendorName: vendor.name, draft: Boolean(input.draft), actorId: input.actorId ?? null });
-    await log("IMPORT", "INFO", `Imported "${plan.title}" (${plan.variants.length} variant${plan.variants.length === 1 ? "" : "s"}, ${plan.usStockTotal} in USA stock, $${plan.basePrice.toFixed(2)}).`, {
+    const created = await createProduct(deps.db, { plan, detail, images: images.stored, video, categoryId, vendorId: vendor.id, vendorName: vendor.name, draft: Boolean(input.draft), actorId: input.actorId ?? null });
+    await log("IMPORT", "INFO", `Imported "${plan.title}" (${plan.variants.length} variant${plan.variants.length === 1 ? "" : "s"}, ${plan.usStockTotal} in ${plan.warehouseCountry} stock, ৳${plan.basePrice} / $${plan.basePriceUsd.toFixed(2)}, ${plan.shippingOptions.length} delivery option(s), ${video ? "video" : "no video"}).`, {
       ref: created.productId,
       actorId: input.actorId,
-      detail: { cjPid: detail.pid, images: images.stored.length, imageFailures: images.failures.length, skippedVariants: plan.skippedVariants, price: plan.basePrice, cjCost: plan.baseCost, shipping: plan.shippingCost }
+      detail: { cjPid: detail.pid, images: images.stored.length, imageFailures: images.failures.length, video: Boolean(video), videoCached: Boolean(video?.stored.data), skippedVariants: plan.skippedVariants, priceBdt: plan.basePrice, priceUsd: plan.basePriceUsd, rate: plan.exchangeRate, cjCost: plan.baseCost, delivery: plan.shippingOptions.map((option) => ({ tier: option.tier, method: option.methodName, usd: option.costUsd, bdt: option.costBdt, days: `${option.deliveryDaysMin}-${option.deliveryDaysMax}` })) }
     });
-    return { ...created, name: plan.title, price: plan.basePrice, variants: plan.variants.length, usStock: plan.usStockTotal, imageFailures: images.failures.length };
+    return { ...created, name: plan.title, price: plan.basePrice, priceUsd: plan.basePriceUsd, variants: plan.variants.length, usStock: plan.usStockTotal, imageFailures: images.failures.length, video: Boolean(video), deliveryOptions: plan.shippingOptions.length };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Import failed.";
     await log("IMPORT", error instanceof CjImportError && error.code === "ALREADY_IMPORTED" ? "WARN" : "ERROR", `Import failed for CJ product ${pid}: ${message}`, { ref: pid, actorId: input.actorId, detail: error instanceof CjImportError ? { code: error.code } : error instanceof CjApiError ? { code: error.code, requestId: error.requestId } : undefined });
@@ -131,11 +133,24 @@ export async function importCjProduct(deps: CjImportDeps, input: CjImportInput) 
   }
 }
 
-async function createProduct(db: PrismaClient, args: { plan: ImportPlan; detail: Awaited<ReturnType<typeof getCjProductDetail>>; images: StoredImage[]; categoryId: string; vendorId: string; vendorName: string; draft: boolean; actorId: string | null }) {
+type PreparedVideo = { sourceUrl: string; stored: StoredVideo };
+
+async function prepareVideo(url: string, fetchImpl: typeof fetch | undefined, log: typeof cjLog, pid: string): Promise<PreparedVideo | null> {
+  try {
+    return { sourceUrl: url, stored: await downloadCjVideo(url, undefined, fetchImpl) };
+  } catch (error) {
+    // A broken video never blocks an import; the product is imported with images only.
+    await log("IMPORT", "WARN", `Video for CJ product ${pid} skipped: ${error instanceof Error ? error.message : "download failed"}.`, { ref: pid });
+    return null;
+  }
+}
+
+async function createProduct(db: PrismaClient, args: { plan: ImportPlan; detail: Awaited<ReturnType<typeof getCjProductDetail>>; images: StoredImage[]; video: PreparedVideo | null; categoryId: string; vendorId: string; vendorName: string; draft: boolean; actorId: string | null }) {
   const { plan, detail } = args;
   const productId = randomUUID();
   const media = args.images.map((image, position) => ({ id: randomUUID(), image, position }));
   const imageUrls = media.map((item) => `/api/products/${productId}/media/${item.id}`);
+  const videoMediaId = args.video ? randomUUID() : null;
   try {
     return await db.$transaction(async (tx) => {
       const allocated = await tx.$queryRaw<{ sku: string }[]>`SELECT allocate_product_sku(${args.vendorName}) AS sku`;
@@ -149,15 +164,17 @@ async function createProduct(db: PrismaClient, args: { plan: ImportPlan; detail:
           description: plan.descriptionHtml,
           price: plan.basePrice,
           vendorPrice: plan.basePrice,
-          currency: "USD",
+          currency: "BDT",
           image: imageUrls[0],
           images: imageUrls,
+          video: videoMediaId ? `/api/products/${productId}/media/${videoMediaId}` : null,
           stock: plan.usStockTotal,
           sku,
           brand: "GramerBazaar",
           categoryId: args.categoryId,
           vendorId: args.vendorId,
-          shippingIncluded: true,
+          // Delivery is charged per chosen option (ProductShippingOption), not included in the price.
+          shippingIncluded: false,
           shippingWeight: plan.shippingWeightGrams ?? undefined,
           weightUnit: "g",
           shippingLength: plan.dimensionsCm?.length,
@@ -193,6 +210,17 @@ async function createProduct(db: PrismaClient, args: { plan: ImportPlan; detail:
       await tx.productMedia.createMany({
         data: media.map((item) => ({ id: item.id, productId, type: "IMAGE" as const, contentType: item.image.contentType, data: item.image.data, position: item.position })) satisfies Prisma.ProductMediaCreateManyInput[]
       });
+      if (args.video && videoMediaId) {
+        // Cached bytes when small enough; otherwise the media route streams the source URL (admin-only column).
+        await tx.productMedia.create({ data: { id: videoMediaId, productId, type: "VIDEO", contentType: "video/mp4", data: args.video.stored.data ?? undefined, url: args.video.stored.data ? null : args.video.sourceUrl, position: 0, fileName: "product-video.mp4" } });
+      }
+      await tx.productShippingOption.createMany({
+        data: plan.shippingOptions.map((option) => ({
+          productId, tier: option.tier, methodName: option.methodName, costUsd: option.costUsd, costBdt: option.costBdt,
+          processingDaysMin: option.processingDaysMin, processingDaysMax: option.processingDaysMax,
+          deliveryDaysMin: option.deliveryDaysMin, deliveryDaysMax: option.deliveryDaysMax, isDefault: option.isDefault
+        }))
+      });
       await tx.cjProductLink.create({
         data: {
           productId,
@@ -206,6 +234,10 @@ async function createProduct(db: PrismaClient, args: { plan: ImportPlan; detail:
           deliveryDaysMin: plan.deliveryDaysMin,
           deliveryDaysMax: plan.deliveryDaysMax,
           markupPercentUsed: plan.markupPercent,
+          sellingPriceUsd: plan.basePriceUsd,
+          exchangeRateUsed: plan.exchangeRate,
+          videoUrl: args.video?.sourceUrl ?? null,
+          bdShippingAvailable: plan.shippingOptions.length > 0,
           cjCategoryId: detail.categoryId,
           cjCategoryName: detail.categoryName,
           productWeightGrams: plan.productWeightGrams === null ? null : Math.round(plan.productWeightGrams),
