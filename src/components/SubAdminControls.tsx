@@ -82,13 +82,14 @@ export function CreateSubAdminForm({ remaining }: { remaining: number }) {
   </form>;
 }
 
-export function SubAdminActions({ userId, isActive, name }: { userId: string; isActive: boolean; name: string }) {
+export function SubAdminActions({ userId, isActive, name, email = "", storeName = "" }: { userId: string; isActive: boolean; name: string; email?: string; storeName?: string }) {
   const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [resetOpen, setResetOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [password, setPassword] = useState("");
 
   async function run(body: Record<string, string>, confirmText?: string) {
@@ -96,7 +97,7 @@ export function SubAdminActions({ userId, isActive, name }: { userId: string; is
     setBusy(true); setError(""); setMessage("");
     try {
       setMessage(await send(`/api/admin/sub-admins/${userId}`, "PATCH", body));
-      setPassword(""); setResetOpen(false);
+      setPassword(""); setResetOpen(false); setEditOpen(false);
       router.refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Request failed.");
@@ -110,9 +111,24 @@ export function SubAdminActions({ userId, isActive, name }: { userId: string; is
       {isActive
         ? <button type="button" className="button-outline" disabled={busy} onClick={() => run({ action: "suspend" }, `Suspend ${name}? They are signed out and cannot sign in until reactivated.`)}>{t("Suspend")}</button>
         : <button type="button" className="button-outline" disabled={busy} onClick={() => run({ action: "reactivate" })}>{t("Reactivate")}</button>}
+      <button type="button" className="button-outline" disabled={busy} onClick={() => setEditOpen((open) => !open)} aria-expanded={editOpen}>{t("Edit")}</button>
       <button type="button" className="button-outline" disabled={busy} onClick={() => setResetOpen((open) => !open)} aria-expanded={resetOpen}>{t("Reset password")}</button>
       <button type="button" className="button-outline subadmin-danger" disabled={busy} onClick={() => run({ action: "delete" }, `Delete ${name}? Their sign-in is blocked permanently and the slot is freed. The store listing is kept.`)}>{t("Delete")}</button>
     </div>
+    {editOpen && <form className="subadmin-reset subadmin-edit" onSubmit={(event) => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const value = (key: string) => String(data.get(key) ?? "").trim();
+      void run({ action: "edit", name: value("name"), email: value("email"), ...(storeName ? { storeName: value("storeName") } : {}) });
+    }}>
+      <label className="sr-only" htmlFor={`edit-name-${userId}`}>{t("Full name")}</label>
+      <input id={`edit-name-${userId}`} name="name" defaultValue={name} required minLength={2} maxLength={80} placeholder={t("Full name")} />
+      <label className="sr-only" htmlFor={`edit-email-${userId}`}>{t("Email address")}</label>
+      <input id={`edit-email-${userId}`} name="email" type="email" defaultValue={email} required maxLength={254} placeholder={t("Email address")} autoComplete="off" />
+      {storeName && <><label className="sr-only" htmlFor={`edit-store-${userId}`}>{t("Store name")}</label>
+        <input id={`edit-store-${userId}`} name="storeName" defaultValue={storeName} required minLength={2} maxLength={60} placeholder={t("Store name")} /></>}
+      <button type="submit" className="button-primary" disabled={busy}>{t("Save")}</button>
+    </form>}
     {resetOpen && <form className="subadmin-reset" onSubmit={(event) => { event.preventDefault(); void run({ action: "reset_password", password }); }}>
       <label className="sr-only" htmlFor={`reset-${userId}`}>{t("New password")}</label>
       <input id={`reset-${userId}`} type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t("New password (min. 10 characters)")} autoComplete="new-password" minLength={10} maxLength={128} required />

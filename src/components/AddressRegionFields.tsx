@@ -19,6 +19,8 @@ type Props = {
   /** Optional error messages shown under the country / state fields. */
   countryError?: string;
   stateError?: string;
+  /** Account sign-up: the country is fixed to the marketplace country (Bangladesh) and cannot be changed. */
+  lockCountry?: boolean;
 };
 
 /**
@@ -26,11 +28,11 @@ type Props = {
  * Native selects open the platform picker on iPhone/Android and a scrollable list on desktop.
  * Countries without a region list fall back to a text field.
  */
-export function AddressRegionFields({ countryName = "country", stateName = "state", districtName = "district", initialCountry = MARKET_COUNTRY, initialState = "", initialDistrict = "", stateRequired = false, countryError, stateError }: Props) {
+export function AddressRegionFields({ countryName = "country", stateName = "state", districtName = "district", initialCountry = MARKET_COUNTRY, initialState = "", initialDistrict = "", stateRequired = false, countryError, stateError, lockCountry = false }: Props) {
   const { t, locale } = useI18n();
   const id = useId();
   const anchor = useRef<HTMLSpanElement>(null);
-  const startCountry = initialCountry || MARKET_COUNTRY;
+  const startCountry = lockCountry ? MARKET_COUNTRY : initialCountry || MARKET_COUNTRY;
   const startState = normalizeRegion(startCountry, initialState) ?? initialState;
   const [country, setCountry] = useState(startCountry);
   const [state, setState] = useState(startState);
@@ -50,7 +52,7 @@ export function AddressRegionFields({ countryName = "country", stateName = "stat
     const apply = (event: Event) => {
       const detail = (event as CustomEvent<AddressAutofillDetail>).detail;
       if (!detail || detail.countryName !== countryName) return;
-      const nextCountry = detail.country || country;
+      const nextCountry = lockCountry ? MARKET_COUNTRY : detail.country || country;
       setCountry(nextCountry);
       const nextState = normalizeRegion(nextCountry, detail.state) ?? "";
       setState(nextState);
@@ -58,7 +60,7 @@ export function AddressRegionFields({ countryName = "country", stateName = "stat
     };
     form.addEventListener(ADDRESS_AUTOFILL_EVENT, apply);
     return () => form.removeEventListener(ADDRESS_AUTOFILL_EVENT, apply);
-  }, [countryName, country]);
+  }, [countryName, country, lockCountry]);
 
   const states = country === "US" ? regions.filter((region) => !US_TERRITORIES.includes(region)) : regions;
   const territories = country === "US" ? regions.filter((region) => US_TERRITORIES.includes(region)) : [];
@@ -67,11 +69,19 @@ export function AddressRegionFields({ countryName = "country", stateName = "stat
     <span ref={anchor} hidden />
     <div className="form-field">
       <label htmlFor={`${id}-country`}>{t("Country")}</label>
-      <select id={`${id}-country`} name={countryName} value={country} required autoComplete="country"
-        onChange={(event) => { setCountry(event.target.value); setState(""); setDistrict(""); }}>
-        {!countries[country] && <option value={country}>{country}</option>}
-        {Object.entries(countries).sort(([a], [b]) => Number(b === MARKET_COUNTRY) - Number(a === MARKET_COUNTRY)).map(([code, name]) => <option key={code} value={code}>{placeLabel(name, locale)}</option>)}
-      </select>
+      {lockCountry
+        ? <>
+          {/* Read-only: a disabled select is not submitted, so the hidden input carries the value. */}
+          <select id={`${id}-country`} value={MARKET_COUNTRY} disabled aria-readonly="true" autoComplete="country">
+            <option value={MARKET_COUNTRY}>{placeLabel(countries[MARKET_COUNTRY] ?? MARKET_COUNTRY, locale)}</option>
+          </select>
+          <input type="hidden" name={countryName} value={MARKET_COUNTRY} />
+        </>
+        : <select id={`${id}-country`} name={countryName} value={country} required autoComplete="country"
+          onChange={(event) => { setCountry(event.target.value); setState(""); setDistrict(""); }}>
+          {!countries[country] && <option value={country}>{country}</option>}
+          {Object.entries(countries).sort(([a], [b]) => Number(b === MARKET_COUNTRY) - Number(a === MARKET_COUNTRY)).map(([code, name]) => <option key={code} value={code}>{placeLabel(name, locale)}</option>)}
+        </select>}
       {countryError && <span className="field-error-message" role="alert">{countryError}</span>}
     </div>
     <div className="form-field">

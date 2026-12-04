@@ -60,8 +60,11 @@ export default async function AdminCommissionsPage() {
     </div>
     <h2 style={{ marginTop: 26 }}>{t("Global marketplace commission")}</h2>
     <p className="subpage-lead">{t("This rate is applied automatically to vendor product sales at checkout.")}</p>
-    <div style={{ maxWidth: 580, marginTop: 24 }}><CommissionForm rate={rate} /></div>
+    {/* Payment Settings: only the Master Admin can change the rate. */}
+    {master ? <div style={{ maxWidth: 580, marginTop: 24 }}><CommissionForm rate={rate} /></div> : <p className="notice">{t("Only the Master Admin can change the commission rate.")}</p>}
     <ReturnPolicyForm policy={returnPolicy} />
+    {/* Payout Management: Master Admin only. */}
+    {master && <>
     <h2>{t("Payout status summary")}</h2>
     <div className="portal-grid">{payoutStats.map((item) => <article className="portal-card" key={item.status}><p>{t.status(item.status, item.status.replaceAll("_", " "))}</p><strong>{t.money(Number(item._sum.amount ?? 0))}</strong></article>)}</div>
     <h2>{t("Wallet reconciliation errors")}</h2>
@@ -82,5 +85,6 @@ export default async function AdminCommissionsPage() {
     {!failedBankPayouts.length ? <div className="empty-state">{t("No failed connected-account bank payouts.")}</div> : failedBankPayouts.map((payout) => <article className="portal-card" key={payout.id}>
       <p>{payout.vendor?.name ?? t("Unknown vendor")} · {t.money(Number(payout.amount))} · {payout.failureCode ?? t("failed")} · {payout.failureMessage ?? ""}</p>
     </article>)}
+    </>}
   </main>;
 }

@@ -13,7 +13,8 @@ const badge: Record<CheckStatus, { label: string; color: string }> = {
 
 export default async function PaymentsHealthPage() {
   const t = await getT();
-  await requireAdmin();
+  // Payment Settings: Master Admin only.
+  await requireAdmin({ owner: true });
   const checks = await runPaymentHealthChecks();
   const failing = checks.filter((check) => check.status === "fail").length;
   const webhook = getPayPalWebhookSetup();

@@ -1,6 +1,12 @@
 // Two admin roles:
 //   ADMIN     - Master Admin (owner account): full access.
-//   SUB_ADMIN - Sub-Admin: same access as the Master Admin except Payout Management and Sub-Admin Management.
+//   SUB_ADMIN - Sub-Admin: same access as the Master Admin except the owner-only areas below.
+//
+// Owner-only (Master Admin) areas:
+//   - Payout Management: vendor payouts, affiliate payouts, payout wallet reconciliation, payout settings
+//   - Payment Settings: marketplace commission rate, payments health / provider configuration
+//   - Admin account management: Sub-Admin Management, changing any admin account, granting admin access
+//   - System ownership: first-admin setup (/admin/setup) and the Master Admin account itself
 export const ADMIN_ROLES = ["ADMIN", "SUB_ADMIN"] as const;
 export const MAX_SUB_ADMINS = 15;
 
@@ -9,7 +15,10 @@ export function isAdminRole(role: string | null | undefined): boolean {
   return role === "ADMIN" || role === "SUB_ADMIN";
 }
 
-/** Master Admin only: Payout Management and Sub-Admin Management. */
+/** Master Admin only: see the owner-only areas above. */
 export function isOwnerRole(role: string | null | undefined): boolean {
   return role === "ADMIN";
 }
+
+/** Admin pages a Sub-Admin cannot open (hidden from the admin menu; the pages redirect to /admin). */
+export const OWNER_ONLY_ADMIN_ROUTES: readonly string[] = ["/admin/payouts", "/admin/affiliate-payouts", "/admin/payments-health", "/admin/settings/sub-admins"];

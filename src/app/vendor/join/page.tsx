@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { socialProviders } from "@/lib/social-auth";
 import Link from "next/link";
 import { BadgeCheck, Globe2, Headset, Store, UploadCloud } from "lucide-react";
 import { VendorJoinForm, type JoinViewer } from "@/components/VendorJoinForm";
@@ -66,10 +67,7 @@ export default async function VendorJoinPage() {
     session?.user?.id ? prisma.user.findUnique({ where: { id: session.user.id }, select: { name: true, email: true } }) : null
   ]);
   const viewer: JoinViewer = account ? { kind: "customer", name: account.name ?? "", email: account.email ?? "" } : { kind: "guest" };
-  const oauth = {
-    google: Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim()),
-    facebook: Boolean(process.env.FACEBOOK_CLIENT_ID?.trim() && process.env.FACEBOOK_CLIENT_SECRET?.trim())
-  };
+  const oauth = socialProviders();
   return <main className="subpage join-page">
     {banner}
     <SellingSteps />

@@ -16,7 +16,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "node scripts/guard-database.mjs && prisma migrate dev",
     "db:seed": "node --env-file=.env scripts/guard-database.mjs && node --env-file=.env --import tsx prisma/seed.ts",
-    "db:deploy": "node scripts/guard-database.mjs && prisma migrate deploy"
+    "db:deploy": "node scripts/guard-database.mjs && prisma migrate deploy",
+    "admin:create": "node --env-file=.env scripts/guard-database.mjs && node --env-file=.env scripts/create-initial-admin.mjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.7.4",

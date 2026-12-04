@@ -8,13 +8,16 @@ import { PortalNavigation } from "@/components/PortalNavigation";
 import { adminShipmentStatusLabels } from "@/lib/admin-shipment-status";
 import { getCarrierLabel, resolveTrackingUrl } from "@/lib/carriers";
 import { requireAdmin } from "@/lib/portal-access";
+import { isOwnerRole } from "@/lib/admin-roles";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/currency";
 import { getT } from "@/lib/i18n/server";
 
 export default async function AdminOrdersPage() {
   const t = await getT();
-  await requireAdmin();
+  const session = await requireAdmin();
+  // Approving a vendor payout is Payout Management: Master Admin only (the API enforces it too).
+  const master = isOwnerRole(session.user.role);
   const orders = await prisma.order.findMany({
     include: {
       user: { select: { name: true, email: true, isGuest: true } },
@@ -138,7 +141,7 @@ export default async function AdminOrdersPage() {
               {" · "}{t("Destination:")}{" "}{route.payoutDestination ?? t("not configured")}
               {payout.payoutTransactionId ? ` · Transaction ${payout.payoutTransactionId}` : ""}
             </p>
-            {order.status === "PAYOUT_READY" && ["READY", "FAILED"].includes(payout.status) && payout.transferStatus !== "PROCESSING" && <AdminPayoutApproval
+            {master && order.status === "PAYOUT_READY" && ["READY", "FAILED"].includes(payout.status) && payout.transferStatus !== "PROCESSING" && <AdminPayoutApproval
               payoutId={payout.id}
               method={route.payoutMethod}
               destination={route.payoutDestination}

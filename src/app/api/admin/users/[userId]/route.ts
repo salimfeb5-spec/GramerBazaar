@@ -7,7 +7,9 @@ import { isAdminRole, isOwnerRole } from "@/lib/admin-roles";
 
 const updateSchema = z.object({
   role: z.enum(["CUSTOMER", "VENDOR", "ADMIN"]).optional(),
-  isActive: z.boolean().optional()
+  isActive: z.boolean().optional(),
+  /** Approve an email/password account that could not verify by email: marks the email verified. */
+  approve: z.literal(true).optional()
 }).refine((value) => Object.keys(value).length > 0);
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ userId: string }> }) {
@@ -16,7 +18,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ us
   const session = await auth();
   if (!session?.user?.id || !isAdminRole(session.user.role)) return NextResponse.json({ error: "Admin access is required." }, { status: 403 });
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Provide a valid role or account status." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Provide a valid role, account status or approval." }, { status: 400 });
   const { userId } = await params;
   if (userId === session.user.id && parsed.data.isActive === false) {
     return NextResponse.json({ error: "You cannot deactivate your own administrator account." }, { status: 400 });
@@ -32,9 +34,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ us
     if (existing.role === "AFFILIATE" && parsed.data.role !== undefined) {
       return NextResponse.json({ error: "Affiliate accounts hold earnings and payout records and cannot change role." }, { status: 400 });
     }
+    const { approve, ...changes } = parsed.data;
     const user = await prisma.user.update({
       where: { id: userId },
-      data: parsed.data,
+      data: { ...changes, ...(approve ? { emailVerified: new Date() } : {}) },
       select: { id: true, role: true, isActive: true }
     });
     return NextResponse.json({ user });

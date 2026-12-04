@@ -33,7 +33,9 @@ export async function POST(request: Request) {
   if (account.passwordHash && !account.emailVerified) {
     return NextResponse.json({ error: "Verify your email before applying to sell. Request a verification email or contact support." }, { status: 403 });
   }
-  const parsed = applicationSchema.safeParse(await request.json().catch(() => null));
+  const raw: unknown = await request.json().catch(() => null);
+  // Bangladesh only: the country is fixed whatever the client sends.
+  const parsed = applicationSchema.safeParse(raw && typeof raw === "object" ? { ...raw, countryCode: "BD" } : raw);
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
     return NextResponse.json({

@@ -10,6 +10,7 @@ import { PasswordField } from "@/components/PasswordField";
 import { AddressRegionFields } from "@/components/AddressRegionFields";
 import { isAdminRole } from "@/lib/admin-roles";
 import { useI18n } from "@/components/I18nProvider";
+import type { SocialProviders } from "@/lib/social-auth";
 
 class AuthFormError extends Error {}
 
@@ -23,10 +24,13 @@ const signInMessages: Record<string, string> = {
   "authentication-unavailable": "Sign-in is unavailable because the database is not configured. Please contact support."
 };
 
-export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER" }: { mode: "login" | "register"; redirectTo?: string; accountType?: "CUSTOMER" | "AFFILIATE" }) {
+const noSocial: SocialProviders = { google: false, facebook: false };
+
+export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER", social = noSocial }: { mode: "login" | "register"; redirectTo?: string; accountType?: "CUSTOMER" | "AFFILIATE"; social?: SocialProviders }) {
   const { t } = useI18n();
   const router = useRouter();
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [password, setPassword] = useState("");
@@ -78,7 +82,9 @@ export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER" }: {
     event.preventDefault();
     setBusy(true);
     setError("");
-    const formData = new FormData(event.currentTarget);
+    setNotice("");
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const email = String(formData.get("email")).trim().toLowerCase();
     const enteredPassword = String(formData.get("password"));
     if (isRegister && enteredPassword !== String(formData.get("confirmPassword"))) {
@@ -92,14 +98,32 @@ export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER" }: {
         const response = await fetch("/api/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: formData.get("name"), email, password: enteredPassword, confirmPassword: formData.get("confirmPassword"), callbackUrl: redirectTo, country: formData.get("country"), state: formData.get("state"), district: formData.get("district") || "", marketingEmailsEnabled: formData.has("marketingEmailsEnabled"), accountType })
+          body: JSON.stringify({ name: formData.get("name"), email, password: enteredPassword, confirmPassword: formData.get("confirmPassword"), callbackUrl: redirectTo, country: "BD", state: formData.get("state"), district: formData.get("district") || "", marketingEmailsEnabled: formData.has("marketingEmailsEnabled"), accountType })
         });
-        const body: unknown = await response.json();
-        if (!response.ok) {
+        const body: unknown = await response.json().catch(() => null);
+        const flag = (key: string) => typeof body === "object" && body !== null && key in body && (body as Record<string, unknown>)[key] === true;
+        // Only a 201 with created: true means the account was saved. Anything else is an error.
+        if (!response.ok || !flag("created")) {
           const message = typeof body === "object" && body !== null && "error" in body ? String(body.error) : "We could not create your account.";
           throw new AuthFormError(message);
         }
-        const verificationEmailSent = typeof body === "object" && body !== null && "verificationEmailSent" in body && body.verificationEmailSent === true;
+        if (flag("autoVerified")) {
+          // Email delivery is not configured: the account was verified on creation. Sign straight in.
+          const result = await signIn("credentials", { email, password: enteredPassword, rememberMe: "true", redirect: false });
+          if (result?.error) {
+            router.push("/login?callbackUrl=" + encodeURIComponent(redirectTo));
+            return;
+          }
+          await goToAccount();
+          return;
+        }
+        if (flag("pendingApproval")) {
+          setNotice("Your account was created. An administrator will approve it shortly; you can sign in after approval.");
+          form.reset();
+          setPassword(""); setConfirmPassword("");
+          return;
+        }
+        const verificationEmailSent = flag("verificationEmailSent");
         const destination = verificationEmailSent ? "/verify-email?sent=1" : "/verify-email?sent=0";
         router.push(destination);
         router.refresh();
@@ -129,6 +153,10 @@ export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER" }: {
 
   async function socialSignIn(provider: "google" | "facebook") {
     setError("");
+    if (!social[provider]) {
+      setError(`${provider === "google" ? "Google" : "Facebook"} sign-in is not available yet. Please use your email and password.`);
+      return;
+    }
     try {
       await signIn(provider, { callbackUrl: redirectTo === "/" ? "/account" : redirectTo });
     } catch (caught) {
@@ -144,8 +172,9 @@ export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER" }: {
       <p className="subpage-lead">{isRegister && accountType === "AFFILIATE" ? t("Create affiliate links and track qualifying referrals. Approved earnings are paid through Stripe after you connect a payout account.") : isRegister ? t("Save your finds and keep track of every order.") : t("Sign in to your account.")}</p>
       <form onSubmit={submit}>
         {error && <div role="alert" className="form-error">{t(error)}</div>}
+        {notice && <div role="status" className="notice">{t(notice)}</div>}
         {isRegister && <div className="form-field"><label htmlFor="name">{t("Your name")}</label><input id="name" name="name" required minLength={2} maxLength={80} autoComplete="name" /></div>}
-        {isRegister && <AddressRegionFields />}
+        {isRegister && <AddressRegionFields lockCountry />}
         {isRegister && <label><input type="checkbox" name="marketingEmailsEnabled" defaultChecked />{" "}{t("Send me marketing emails. I can unsubscribe or change my preferences at any time.")}</label>}
         <div className="form-field"><label htmlFor="email">{t("Email address")}</label><input id="email" name="email" type="email" required autoComplete="email" /></div>
         <div className="form-field"><label htmlFor="password">{t("Password")}</label><PasswordField id="password" name="password" required minLength={isRegister ? 10 : 1} autoComplete={isRegister ? "new-password" : "current-password"} value={isRegister ? password : undefined} onChange={(event) => setPassword(event.currentTarget.value)} />{isRegister && <small style={{ color: "#758078" }}>{t("At least 10 characters, with uppercase, lowercase, and a number.")}</small>}</div>
@@ -156,11 +185,11 @@ export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER" }: {
         <button className="button-primary" style={{ width: "100%" }} disabled={busy}>{busy ? t("One moment…") : isRegister ? t("Create your account") : t("Sign in")}</button>
       </form>
       {!isRegister && passkeySupported && <button type="button" className="button-outline" style={{ width: "100%", marginTop: 10 }} disabled={busy} onClick={() => void passkeySignIn()}>{t("Sign in with Face ID / Fingerprint")}</button>}
-      {!(isRegister && accountType === "AFFILIATE") && <>
+      {!(isRegister && accountType === "AFFILIATE") && (social.google || social.facebook) && <>
         <div className="divider">{t("or continue with")}</div>
         <div className="social-buttons">
-          <button type="button" onClick={() => socialSignIn("google")}>{t("Continue with Google")}</button>
-          <button type="button" onClick={() => socialSignIn("facebook")}>{t("Continue with Facebook")}</button>
+          {social.google && <button type="button" disabled={busy} onClick={() => void socialSignIn("google")}>{t("Continue with Google")}</button>}
+          {social.facebook && <button type="button" disabled={busy} onClick={() => void socialSignIn("facebook")}>{t("Continue with Facebook")}</button>}
         </div>
       </>}
       <p style={{ textAlign: "center", fontSize: 11, color: "#758078", margin: "18px 0 0" }}>

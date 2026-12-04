@@ -12,7 +12,7 @@ import {
 } from "@/lib/affiliate-payout";
 import { prisma } from "@/lib/prisma";
 import { getStripe } from "@/lib/stripe";
-import { isAdminRole } from "@/lib/admin-roles";
+import { isOwnerRole } from "@/lib/admin-roles";
 
 const id = z.string().min(1).max(100);
 const schema = z.discriminatedUnion("action", [
@@ -26,8 +26,9 @@ export async function POST(request: Request) {
   const blocked = await protectMutation(request, { key: "admin-affiliate-payouts", limit: 60, windowMs: 60 * 60 * 1000 });
   if (blocked) return blocked;
   const session = await auth();
-  if (!session?.user?.id || !isAdminRole(session.user.role)) {
-    return NextResponse.json({ error: "Admin access is required." }, { status: 403 });
+  // Payout Management: Master Admin only.
+  if (!session?.user?.id || !isOwnerRole(session.user.role)) {
+    return NextResponse.json({ error: "Only the Master Admin can manage payouts." }, { status: 403 });
   }
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid affiliate payout action." }, { status: 400 });

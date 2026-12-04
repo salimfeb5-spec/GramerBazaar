@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
-import { isOwnerRole } from "@/lib/admin-roles";
+import { isOwnerRole, OWNER_ONLY_ADMIN_ROUTES } from "@/lib/admin-roles";
 import { earningsHiddenForCurrentUser } from "@/lib/earnings-visibility";
 import { getT } from "@/lib/i18n/server";
 
@@ -45,8 +45,8 @@ const adminRoutes = [
   ["/admin/ai", "AI assistant"]
 ];
 
-// Sub-Admins see every admin page except Payout Management.
-const ownerOnlyRoutes: ReadonlySet<string> = new Set(["/admin/payouts"]);
+// Sub-Admins see every admin page except the owner-only ones (src/lib/admin-roles.ts).
+const ownerOnlyRoutes: ReadonlySet<string> = new Set(OWNER_ONLY_ADMIN_ROUTES);
 
 export async function PortalNavigation({ type }: { type: "vendor" | "admin" }) {
   // An admin can hide Earnings (and with it payouts, Stripe and PayPal settings) for a vendor.

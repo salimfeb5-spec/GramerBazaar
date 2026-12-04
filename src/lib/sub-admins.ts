@@ -22,6 +22,7 @@ export const createSubAdminSchema = z.object({
 const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 
 export const subAdminActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("edit"), name: createSubAdminSchema.shape.name, email: createSubAdminSchema.shape.email, storeName: createSubAdminSchema.shape.storeName.optional() }),
   z.object({ action: z.literal("suspend") }),
   z.object({ action: z.literal("reactivate") }),
   z.object({ action: z.literal("reset_password"), password: passwordSchema }),
@@ -61,7 +62,7 @@ export async function createSubAdmin(actorId: string, input: z.infer<typeof crea
 }
 
 export async function applySubAdminAction(actorId: string, userId: string, input: z.infer<typeof subAdminActionSchema>) {
-  const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: true, deletedAt: true } });
+  const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: true, deletedAt: true, vendor: { select: { id: true } } } });
   // Only Sub-Admin accounts; the Master Admin is never changed here.
   if (!target || target.role !== "SUB_ADMIN") return { ok: false as const, status: 404, error: "Sub-Admin not found." };
   if (target.deletedAt) return { ok: false as const, status: 409, error: "This Sub-Admin was deleted." };
@@ -71,6 +72,19 @@ export async function applySubAdminAction(actorId: string, userId: string, input
 
   return prisma.$transaction(async (db) => {
     switch (input.action) {
+      case "edit": {
+        // Name, sign-in email and public store name. Changing the email does not sign the Sub-Admin out.
+        if (input.email !== target.email && await db.user.findUnique({ where: { email: input.email }, select: { id: true } })) {
+          return { ok: false as const, status: 409, error: "An account with this email already exists." };
+        }
+        if (input.storeName && target.vendor && await db.vendor.findFirst({ where: { name: { equals: input.storeName, mode: "insensitive" }, id: { not: target.vendor.id } }, select: { id: true } })) {
+          return { ok: false as const, status: 409, error: "A store with this name already exists." };
+        }
+        await db.user.update({ where: { id: userId }, data: { name: input.name, email: input.email, emailVerified: now } });
+        if (input.storeName && target.vendor) await db.vendor.update({ where: { id: target.vendor.id }, data: { name: input.storeName } });
+        await audit(db, { ...base, targetEmail: input.email, action: "sub_admin_updated", detail: { previousEmail: target.email, storeName: input.storeName ?? null } });
+        return { ok: true as const, message: "Sub-Admin updated." };
+      }
       case "suspend":
       case "reactivate": {
         const isActive = input.action === "reactivate";

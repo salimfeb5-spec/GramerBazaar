@@ -1631,6 +1631,8 @@ a.mk-stat:hover { border-color: var(--primary); }
 .subadmin-danger:hover { background: #fff2f0; }
 .subadmin-reset { display: flex; gap: 8px; width: 100%; max-width: 360px; }
 .subadmin-reset input { flex: 1; min-width: 0; min-height: 38px; border: 1px solid #d9e3ed; border-radius: 9px; padding: 0 11px; font-size: 12px; }
+.subadmin-edit { flex-wrap: wrap; max-width: 520px; }
+.subadmin-edit input { flex: 1 1 200px; }
 .subadmin-message { margin: 0; font-size: 11px; color: #127346; }
 .subadmin-actions .form-error { margin: 0; }
 .subadmin-audit { padding: 0; overflow-x: auto; }

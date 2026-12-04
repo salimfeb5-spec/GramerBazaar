@@ -101,7 +101,7 @@ export function VendorApplication({ initialCountry, initialState, initialDistric
     <div className="form-field"><label htmlFor="addressLine2">{t("Apartment, suite, unit (optional)")}</label><input id="addressLine2" name="addressLine2" autoComplete="address-line2" maxLength={250} /></div>
     <div className="form-field"><label htmlFor="city">{t("City")}</label><input id="city" name="city" autoComplete="address-level2" required minLength={2} maxLength={100} {...invalid("city")} />{fieldError("city")}</div>
     <div onChange={(event) => { const name = (event.target as HTMLInputElement).name; if (name === "state") clear("state"); if (name === "countryCode") { clear("country"); clear("postalCode"); } }}>
-      <AddressRegionFields countryName="countryCode" initialCountry={initialCountry} initialState={initialState} initialDistrict={initialDistrict} stateRequired countryError={fieldErrors.country} stateError={fieldErrors.state} />
+      <AddressRegionFields countryName="countryCode" initialCountry={initialCountry} initialState={initialState} initialDistrict={initialDistrict} stateRequired lockCountry countryError={fieldErrors.country} stateError={fieldErrors.state} />
     </div>
     <div className="form-field"><label htmlFor="postalCode">{t("ZIP Code")}</label><input id="postalCode" name="postalCode" autoComplete="postal-code" inputMode="text" required minLength={2} maxLength={20} {...invalid("postalCode")} />{fieldError("postalCode")}</div>
 

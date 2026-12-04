@@ -3,7 +3,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { protectMutation } from "@/lib/api-security";
 import { prisma } from "@/lib/prisma";
-import { isAdminRole } from "@/lib/admin-roles";
+import { isOwnerRole } from "@/lib/admin-roles";
 
 const rateSchema = z.object({ rate: z.number().min(0).max(50) });
 
@@ -11,7 +11,8 @@ export async function PATCH(request: Request) {
   const blocked = await protectMutation(request, { key: "admin-commission-update", limit: 20, windowMs: 60 * 60 * 1000 });
   if (blocked) return blocked;
   const session = await auth();
-  if (!session?.user?.id || !isAdminRole(session.user.role)) return NextResponse.json({ error: "Admin access is required." }, { status: 403 });
+  // Payment Settings: Master Admin only.
+  if (!session?.user?.id || !isOwnerRole(session.user.role)) return NextResponse.json({ error: "Only the Master Admin can change payment settings." }, { status: 403 });
   const parsed = rateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Set a commission rate from 0% to 50%." }, { status: 400 });
   try {

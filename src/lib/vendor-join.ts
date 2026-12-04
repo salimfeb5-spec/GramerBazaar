@@ -138,7 +138,7 @@ export async function parseJoinForm(form: FormData, needsAccount: boolean): Prom
     else note(parsed.error.issues.map((issue) => issue.path[0] === "password" ? { ...issue, message: "Use at least 10 characters with uppercase, lowercase and a number." } : issue.path[0] === "email" ? { ...issue, message: "Enter a valid email address." } : issue));
   }
 
-  const shop = shopSchema.safeParse({ businessName: text(form, "businessName"), countryCode: text(form, "countryCode") || MARKET_COUNTRY, addressLine: text(form, "addressLine"), city: text(form, "city"), state: text(form, "state"), postalCode: text(form, "postalCode") });
+  const shop = shopSchema.safeParse({ businessName: text(form, "businessName"), countryCode: MARKET_COUNTRY /* Bangladesh only: fixed on the join form */, addressLine: text(form, "addressLine"), city: text(form, "city"), state: text(form, "state"), postalCode: text(form, "postalCode") });
   if (!shop.success) note(shop.error.issues);
   const addressErrors = validateVendorShippingAddress({ addressLine: text(form, "addressLine"), city: text(form, "city"), state: text(form, "state"), postalCode: text(form, "postalCode"), country: text(form, "countryCode") || MARKET_COUNTRY });
   for (const [field, message] of Object.entries(addressErrors)) if (!fieldErrors[field]) fieldErrors[field] = message;

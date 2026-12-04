@@ -14,7 +14,8 @@ const date = (value: Date | null) => (value ? value.toISOString().slice(0, 16).r
 
 export default async function AdminAffiliatePayoutsPage() {
   const t = await getT();
-  await requireAdmin();
+  // Payout Management: Master Admin only.
+  await requireAdmin({ owner: true });
   let stripe: AffiliateStripeClient | undefined;
   try {
     stripe = getStripe() as unknown as AffiliateStripeClient;

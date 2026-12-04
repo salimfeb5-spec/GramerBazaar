@@ -282,7 +282,7 @@ export function VendorJoinForm({ categories, viewer, commissionRate, oauth }: { 
             <Field id="state" label={t("State")} error={errors.state}><input id="state" name="state" autoComplete="address-level1" required maxLength={100} aria-invalid={Boolean(errors.state)} /></Field>
             <Field id="postalCode" label={t("ZIP code")} error={errors.postalCode}><input id="postalCode" name="postalCode" autoComplete="postal-code" inputMode="numeric" required maxLength={20} aria-invalid={Boolean(errors.postalCode)} /></Field>
           </div>
-          <Field id="countryCode" label={t("Country")} error={errors.countryCode}><select id="countryCode" name="countryCode" defaultValue={MARKET_COUNTRY} autoComplete="country">{countries.map(([code, name]) => <option key={code} value={code}>{placeLabel(name, locale)}</option>)}</select></Field>
+          <Field id="countryCode" label={t("Country")} error={errors.countryCode}><select id="countryCode" value={MARKET_COUNTRY} disabled aria-readonly="true" autoComplete="country">{countries.filter(([code]) => code === MARKET_COUNTRY).map(([code, name]) => <option key={code} value={code}>{placeLabel(name, locale)}</option>)}</select><input type="hidden" name="countryCode" value={MARKET_COUNTRY} /></Field>
         </fieldset>
       </section>
 

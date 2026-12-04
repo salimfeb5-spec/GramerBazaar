@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 const actionLabels: Record<string, string> = {
   sub_admin_created: "Created", sub_admin_suspended: "Suspended", sub_admin_reactivated: "Reactivated",
-  sub_admin_password_reset: "Password reset", sub_admin_deleted: "Deleted"
+  sub_admin_password_reset: "Password reset", sub_admin_deleted: "Deleted", sub_admin_updated: "Edited"
 };
 const when = (t: Translate, date: Date | null) => date ? t.date(date, { dateStyle: "medium", timeStyle: "short" }) : t("Never");
 
@@ -36,7 +36,7 @@ export default async function SubAdminManagementPage() {
   return <main className="subpage subadmin-page">
     <nav className="subadmin-breadcrumb" aria-label={t("Breadcrumb")}><Link href="/admin/profile">{t("Settings")}</Link><span aria-hidden="true">/</span><span>{t("Sub-Admin Management")}</span></nav>
     <h1>{t("Sub-Admin Management")}</h1>
-    <p className="subpage-lead">{t("Sub-Admins have the same admin access as you, except Payout Management and this page.")}</p>
+    <p className="subpage-lead">{t("Sub-Admins have the same admin access as you, except Payout Management, Payment Settings and admin account management.")}</p>
     <PortalNavigation type="admin" />
 
     <section className="subadmin-usage portal-card" aria-label={t("Sub-Admin limit")}>
@@ -51,7 +51,7 @@ export default async function SubAdminManagementPage() {
         <ul>
           <li>{t("Sign in at")}{" "}<code>/admin/login</code>{" "}{t("and land on the admin dashboard.")}</li>
           <li>{t("Same pages, menus and actions as the Master Admin.")}</li>
-          <li>{t("No access to Payout Management or Sub-Admin Management.")}</li>
+          <li>{t("No access to Payout Management, Payment Settings, Sub-Admin Management or other admin accounts.")}</li>
           <li>{t("The Store Name is listed publicly. Customers see only the store name, never “Sub-Admin”, “Admin” or “Staff”.")}</li>
           <li>{t("Sub-Admins never use Seller Studio.")}</li>
           <li>{t("Up to")}{" "}{t.num(MAX_SUB_ADMINS)}{" "}{t("Sub-Admins. Deleting one frees a slot.")}</li>
@@ -74,7 +74,7 @@ export default async function SubAdminManagementPage() {
           <div><dt>{t("Last login")}</dt><dd>{when(t, user.lastLoginAt)}</dd></div>
           <div><dt>{t("Created")}</dt><dd>{when(t, user.createdAt)}</dd></div>
         </dl>
-        <SubAdminActions userId={user.id} isActive={user.isActive} name={user.name ?? user.email ?? "this Sub-Admin"} />
+        <SubAdminActions userId={user.id} isActive={user.isActive} name={user.name ?? user.email ?? "this Sub-Admin"} email={user.email ?? ""} storeName={user.vendor?.name ?? ""} />
       </article>)}</div>}
 
     <h2 className="subadmin-section-title">{t("Activity log")}</h2>
