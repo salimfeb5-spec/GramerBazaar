@@ -20,7 +20,7 @@ type Preview = {
   exchangeRate: number | null;
   productWeightGrams: number | null; packingWeightGrams: number | null;
   dimensionsMm: { length: number; width: number; height: number } | null;
-  estimatedCost: { product: number; shipping: number; total: number } | null;
+  estimatedCost: { product: number; productBdt?: number; shipping: number; total: number } | null;
   sellingPrice: number | null; estimatedDelivery: { min: number | null; max: number | null } | null;
   importable: boolean; reason: string | null; suggestedCategoryId: string | null; cleanTitle: string | null;
 };
@@ -173,7 +173,7 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
       <p style={{ marginTop: 0 }}>{total ? `${t.num(total.total)} results · page ${query.page} of ${total.totalPages}` : null}</p>
       <div style={{ overflowX: "auto" }}>
         <table className="admin-payments-table">
-          <thead><tr><th></th><th>{t("Image")}</th><th>{t("Product")}</th><th>{t("CJ product ID")}</th><th>{t("Variants")}</th><th>{t("Stock")}</th><th>{t("Warehouses")}</th><th>{t("Video")}</th><th>{t("Bangladesh delivery")}</th><th>{t("Weight")}</th><th>{t("Cost (USD)")}</th><th>{t("Selling price")}</th><th>{t("Score")}</th><th>{t("Action")}</th></tr></thead>
+          <thead><tr><th></th><th>{t("Image")}</th><th>{t("Product")}</th><th>{t("CJ product ID")}</th><th>{t("Variants")}</th><th>{t("Stock")}</th><th>{t("Warehouses")}</th><th>{t("Video")}</th><th>{t("Bangladesh delivery")}</th><th>{t("Weight")}</th><th>{t("Supplier cost (USD / BDT)")}</th><th>{t("Selling price")}</th><th>{t("Score")}</th><th>{t("Action")}</th></tr></thead>
           <tbody>
             {(bestFirst ? [...items].sort((a, b) => (rows[b.pid]?.preview?.preferenceScore ?? (b.hasVideo ? 1 : 0)) - (rows[a.pid]?.preview?.preferenceScore ?? (a.hasVideo ? 1 : 0))) : items).map((item) => {
               const row = rows[item.pid] ?? {};
@@ -190,7 +190,7 @@ export function CjImportBrowser({ categories }: { categories: Category[] }) {
                 <td>{p ? (p.hasVideo ? `${t("Yes")} (${p.videoCount})` : t("No")) : item.hasVideo ? t("Yes") : "—"}</td>
                 <td style={{ minWidth: 220 }}>{p ? (p.deliveryOptions.length ? <>{p.deliveryOptions.map((option) => <div key={option.tier}>{TIER[option.tier]}: <strong>{taka(option.costBdt)}</strong> <small>({money(option.costUsd)} · {option.deliveryDaysMin}–{option.deliveryDaysMax} {t("days")} · {option.methodName})</small></div>)}<small>{t("from")} {p.sourceWarehouse}</small></> : <span className="form-error">{t("No delivery to Bangladesh")}</span>) : row.loading ? "…" : "—"}</td>
                 <td>{p?.packingWeightGrams ?? p?.productWeightGrams ? `${Math.round((p.packingWeightGrams ?? p.productWeightGrams)!)} g` : "—"}</td>
-                <td>{p?.estimatedCost ? money(p.estimatedCost.product) : "—"}</td>
+                <td>{p?.estimatedCost ? <>{money(p.estimatedCost.product)}{p.estimatedCost.productBdt !== undefined ? <><br /><small>{taka(p.estimatedCost.productBdt)}</small></> : null}</> : "—"}</td>
                 <td><strong>{taka(p?.sellingPrice)}</strong>{p?.sellingPriceUsd ? <><br /><small>{money(p.sellingPriceUsd)}{p.exchangeRate ? ` · ৳${p.exchangeRate}/$` : ""}</small></> : null}</td>
                 <td>{p ? t.num(p.preferenceScore) : "—"}</td>
                 <td style={{ minWidth: 150 }}>

@@ -28,6 +28,8 @@ export function computeCjPrices(variantCosts: Array<{ vid: string; cost: number 
   const prices = computeBdtPrices(variantCosts, markupPercent, rate);
   return {
     baseCost: prices.baseCost,
+    baseCostBdt: prices.baseCostBdt,
+    costsBdt: new Map([...prices.variants].map(([vid, price]) => [vid, price.costBdt])),
     basePrice: prices.basePriceBdt,
     basePriceUsd: prices.basePriceUsd,
     adjustments: new Map([...prices.variants].map(([vid, price]) => [vid, price.adjustmentBdt]))
@@ -127,7 +129,7 @@ async function syncPrice(deps: CjSyncDeps, link: Link, settings: Awaited<ReturnT
   const oldPrice = Number(link.product.price);
   await deps.db.$transaction(async (tx) => {
     for (const variant of linked) {
-      await tx.cjVariantLink.update({ where: { id: variant.id }, data: { cjCost: round2(costByVid.get(variant.cjVid)!) } });
+      await tx.cjVariantLink.update({ where: { id: variant.id }, data: { cjCost: round2(costByVid.get(variant.cjVid)!), cjCostBdt: prices.costsBdt.get(variant.cjVid) ?? null } });
       if (!link.priceLocked && variant.productVariantId) await tx.productVariant.update({ where: { id: variant.productVariantId }, data: { priceAdjustment: prices.adjustments.get(variant.cjVid) ?? 0 } });
     }
     if (!link.priceLocked && oldPrice !== prices.basePrice) await tx.product.update({ where: { id: link.productId }, data: { price: prices.basePrice, vendorPrice: prices.basePrice, currency: "BDT" } });
@@ -143,6 +145,7 @@ async function syncPrice(deps: CjSyncDeps, link: Link, settings: Awaited<ReturnT
       where: { id: link.id },
       data: {
         cjProductCost: prices.baseCost,
+        cjProductCostBdt: prices.baseCostBdt,
         ...(defaultOption ? { estShippingCost: defaultOption.costUsd, logisticName: defaultOption.methodName, deliveryDaysMin: defaultOption.deliveryDaysMin, deliveryDaysMax: defaultOption.deliveryDaysMax } : {}),
         ...(freight.sourceCountry ? { warehouseCountry: freight.sourceCountry } : {}),
         bdShippingAvailable: options.length > 0,

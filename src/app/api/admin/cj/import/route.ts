@@ -18,9 +18,9 @@ const schema = z.object({
 export async function POST(request: Request) {
   const guard = await guardCjAdmin(request, "import", { limit: 600 });
   if ("response" in guard) return guard.response;
-  // CJ prices and settles in USD and this integration has no currency conversion yet, so importing
-  // into a Taka (BDT) marketplace would list products at the wrong price.
-  if (MARKET_CURRENCY !== "USD") return NextResponse.json({ error: `CJ import is disabled: CJ prices are in USD and the marketplace currency is ${MARKET_CURRENCY}.`, code: "CURRENCY_UNSUPPORTED" }, { status: 400 });
+  // CJ prices are in USD; import converts them to Taka with the exchange rate in CJ Settings
+  // (supplier cost kept in USD and BDT). Conversion only targets a Taka marketplace.
+  if (MARKET_CURRENCY !== "BDT") return NextResponse.json({ error: `CJ import converts USD prices to Taka (BDT), but the marketplace currency is ${MARKET_CURRENCY}.`, code: "CURRENCY_UNSUPPORTED" }, { status: 400 });
   const blocked = await cjProductToolsBlocked();
   if (blocked) return NextResponse.json({ error: blocked }, { status: 400 });
   const parsed = schema.safeParse(await request.json().catch(() => null));

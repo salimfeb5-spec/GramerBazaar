@@ -31,5 +31,5 @@ export function emailLang(t: Translate) {
   return LOCALE_TAGS[t.locale];
 }
 export function emailFont(t: Translate) {
-  return t.locale === "bn" ? "'Hind Siliguri','Noto Sans Bengali','Kalpurush',Arial,Helvetica,sans-serif" : "Arial,Helvetica,sans-serif";
+  return t.locale === "bn" ? "'Li Ador Noirrit','Noto Sans Bengali','Kalpurush',Arial,Helvetica,sans-serif" : "Arial,Helvetica,sans-serif";
 }

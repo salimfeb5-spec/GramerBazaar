@@ -1670,7 +1670,7 @@ a.mk-stat:hover { border-color: var(--primary); }
 @media (max-width: 900px) { .brand-logo-full { width: 112px; } }
 @media (max-width: 640px) { .brand-logo-full { width: 96px; } }
 
-/* Bengali: Hind Siliguri for both body and headings; Bengali glyphs need a little more line height. */
+/* Bengali: Li Ador Noirrit (Lipighor) for both body and headings; Bengali glyphs need a little more line height. */
 html[lang^="bn"] body { font-family: var(--font-bengali), var(--font-body), system-ui, sans-serif; }
 html[lang^="bn"] h1, html[lang^="bn"] h2, html[lang^="bn"] h3, html[lang^="bn"] .hero-carousel h2, html[lang^="bn"] .section-heading h2, html[lang^="bn"] .newsletter h2, html[lang^="bn"] .subpage h1 { font-family: var(--font-bengali), var(--font-heading), system-ui, sans-serif; letter-spacing: 0; line-height: 1.3; }
 

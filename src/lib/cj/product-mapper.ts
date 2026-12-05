@@ -20,7 +20,9 @@ export type PlannedVariant = {
   cjSku: string | null;
   key: string;
   attributes: Record<string, string>;
+  /** Supplier cost: USD and Taka */
   cjCost: number;
+  cjCostBdt: number;
   /** Stock at the source warehouse (field name kept from the USA-only phase). */
   usStock: number;
   /** BDT */
@@ -42,8 +44,10 @@ export type ImportPlan = {
   variants: PlannedVariant[];
   /** Single CJ variant → no ProductVariant rows; the product itself carries stock and price. */
   singleVariant: boolean;
-  /** USD */
+  /** Supplier cost (USD) of the cheapest variant */
   baseCost: number;
+  /** Local cost: the supplier cost in Taka */
+  baseCostBdt: number;
   /** USD cost of the default delivery option */
   shippingCost: number;
   markupPercent: number;
@@ -155,6 +159,7 @@ export function buildImportPlan(
       key: row.variant.key,
       attributes: attributes[index],
       cjCost: round2(row.variant.price),
+      cjCostBdt: price.costBdt,
       usStock: row.usStock,
       sellingPrice: price.priceBdt,
       sellingPriceUsd: price.priceUsd,
@@ -180,6 +185,7 @@ export function buildImportPlan(
     variants,
     singleVariant: variants.length === 1,
     baseCost: prices.baseCost,
+    baseCostBdt: prices.baseCostBdt,
     shippingCost: defaultOption.costUsd,
     markupPercent: options.markupPercent,
     basePrice: prices.basePriceBdt,

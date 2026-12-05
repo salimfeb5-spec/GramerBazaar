@@ -35,6 +35,10 @@ test("BD plan: ships from the China warehouse, BDT prices, three delivery tiers"
   // $20 × 1.40 = $28 → ৳3,416; $21 × 1.40 = $29.40 → ৳3,587 (+৳171)
   assert.equal(plan.basePriceUsd, 28);
   assert.equal(plan.basePrice, 3416);
+  // Supplier cost kept in USD and converted to Taka (local cost).
+  assert.equal(plan.baseCost, 20);
+  assert.equal(plan.baseCostBdt, 2440);
+  assert.deepEqual(plan.variants.map((v) => [v.cjCost, v.cjCostBdt]), [[20, 2440], [21, 2562]]);
   assert.deepEqual(plan.variants.map((v) => [v.sellingPrice, v.priceAdjustment, v.sellingPriceUsd]), [[3416, 0, 28], [3587, 171, 29.4]]);
   assert.equal(plan.usStockTotal, 5000);
   assert.equal(plan.warehouseCountry, "CN");

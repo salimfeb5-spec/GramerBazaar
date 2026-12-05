@@ -2521,6 +2521,8 @@ model CjProductLink {
   warehouseCountry  String
   warehouseInfo     Json?
   cjProductCost     Decimal         @db.Decimal(12, 2)
+  /// Supplier cost converted to Taka (cjProductCost × exchangeRateUsed, rounded up).
+  cjProductCostBdt  Decimal?        @db.Decimal(12, 2)
   estShippingCost   Decimal         @db.Decimal(12, 2)
   logisticName      String?
   deliveryDaysMin   Int?
@@ -2598,6 +2600,8 @@ model CjVariantLink {
   cjVariantSku     String?         @unique
   variantKey       String?
   cjCost           Decimal         @db.Decimal(12, 2)
+  /// Supplier cost converted to Taka (cjCost × exchange rate, rounded up).
+  cjCostBdt        Decimal?        @db.Decimal(12, 2)
   usStock          Int             @default(0)
   weightGrams      Int?
   lengthMm         Int?

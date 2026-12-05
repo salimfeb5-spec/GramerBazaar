@@ -40,7 +40,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ pid:
       dimensionsMm: first?.lengthMm && first.widthMm && first.heightMm ? { length: first.lengthMm, width: first.widthMm, height: first.heightMm } : null,
       cjCategoryName: detail.categoryName,
       suggestedCategoryId: suggestCategory(detail.categoryName, categories),
-      estimatedCost: plan.ok ? { product: plan.baseCost, shipping: plan.shippingCost, total: Math.round((plan.baseCost + plan.shippingCost) * 100) / 100 } : null,
+      estimatedCost: plan.ok ? { product: plan.baseCost, productBdt: plan.baseCostBdt, shipping: plan.shippingCost, total: Math.round((plan.baseCost + plan.shippingCost) * 100) / 100 } : null,
       sellingPrice: plan.ok ? plan.basePrice : null,
       sellingPriceUsd: plan.ok ? plan.basePriceUsd : null,
       exchangeRate: plan.ok ? plan.exchangeRate : null,

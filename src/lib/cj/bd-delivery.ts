@@ -92,11 +92,13 @@ export function computeBdtPrices(variantCosts: Array<{ vid: string; cost: number
   const basePriceBdt = usdToBdt(basePriceUsd, rate);
   return {
     baseCost: Math.round(baseCost * 100) / 100,
+    /** Supplier cost in Taka (local cost). */
+    baseCostBdt: usdToBdt(baseCost, rate),
     basePriceUsd,
     basePriceBdt,
     variants: new Map(variantCosts.map((variant) => {
       const usd = cjSellingPrice(variant.cost, 0, markupPercent);
-      return [variant.vid, { priceUsd: usd, priceBdt: usdToBdt(usd, rate), adjustmentBdt: usdToBdt(usd, rate) - basePriceBdt }];
+      return [variant.vid, { costBdt: usdToBdt(variant.cost, rate), priceUsd: usd, priceBdt: usdToBdt(usd, rate), adjustmentBdt: usdToBdt(usd, rate) - basePriceBdt }];
     }))
   };
 }

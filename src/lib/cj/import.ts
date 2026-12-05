@@ -123,7 +123,7 @@ export async function importCjProduct(deps: CjImportDeps, input: CjImportInput) 
     await log("IMPORT", "INFO", `Imported "${plan.title}" (${plan.variants.length} variant${plan.variants.length === 1 ? "" : "s"}, ${plan.usStockTotal} in ${plan.warehouseCountry} stock, ৳${plan.basePrice} / $${plan.basePriceUsd.toFixed(2)}, ${plan.shippingOptions.length} delivery option(s), ${video ? "video" : "no video"}).`, {
       ref: created.productId,
       actorId: input.actorId,
-      detail: { cjPid: detail.pid, images: images.stored.length, imageFailures: images.failures.length, video: Boolean(video), videoCached: Boolean(video?.stored.data), skippedVariants: plan.skippedVariants, priceBdt: plan.basePrice, priceUsd: plan.basePriceUsd, rate: plan.exchangeRate, cjCost: plan.baseCost, delivery: plan.shippingOptions.map((option) => ({ tier: option.tier, method: option.methodName, usd: option.costUsd, bdt: option.costBdt, days: `${option.deliveryDaysMin}-${option.deliveryDaysMax}` })) }
+      detail: { cjPid: detail.pid, images: images.stored.length, imageFailures: images.failures.length, video: Boolean(video), videoCached: Boolean(video?.stored.data), skippedVariants: plan.skippedVariants, priceBdt: plan.basePrice, priceUsd: plan.basePriceUsd, rate: plan.exchangeRate, cjCost: plan.baseCost, cjCostBdt: plan.baseCostBdt, delivery: plan.shippingOptions.map((option) => ({ tier: option.tier, method: option.methodName, usd: option.costUsd, bdt: option.costBdt, days: `${option.deliveryDaysMin}-${option.deliveryDaysMax}` })) }
     });
     return { ...created, name: plan.title, price: plan.basePrice, priceUsd: plan.basePriceUsd, variants: plan.variants.length, usStock: plan.usStockTotal, imageFailures: images.failures.length, video: Boolean(video), deliveryOptions: plan.shippingOptions.length };
   } catch (error) {
@@ -229,6 +229,7 @@ async function createProduct(db: PrismaClient, args: { plan: ImportPlan; detail:
           warehouseCountry: plan.warehouseCountry,
           warehouseInfo: plan.warehouses as unknown as Prisma.InputJsonValue,
           cjProductCost: plan.baseCost,
+          cjProductCostBdt: plan.baseCostBdt,
           estShippingCost: plan.shippingCost,
           logisticName: plan.logisticName,
           deliveryDaysMin: plan.deliveryDaysMin,
@@ -252,6 +253,7 @@ async function createProduct(db: PrismaClient, args: { plan: ImportPlan; detail:
               cjVariantSku: variant.cjSku,
               variantKey: variant.key || null,
               cjCost: variant.cjCost,
+              cjCostBdt: variant.cjCostBdt,
               usStock: variant.usStock,
               weightGrams: variant.weightGrams === null ? null : Math.round(variant.weightGrams),
               lengthMm: variant.lengthMm === null ? null : Math.round(variant.lengthMm),
