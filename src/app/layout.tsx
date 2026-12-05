@@ -5,8 +5,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { JsonLd } from "@/components/JsonLd";
 import { absoluteUrl, defaultOgImage, homeDescription, homeTitle, organizationLogo, siteName, siteUrl } from "@/lib/seo";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
-import localFont from "next/font/local";
+import { Hind_Siliguri, Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { MobileNav } from "@/components/MobileNav";
 import { MARKET_COUNTRY_NAME, MARKET_LOCALE, MARKET_OG_LOCALE } from "@/lib/market";
 import { I18nProvider } from "@/components/I18nProvider";
@@ -17,19 +16,8 @@ import { localizeMetadata } from "@/lib/seo";
 import { createTranslator } from "@/lib/i18n/translate";
 
 const bodyFont = Inter({ subsets: ["latin"], variable: "--font-body", weight: ["400", "500", "600", "700"], display: "swap" });
-// Bengali script font: Li Ador Noirrit by Lipighor (self-hosted WOFF2, Unicode version).
-// Licence: web-font use needs Lipighor's permission (admin@lipighor.com) and the footer credit "Web font - lipighor.com".
-const bengaliFont = localFont({
-  src: [
-    { path: "../fonts/li-ador-noirrit/LiAdorNoirrit-Light.woff2", weight: "300", style: "normal" },
-    { path: "../fonts/li-ador-noirrit/LiAdorNoirrit-Regular.woff2", weight: "400", style: "normal" },
-    { path: "../fonts/li-ador-noirrit/LiAdorNoirrit-SemiBold.woff2", weight: "600", style: "normal" },
-    { path: "../fonts/li-ador-noirrit/LiAdorNoirrit-Bold.woff2", weight: "700", style: "normal" }
-  ],
-  variable: "--font-bengali",
-  display: "swap",
-  fallback: ["Noto Sans Bengali", "Nirmala UI", "Vrinda", "system-ui", "sans-serif"]
-});
+// Bengali script font (Inter and Plus Jakarta Sans have no Bengali glyphs).
+const bengaliFont = Hind_Siliguri({ subsets: ["bengali", "latin"], variable: "--font-bengali", weight: ["400", "500", "600", "700"], display: "swap", fallback: ["Noto Sans Bengali", "Nirmala UI", "Vrinda", "Kalpurush", "SolaimanLipi", "system-ui", "sans-serif"] });
 const headingFont = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-heading", weight: ["500", "600", "700", "800"], display: "swap" });
 
 export async function generateMetadata(): Promise<Metadata> {

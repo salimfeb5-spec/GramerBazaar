@@ -87,7 +87,7 @@ export function Footer() {
           </nav>
           <section className="footer-apps"><h2>{t("Mobile Apps")}</h2><p>{t("Mobile apps are not currently available.")}</p><ul><li>{t("Android app: not available")}</li><li>{t("iOS app: not available")}</li></ul></section>
         </div>
-        <div className="footer-bottom"><span>© {t.digits(new Date().getFullYear())} GramerBazaar</span><Link href="/search">{t("Shop")}</Link><Link href="/sell" prefetch={false}>{t("Become a seller")}</Link><Link href="/admin">{t("Admin")}</Link><span className="footer-font-credit">{t("Web font")} - <a href="https://lipighor.com" target="_blank" rel="noopener">lipighor.com</a></span></div>
+        <div className="footer-bottom"><span>© {t.digits(new Date().getFullYear())} GramerBazaar</span><Link href="/search">{t("Shop")}</Link><Link href="/sell" prefetch={false}>{t("Become a seller")}</Link><Link href="/admin">{t("Admin")}</Link></div>
       </footer>
     </>
   );

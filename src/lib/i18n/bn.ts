@@ -3740,7 +3740,6 @@ export const bn: Record<string, string> = {
   "Exchange rate saved. It applies to new imports and the next price sync.": "বিনিময় হার সংরক্ষিত হয়েছে। এটি নতুন ইমপোর্ট ও পরবর্তী প্রাইস সিঙ্কে প্রযোজ্য।",
   "Processing time saved. It applies to new imports and the next price sync.": "প্রসেসিং সময় সংরক্ষিত হয়েছে। এটি নতুন ইমপোর্ট ও পরবর্তী প্রাইস সিঙ্কে প্রযোজ্য।",
   "Enter a price above ৳0 in whole Taka.": "৳০-এর বেশি পূর্ণ টাকায় দাম লিখুন।",
-  "Web font": "ওয়েবফন্ট",
   "Supplier cost (USD / BDT)": "সরবরাহকারীর খরচ (USD / টাকা)",
   "status.ACTIVE": "সক্রিয়",
   "status.ADJUSTMENT": "সমন্বয়",
