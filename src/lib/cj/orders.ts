@@ -76,14 +76,24 @@ const cjVendorIds = (db: Pick<PrismaClient, "cjConnection" | "vendor">) => cjFul
 // ---- 1. Queue (runs inside the payment completion flow: DB only, fast) -------------------------
 
 /** Creates the QUEUED CjOrder + CREATE_ORDER job for a newly paid order with CJ items. Idempotent. */
+/**
+ * Orders that go to CJ: paid online, or cash on delivery (customer pays the courier on delivery, so the
+ * order is fulfilled while its payment is still PENDING). Cancelled / refunded / failed orders never do.
+ */
+export function isCjFulfillableOrder(order: { paymentStatus: string; status: string; paymentMethod?: string | null }) {
+  if (["CANCELLED", "REFUNDED"].includes(order.status)) return false;
+  if (order.paymentStatus === "PAID") return true;
+  return order.paymentMethod === "CASH_ON_DELIVERY" && order.paymentStatus === "PENDING";
+}
+
 export async function queueCjOrderForPaidOrder(db: PrismaClient, orderId: string, log: typeof cjLog = cjLog) {
   const vendorIds = await cjVendorIds(db);
   if (!vendorIds.length) return null;
   const order = await db.order.findUnique({
     where: { id: orderId },
-    select: { id: true, orderNumber: true, paymentStatus: true, items: { where: { vendorId: { in: vendorIds } }, select: { id: true, productId: true, productVariantId: true, quantity: true, unitPrice: true, shippingMethod: true, shippingCost: true } } }
+    select: { id: true, orderNumber: true, paymentStatus: true, status: true, paymentMethod: true, items: { where: { vendorId: { in: vendorIds } }, select: { id: true, productId: true, productVariantId: true, quantity: true, unitPrice: true, shippingMethod: true, shippingCost: true } } }
   });
-  if (!order || order.paymentStatus !== "PAID" || !order.items.length) return null;
+  if (!order || !isCjFulfillableOrder(order) || !order.items.length) return null;
   const links = await db.cjProductLink.findMany({
     where: { productId: { in: [...new Set(order.items.map((item) => item.productId))] } },
     select: { productId: true, estShippingCost: true, cjProductCost: true, warehouseCountry: true, exchangeRateUsed: true, logisticName: true, variants: { select: { cjVid: true, productVariantId: true, cjCost: true } } }
@@ -148,7 +158,7 @@ export async function createCjOrderRemote(deps: CjOrderDeps, cjOrderRowId: strin
   const log = deps.log ?? cjLog;
   const row = await deps.db.cjOrder.findUnique({
     where: { id: cjOrderRowId },
-    include: { order: { select: { id: true, orderNumber: true, paymentStatus: true, status: true, recipientName: true, phone: true, addressLine: true, addressLine2: true, city: true, state: true, district: true, country: true, postalCode: true } } }
+    include: { order: { select: { id: true, orderNumber: true, paymentStatus: true, status: true, paymentMethod: true, recipientName: true, phone: true, addressLine: true, addressLine2: true, city: true, state: true, district: true, country: true, postalCode: true } } }
   });
   if (!row) throw new CjJobPermanentError("CJ order record no longer exists.");
   if (row.cjOrderId) return { skipped: "already created", cjOrderId: row.cjOrderId };
@@ -160,8 +170,8 @@ export async function createCjOrderRemote(deps: CjOrderDeps, cjOrderRowId: strin
   if (claimed.count !== 1) return { skipped: `status ${row.status}` };
   const order = row.order;
 
-  if (order.paymentStatus !== "PAID" || ["CANCELLED", "REFUNDED"].includes(order.status)) {
-    await deps.db.cjOrder.update({ where: { id: row.id }, data: { status: "CANCELLED", cancelledAt: new Date(), attentionReason: "Customer order is no longer paid; no CJ order was created." } });
+  if (!isCjFulfillableOrder(order)) {
+    await deps.db.cjOrder.update({ where: { id: row.id }, data: { status: "CANCELLED", cancelledAt: new Date(), attentionReason: "Customer order is no longer paid or was cancelled; no CJ order was created." } });
     await log("ORDER", "WARN", `Order ${order.orderNumber} is ${order.paymentStatus}/${order.status}: CJ order not created.`, { ref: row.id });
     return { skipped: "order not paid" };
   }
@@ -258,13 +268,13 @@ export async function createCjOrderRemote(deps: CjOrderDeps, cjOrderRowId: strin
 // ---- 3. Admin approval and payment ------------------------------------------------------------
 
 async function loadForAction(db: PrismaClient, id: string) {
-  const row = await db.cjOrder.findUnique({ where: { id }, include: { order: { select: { orderNumber: true, paymentStatus: true, status: true } } } });
+  const row = await db.cjOrder.findUnique({ where: { id }, include: { order: { select: { orderNumber: true, paymentStatus: true, status: true, paymentMethod: true } } } });
   if (!row) throw new CjOrderActionError("CJ order not found.", 404);
   return row;
 }
 
 function assertCustomerOrderPaid(row: Awaited<ReturnType<typeof loadForAction>>) {
-  if (row.order.paymentStatus !== "PAID" || ["CANCELLED", "REFUNDED"].includes(row.order.status)) {
+  if (!isCjFulfillableOrder(row.order)) {
     throw new CjOrderActionError(`Order ${row.order.orderNumber} is ${row.order.paymentStatus.toLowerCase()} / ${row.order.status.toLowerCase()} on GramerBazaar. Do not pay CJ; cancel the CJ order instead.`);
   }
 }
@@ -394,7 +404,7 @@ export async function retryCjOrderCreation(deps: Pick<CjOrderDeps, "db" | "log">
 
 export async function syncCjOrder(deps: CjOrderDeps, id: string) {
   const log = deps.log ?? cjLog;
-  const row = await deps.db.cjOrder.findUnique({ where: { id }, include: { order: { select: { id: true, orderNumber: true, paymentStatus: true, status: true } } } });
+  const row = await deps.db.cjOrder.findUnique({ where: { id }, include: { order: { select: { id: true, orderNumber: true, paymentStatus: true, status: true, paymentMethod: true } } } });
   if (!row) throw new CjJobPermanentError("CJ order record no longer exists.");
   if (!row.cjOrderId) {
     if (row.status === "QUEUED") await enqueueCjJob(deps.db, "CREATE_ORDER", { payload: { cjOrderRowId: id }, dedupeKey: `create-order:${id}` });
@@ -420,7 +430,7 @@ export async function syncCjOrder(deps: CjOrderDeps, id: string) {
     if (cost !== null) Object.assign(update, { cjCost: cost, productCost: num(detail.productAmount) ?? row.productCost, shippingCost: num(detail.postageAmount) ?? row.shippingCost });
   }
   let status = row.status;
-  const customerGone = row.order.paymentStatus !== "PAID" || ["CANCELLED", "REFUNDED"].includes(row.order.status);
+  const customerGone = !isCjFulfillableOrder(row.order);
   if (cjStatus === "CANCELLED") {
     status = paidish || row.status === "PAY_UNCONFIRMED" ? "NEEDS_ATTENTION" : "CANCELLED";
     if (status === "NEEDS_ATTENTION") update.attentionReason = "CJ cancelled an order that was paid. Check the CJ wallet refund and whether the customer needs a refund.";

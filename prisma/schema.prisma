@@ -896,6 +896,8 @@ model Product {
   /// International delivery options (Express / Standard / Economy) with fees in USD and BDT.
   /// Products with options charge the chosen option's fee per item instead of the local courier rate.
   shippingOptions       ProductShippingOption[]
+  /// Admin-only DropBazar BD supplier link. Never exposed to customers.
+  dropbazarLink         DropbazarProductLink?
 
   @@index([categoryId, isActive])
   @@index([name])
@@ -1056,6 +1058,8 @@ model Order {
   paymentReversals           PaymentReversal[]
   paymentAuditEvents         PaymentAuditEvent[]
   reviewRequest              ReviewRequest?
+  /// DropBazar BD supplier order (admin only).
+  dropbazarOrder             DropbazarOrder?
   /// CJ Dropshipping fulfillment record (admin only).
   cjOrder                    CjOrder?
 
@@ -2710,4 +2714,105 @@ model CjWebhookEvent {
   receivedAt  DateTime  @default(now())
   processedAt DateTime?
   error       String?
+}
+
+
+// ---- DropBazar BD (local Bangladeshi dropshipping supplier) --------------------------------------
+
+/// Singleton (id "default"): settings for the DropBazar BD integration. The API token lives in the
+/// DROPBAZAR_API_TOKEN environment variable and the webhook signing secret in DROPBAZAR_WEBHOOK_SECRET.
+model DropbazarSettings {
+  id                      String    @id @default("default")
+  enabled                 Boolean   @default(true)
+  /// Selling price: the supplier's suggested price when it is above cost, otherwise cost × (1 + markup%).
+  markupPercent           Int       @default(25)
+  /// Supplier category ids whose new products are imported automatically by the scheduled sync.
+  autoImportCategoryIds   Int[]     @default([])
+  /// New products imported per scheduled run (keeps runs short and storage in check).
+  autoImportPerRun        Int       @default(20)
+  /// Forward cash-on-delivery orders automatically (otherwise an admin sends them from the DropBazar page).
+  autoForwardOrders       Boolean   @default(true)
+  lastCatalogSyncAt       DateTime?
+  lastOrderSyncAt         DateTime?
+  lastWebhookAt           DateTime?
+  lastError               String?
+  updatedAt               DateTime  @updatedAt
+}
+
+model DropbazarProductLink {
+  id               String                 @id @default(cuid())
+  productId        String                 @unique
+  supplierId       Int                    @unique
+  supplierTitle    String
+  /// Supplier cost and suggested price (BDT, whole Taka).
+  costPrice        Int
+  suggestedPrice   Int?
+  priceLocked      Boolean                @default(false)
+  supplierCategory String?
+  lastSyncedAt     DateTime?
+  syncStatus       String                 @default("OK")
+  lastError        String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  product          Product                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variants         DropbazarVariantLink[]
+
+  @@index([syncStatus])
+}
+
+model DropbazarVariantLink {
+  id                String               @id @default(cuid())
+  linkId            String
+  supplierVariantId Int
+  /// e.g. unit "Size", attribute "38" → sent to the supplier as {"size": "38"}.
+  unit              String
+  attribute         String
+  costPrice         Int
+  productVariantId  String?              @unique
+  link              DropbazarProductLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@unique([linkId, supplierVariantId])
+}
+
+enum DropbazarOrderStatus {
+  QUEUED
+  SENT
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  RETURNED
+  CANCELLED
+  NEEDS_ATTENTION
+}
+
+model DropbazarOrder {
+  id               String               @id @default(cuid())
+  orderId          String               @unique
+  status           DropbazarOrderStatus @default(QUEUED)
+  supplierOrderId  Int?                 @unique
+  supplierNumber   String?
+  supplierStatus   String?
+  orderProcess     String?
+  paymentStatus    String?
+  codAmount        Int?
+  courierName      String?
+  trackingCode     String?
+  consignmentId    String?
+  attempts         Int                  @default(0)
+  attentionReason  String?
+  lastError        String?
+  sentAt           DateTime?
+  lastSyncedAt     DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  order            Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+/// Webhook deliveries already handled (X-Webhook-Id), for de-duplication.
+model DropbazarWebhookEvent {
+  id         String   @id
+  event      String
+  receivedAt DateTime @default(now())
 }

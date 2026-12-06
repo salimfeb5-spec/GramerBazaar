@@ -102,12 +102,24 @@ export function kickCjWorker(types?: readonly CjJobType[]) {
  * Never throws and never delays or breaks the customer's payment.
  */
 export async function onOrderPaidForCj(orderId: string) {
+  await onOrderReadyForCj(orderId, "paid");
+}
+
+/**
+ * Cash-on-delivery hook (checkout calls this right after a COD order is placed): same as the payment
+ * hook — the CJ order is created unpaid (payType 3); paying CJ stays an admin action in CJ → Orders.
+ */
+export async function onCashOnDeliveryOrderPlacedForCj(orderId: string) {
+  await onOrderReadyForCj(orderId, "cash on delivery");
+}
+
+async function onOrderReadyForCj(orderId: string, reason: string) {
   try {
     const queued = await queueCjOrderForPaidOrder(prisma, orderId);
     if (queued?.created) kickCjWorker(["CREATE_ORDER"]);
   } catch (error) {
     console.error("[cj] Could not queue the CJ order; the daily CJ sync will pick it up.", { orderId, error: error instanceof Error ? error.message : "unexpected error" });
-    await cjLog("ORDER", "ERROR", `Could not queue CJ order for paid order ${orderId}: ${error instanceof Error ? error.message : "error"}. The scheduled sync retries.`, { ref: orderId });
+    await cjLog("ORDER", "ERROR", `Could not queue CJ order for ${reason} order ${orderId}: ${error instanceof Error ? error.message : "error"}. The scheduled sync retries.`, { ref: orderId });
   }
 }
 
@@ -152,8 +164,11 @@ async function findPaidOrdersMissingCjOrder(now: Date) {
   if (!vendorIds.length) return [];
   const rows = await prisma.order.findMany({
     where: {
-      paymentStatus: "PAID",
-      paidAt: { gte: new Date(now.getTime() - 14 * 86_400_000) },
+      OR: [
+        { paymentStatus: "PAID", paidAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } },
+        // Cash on delivery: placed in the last 14 days and not cancelled.
+        { paymentMethod: "CASH_ON_DELIVERY", paymentStatus: "PENDING", status: { notIn: ["CANCELLED", "REFUNDED"] }, createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }
+      ],
       cjOrder: null,
       items: { some: { vendorId: { in: vendorIds }, product: { cjLink: { isNot: null } } } }
     },

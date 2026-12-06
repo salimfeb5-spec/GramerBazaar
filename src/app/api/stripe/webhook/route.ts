@@ -17,6 +17,7 @@ import { lockMarketingCart, recoverMarketingCartRevision } from "@/lib/marketing
 import { recordOrderEarnings, stripePaymentMethodDetail } from "@/lib/payout-management";
 import { noPayoutVendorIds } from "@/lib/cj/payout-guard";
 import { onOrderPaidForCj } from "@/lib/cj/runtime";
+import { onOrderReadyForDropbazar } from "@/lib/dropbazar/runtime";
 import { ADMIN_ROLES } from "@/lib/admin-roles";
 import { MARKET_CURRENCY } from "@/lib/market";
 
@@ -319,6 +320,7 @@ async function completePaidOrder(session: Stripe.Checkout.Session) {
   await recordOrderEarnings(transition.orderId);
   // CJ fulfillment: queue the unpaid CJ order for admin approval. Never throws.
   await onOrderPaidForCj(transition.orderId);
+  await onOrderReadyForDropbazar(transition.orderId);
 }
 
 /** Keep the latest rejected delivery for Admin → Payments health (no secrets). */

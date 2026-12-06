@@ -35,6 +35,10 @@
     {
       "path": "/api/cron/cj-sync",
       "schedule": "30 7 * * *"
+    },
+    {
+      "path": "/api/cron/dropbazar-sync",
+      "schedule": "0 8 * * *"
     }
   ]
 }

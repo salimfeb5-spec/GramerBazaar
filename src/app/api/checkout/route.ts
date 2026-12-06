@@ -32,6 +32,8 @@ import { getSiteUrl } from "@/lib/site-url";
 import { customerOrderPath, guestCheckoutSchema, GuestCheckoutError, guestOrderToken, resolveGuestCustomer } from "@/lib/guest-checkout";
 import { MARKET_COUNTRY, stripeCurrency } from "@/lib/market";
 import { SHIPPING_TIERS, type ShippingTier } from "@/lib/delivery-options";
+import { onCashOnDeliveryOrderPlacedForCj } from "@/lib/cj/runtime";
+import { onOrderReadyForDropbazar } from "@/lib/dropbazar/runtime";
 
 const checkoutSchema = z.object({
   items: z.array(z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(20), variant: z.string().trim().min(1).max(80).optional(), shippingTier: z.enum(SHIPPING_TIERS).optional() })).min(1).max(50),
@@ -405,6 +407,10 @@ export async function POST(request: Request) {
     }
     if (parsed.data.paymentMethod === "CASH_ON_DELIVERY") {
       await recordOrderConversion(checkout.created.id);
+      // Supplier (CJ) items: create the supplier order now (unpaid at CJ). Never throws or blocks checkout.
+      await onCashOnDeliveryOrderPlacedForCj(checkout.created.id);
+      // DropBazar BD items: forward the cash-on-delivery order to DropBazar. Never throws or blocks checkout.
+      await onOrderReadyForDropbazar(checkout.created.id);
       try {
         await processCustomerOrderEmailDeliveries(checkout.created.id);
       } catch (error) {

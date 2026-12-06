@@ -25,6 +25,8 @@ const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 const CJ_ALLOWED = [
   /^src\/lib\/cj\//,
+  // DropBazar BD reuses the CJ shipment/tracking helpers (machine code, never customer-facing).
+  /^src\/lib\/dropbazar\//,
   /^src\/app\/admin\/cj\//,
   /^src\/app\/api\/admin\/cj\//,
   /^src\/app\/api\/cj\/webhook\/route\.ts$/,
@@ -32,6 +34,8 @@ const CJ_ALLOWED = [
   /^src\/components\/Cj[A-Za-z]+\.tsx$/,
   // Payment touch points: payout guard + the non-throwing post-payment hook only.
   /^src\/app\/api\/stripe\/webhook\/route\.ts$/,
+  // Cash-on-delivery checkout: the non-throwing supplier-order hook only.
+  /^src\/app\/api\/checkout\/route\.ts$/,
   /^src\/lib\/order-payment-completion\.ts$/,
   /^src\/lib\/payout-management\.ts$/
 ];

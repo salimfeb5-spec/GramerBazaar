@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { guardDropbazarAdmin } from "@/lib/dropbazar/admin-guard";
+import { createDropbazarCall, DropbazarApiError } from "@/lib/dropbazar/client";
+import { listDropbazarCategories } from "@/lib/dropbazar/catalog";
+import { DropbazarImportError, importDropbazarProduct } from "@/lib/dropbazar/import";
+import { dropbazarLog, dropbazarSettings } from "@/lib/dropbazar/log";
+import { forwardDropbazarOrder, syncDropbazarOrder } from "@/lib/dropbazar/orders";
+import { dropbazarBlocked, dropbazarOrderDeps, runDropbazarSync } from "@/lib/dropbazar/runtime";
+
+export const maxDuration = 300;
+
+const errorText = (error: unknown) => error instanceof Error ? error.message : "Unexpected error.";
+
+/** GET ?view=status (connection test + wallet) | ?view=categories. */
+export async function GET(request: Request) {
+  const guard = await guardDropbazarAdmin(request, "read", { mutation: false });
+  if ("response" in guard) return guard.response;
+  const view = new URL(request.url).searchParams.get("view") ?? "status";
+  const blocked = await dropbazarBlocked();
+  if (blocked) return NextResponse.json({ connected: false, error: blocked });
+  const call = createDropbazarCall();
+  try {
+    if (view === "categories") return NextResponse.json({ categories: await listDropbazarCategories(call) });
+    const wallet = await call<Record<string, unknown>>("/wallet");
+    return NextResponse.json({ connected: true, wallet });
+  } catch (error) {
+    const status = error instanceof DropbazarApiError ? error.status : 0;
+    return NextResponse.json({ connected: false, error: errorText(error), status });
+  }
+}
+
+const actionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("settings"),
+    enabled: z.boolean().optional(),
+    markupPercent: z.number().int().min(0).max(300).optional(),
+    autoImportCategoryIds: z.array(z.number().int().positive()).max(50).optional(),
+    autoImportPerRun: z.number().int().min(0).max(100).optional(),
+    autoForwardOrders: z.boolean().optional()
+  }).strict(),
+  z.object({ action: z.literal("sync"), parts: z.array(z.enum(["orders", "status", "catalog", "import"])).optional() }).strict(),
+  z.object({ action: z.literal("import"), supplierIds: z.array(z.number().int().positive()).min(1).max(20), categoryId: z.string().max(60).nullable().optional(), draft: z.boolean().optional() }).strict(),
+  z.object({ action: z.enum(["order-send", "order-sync", "order-dismiss"]), id: z.string().min(1).max(60) }).strict()
+]);
+
+export async function POST(request: Request) {
+  const guard = await guardDropbazarAdmin(request, "action");
+  if ("response" in guard) return guard.response;
+  const parsed = actionSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid request." }, { status: 400 });
+  const input = parsed.data;
+  const actor = guard.session.user.id;
+
+  if (input.action === "settings") {
+    await dropbazarSettings();
+    const { action: _action, ...data } = input;
+    void _action;
+    const settings = await prisma.dropbazarSettings.update({ where: { id: "default" }, data });
+    await dropbazarLog("INFO", `Settings changed by admin ${actor}.`, data);
+    return NextResponse.json({ settings });
+  }
+  if (input.action === "order-dismiss") {
+    await prisma.dropbazarOrder.update({ where: { id: input.id }, data: { status: "CANCELLED", attentionReason: `Handled manually by an admin (${new Date().toISOString().slice(0, 10)}).` } });
+    return NextResponse.json({ ok: true });
+  }
+
+  const blocked = await dropbazarBlocked();
+  if (blocked) return NextResponse.json({ error: blocked }, { status: 409 });
+  try {
+    if (input.action === "sync") return NextResponse.json(await runDropbazarSync({ budgetMs: 200_000, parts: input.parts }));
+    if (input.action === "order-send") {
+      const row = await prisma.dropbazarOrder.findUnique({ where: { id: input.id }, select: { supplierOrderId: true } });
+      if (!row) return NextResponse.json({ error: "Order not found." }, { status: 404 });
+      if (!row.supplierOrderId) await prisma.dropbazarOrder.update({ where: { id: input.id }, data: { status: "QUEUED", attempts: 0, attentionReason: null } });
+      return NextResponse.json(await forwardDropbazarOrder(dropbazarOrderDeps(), input.id));
+    }
+    if (input.action === "order-sync") return NextResponse.json(await syncDropbazarOrder(dropbazarOrderDeps(), input.id));
+    if (input.action !== "import") return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+    const settings = await dropbazarSettings();
+    const call = createDropbazarCall();
+    const results = [];
+    for (const supplierId of input.supplierIds) {
+      try {
+        const result = await importDropbazarProduct({ db: prisma, call }, { supplierId, categoryId: input.categoryId ?? null, draft: input.draft ?? false, actorId: actor, markupPercent: settings.markupPercent });
+        results.push({ supplierId, ok: true, productId: result.productId, created: result.created });
+      } catch (error) {
+        results.push({ supplierId, ok: false, error: error instanceof DropbazarImportError || error instanceof DropbazarApiError ? error.message : errorText(error) });
+      }
+    }
+    await dropbazarLog("INFO", `Admin import: ${results.filter((row) => row.ok).length}/${results.length} product(s).`);
+    return NextResponse.json({ results });
+  } catch (error) {
+    await dropbazarLog("ERROR", `Admin action ${input.action} failed: ${errorText(error)}`);
+    return NextResponse.json({ error: errorText(error) }, { status: 502 });
+  }
+}

@@ -18,6 +18,7 @@ import { recordOrderEarnings } from "@/lib/payout-management";
 import { accrueAffiliateOrder } from "@/lib/affiliate-accrual";
 import { noPayoutVendorIds } from "@/lib/cj/payout-guard";
 import { onOrderPaidForCj } from "@/lib/cj/runtime";
+import { onOrderReadyForDropbazar } from "@/lib/dropbazar/runtime";
 import { MARKET_CURRENCY } from "@/lib/market";
 
 export class PaymentVerificationError extends Error {
@@ -145,6 +146,7 @@ export async function completeExternalPaidOrder(payment: ExternalPayment) {
   await recordOrderEarnings(transition.orderId);
   // CJ fulfillment: queue the unpaid CJ order for admin approval. Never throws.
   await onOrderPaidForCj(transition.orderId);
+  await onOrderReadyForDropbazar(transition.orderId);
   return transition;
 }
 

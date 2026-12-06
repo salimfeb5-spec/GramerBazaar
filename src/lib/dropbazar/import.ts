@@ -1,0 +1,153 @@
+/**
+ * DropBazar BD → GramerBazaar product import (BDT end to end, no currency conversion).
+ * Creates an ACTIVE product in the GramerBazaar Official Store with GramerBazaar SKU and branding,
+ * images stored as WebP in GramerBazaar's database, variants with their own prices and stock, and an
+ * admin-only DropbazarProductLink (supplier ids, cost, suggested price). Delivery uses the normal
+ * Bangladesh courier rates at checkout. Re-import of an existing supplier product updates it instead.
+ */
+import { randomUUID } from "node:crypto";
+import type { Prisma, PrismaClient } from "@prisma/client";
+import { ensureOfficialStore } from "@/lib/cj/official-store";
+import { suggestCategory } from "@/lib/cj/product-mapper";
+import type { DropbazarCall } from "@/lib/dropbazar/client";
+import { getDropbazarProduct, type DropbazarProduct } from "@/lib/dropbazar/catalog";
+import { downloadSupplierImage, type StoredImage } from "@/lib/dropbazar/images";
+import { dropbazarPrices } from "@/lib/dropbazar/pricing";
+import { cleanDropbazarDescription, cleanDropbazarTitle } from "@/lib/dropbazar/sanitize";
+import { variantLabel } from "@/lib/product-variants";
+
+export const MAX_DROPBAZAR_IMAGES = 8;
+const MAX_VARIANTS = 50;
+
+export class DropbazarImportError extends Error {
+  constructor(readonly code: "NOT_IMPORTABLE" | "NO_CATEGORY" | "NO_IMAGES", message: string) {
+    super(message);
+    this.name = "DropbazarImportError";
+  }
+}
+
+const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9ঀ-৿]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "product";
+
+/** Reasons a product cannot be imported (empty = importable). */
+export function importProblems(product: DropbazarProduct) {
+  const problems: string[] = [];
+  if (!product.images.length) problems.push("no images");
+  if (!(product.cost > 0)) problems.push("no valid price");
+  if (!product.inStock) problems.push("out of stock");
+  return problems;
+}
+
+function variantAttributes(variants: DropbazarProduct["variants"]) {
+  return variants.map((variant) => ({ [variant.unit.charAt(0).toUpperCase() + variant.unit.slice(1)]: variant.attribute }));
+}
+
+async function chooseCategory(db: PrismaClient, product: DropbazarProduct, categoryId?: string | null) {
+  const categories = await db.category.findMany({ select: { id: true, name: true } });
+  if (categoryId && categories.some((category) => category.id === categoryId)) return categoryId;
+  const supplierPath = product.categories.map((category) => category.name).join(", ");
+  return suggestCategory(supplierPath, categories) ?? categories.find((category) => /other|misc|general/i.test(category.name))?.id ?? categories[0]?.id ?? null;
+}
+
+export async function importDropbazarProduct(
+  deps: { db: PrismaClient; call: DropbazarCall; fetchImage?: typeof fetch },
+  input: { supplierId: number; categoryId?: string | null; draft?: boolean; actorId?: string | null; markupPercent: number }
+) {
+  const product = await getDropbazarProduct(deps.call, input.supplierId);
+  const existing = await deps.db.dropbazarProductLink.findUnique({ where: { supplierId: product.id }, select: { productId: true } });
+  if (existing) return { productId: existing.productId, created: false as const, ...(await refreshDropbazarProduct(deps.db, product, input.markupPercent)) };
+  const problems = importProblems(product);
+  if (problems.length) throw new DropbazarImportError("NOT_IMPORTABLE", `Not importable: ${problems.join(", ")}.`);
+  const categoryId = await chooseCategory(deps.db, product, input.categoryId);
+  if (!categoryId) throw new DropbazarImportError("NO_CATEGORY", "Create at least one category before importing.");
+
+  const images: StoredImage[] = [];
+  for (const url of product.images.slice(0, MAX_DROPBAZAR_IMAGES)) {
+    try { images.push(await downloadSupplierImage(url, deps.fetchImage)); } catch { /* skip a broken image */ }
+  }
+  if (!images.length) throw new DropbazarImportError("NO_IMAGES", "None of the product images could be downloaded.");
+
+  const variants = product.variants.slice(0, MAX_VARIANTS);
+  const prices = dropbazarPrices({ cost: product.cost, suggestedPrice: product.suggestedPrice, variants }, input.markupPercent);
+  const attributes = variantAttributes(variants);
+  const title = cleanDropbazarTitle(product.title) || product.title;
+  const vendor = await ensureOfficialStore(deps.db);
+  const productId = randomUUID();
+  const media = images.map((image, position) => ({ id: randomUUID(), image, position }));
+  const imageUrls = media.map((item) => `/api/products/${productId}/media/${item.id}`);
+  const variantIds = variants.map(() => randomUUID());
+
+  await deps.db.$transaction(async (tx) => {
+    const allocated = await tx.$queryRaw<{ sku: string }[]>`SELECT allocate_product_sku(${vendor.name}) AS sku`;
+    const sku = allocated[0]?.sku;
+    if (!sku) throw new Error("Product SKU allocation returned no SKU.");
+    await tx.product.create({
+      data: {
+        id: productId,
+        name: title,
+        slug: `${slugify(title)}-${randomUUID().slice(0, 8)}`,
+        description: cleanDropbazarDescription(product.description, title),
+        price: prices.basePrice,
+        vendorPrice: prices.basePrice,
+        currency: "BDT",
+        image: imageUrls[0],
+        images: imageUrls,
+        stock: product.stock,
+        sku,
+        brand: "GramerBazaar",
+        categoryId,
+        vendorId: vendor.id,
+        shippingIncluded: false,
+        variants: variants.length ? attributes.map((entry) => variantLabel(entry)) : [],
+        isActive: true,
+        isApproved: true,
+        approvalStatus: "APPROVED",
+        status: input.draft ? "DRAFT" : "ACTIVE",
+        reviewedAt: new Date(),
+        adminModifiedById: input.actorId ?? undefined,
+        adminModifiedAt: input.actorId ? new Date() : undefined
+      }
+    });
+    if (variants.length) {
+      await tx.productVariant.createMany({
+        data: variants.map((variant, index) => ({
+          id: variantIds[index], productId,
+          size: /size|সাইজ/i.test(variant.unit) ? variant.attribute : "",
+          color: /colou?r|রং|রঙ/i.test(variant.unit) ? variant.attribute : "",
+          attributes: attributes[index], sku: `${sku}-${index + 1}`,
+          priceAdjustment: prices.variants.get(variant.id)?.adjustment ?? 0, stock: variant.stock
+        }))
+      });
+    }
+    await tx.productMedia.createMany({
+      data: media.map((item) => ({ id: item.id, productId, type: "IMAGE" as const, contentType: item.image.contentType, data: item.image.data, position: item.position })) satisfies Prisma.ProductMediaCreateManyInput[]
+    });
+    await tx.dropbazarProductLink.create({
+      data: {
+        productId, supplierId: product.id, supplierTitle: product.title.slice(0, 300), costPrice: prices.baseCost, suggestedPrice: product.suggestedPrice,
+        supplierCategory: product.categories.map((category) => category.name).join(" / ").slice(0, 300) || null, lastSyncedAt: new Date(),
+        variants: { create: variants.map((variant, index) => ({ supplierVariantId: variant.id, unit: variant.unit, attribute: variant.attribute, costPrice: variant.price, productVariantId: variantIds[index] })) }
+      }
+    });
+  });
+  return { productId, created: true as const, name: title, price: prices.basePrice, cost: prices.baseCost, images: images.length, variants: variants.length };
+}
+
+/** Price and stock refresh from the supplier (price kept when an admin locked it). */
+export async function refreshDropbazarProduct(db: PrismaClient, product: DropbazarProduct, markupPercent: number) {
+  const link = await db.dropbazarProductLink.findUnique({ where: { supplierId: product.id }, include: { variants: true, product: { select: { id: true, price: true, status: true } } } });
+  if (!link) return { changed: false };
+  const prices = dropbazarPrices({ cost: product.cost, suggestedPrice: product.suggestedPrice, variants: product.variants }, markupPercent);
+  const byId = new Map(product.variants.map((variant) => [variant.id, variant]));
+  await db.$transaction(async (tx) => {
+    for (const variant of link.variants) {
+      const supplier = byId.get(variant.supplierVariantId);
+      await tx.dropbazarVariantLink.update({ where: { id: variant.id }, data: { costPrice: supplier?.price ?? variant.costPrice } });
+      if (variant.productVariantId) {
+        await tx.productVariant.update({ where: { id: variant.productVariantId }, data: { stock: supplier ? supplier.stock : 0, ...(link.priceLocked ? {} : { priceAdjustment: prices.variants.get(variant.supplierVariantId)?.adjustment ?? 0 }) } });
+      }
+    }
+    await tx.product.update({ where: { id: link.productId }, data: { stock: product.stock, ...(link.priceLocked ? {} : { price: prices.basePrice, vendorPrice: prices.basePrice }) } });
+    await tx.dropbazarProductLink.update({ where: { id: link.id }, data: { costPrice: prices.baseCost, suggestedPrice: product.suggestedPrice, lastSyncedAt: new Date(), syncStatus: product.inStock ? "OK" : "OUT_OF_STOCK", lastError: null } });
+  });
+  return { changed: Number(link.product.price) !== prices.basePrice, price: link.priceLocked ? Number(link.product.price) : prices.basePrice, stock: product.stock };
+}

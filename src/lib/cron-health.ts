@@ -36,6 +36,11 @@ export const CRON_JOBS = {
     covers: "CJ order creation retries, order status & tracking, inventory and price sync, token refresh (never pays CJ)",
     critical: false
   },
+  "dropbazar-sync": {
+    label: "DropBazar BD sync",
+    covers: "DropBazar order forwarding retries, order status & courier tracking, stock and price refresh, automatic product import",
+    critical: false
+  },
   "vendor-engagement": {
     label: "Weekly vendor engagement emails",
     covers: "weekly \"keep your store active\" emails to vendors",

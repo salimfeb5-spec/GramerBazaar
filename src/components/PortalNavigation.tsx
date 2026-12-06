@@ -37,6 +37,7 @@ const adminRoutes = [
   ["/admin/marketing", "Marketing"],
   ["/admin/marketing/google-merchant", "Google Merchant"],
   ["/admin/cj", "CJ Shipping"],
+  ["/admin/dropbazar", "DropBazar BD"],
   ["/admin/social", "Social media"],
   ["/admin/commissions", "Marketplace settings"],
   ["/admin/analytics", "Analytics"],
