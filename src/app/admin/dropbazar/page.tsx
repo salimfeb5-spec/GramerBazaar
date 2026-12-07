@@ -2,7 +2,8 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock, PackageCheck, Send, ShoppingBag, Truck } from "lucide-react";
 import { requireAdmin } from "@/lib/portal-access";
 import { PortalNavigation } from "@/components/PortalNavigation";
-import { Alert, DropbazarCatalogBrowser, DropbazarCopy, DropbazarHealthActions, DropbazarOrderActions, DropbazarSettingsForm } from "@/components/DropbazarAdmin";
+import { Alert, DropbazarCatalogBrowser, DropbazarCopy, DropbazarHealthActions, DropbazarImportedProducts, DropbazarOrderActions, DropbazarSettingsForm } from "@/components/DropbazarAdmin";
+import { resolveImportStore } from "@/lib/dropbazar/import";
 import { prisma } from "@/lib/prisma";
 import { dropbazarConfigured, dropbazarDisabledByEnv } from "@/lib/dropbazar/client";
 import { dropbazarSettings } from "@/lib/dropbazar/log";
@@ -19,10 +20,10 @@ const STATUS_TONE: Record<string, "ok" | "warn" | "bad" | "info" | ""> = {
 
 export default async function DropbazarAdminPage() {
   const t = await getT();
-  await requireAdmin();
+  const session = await requireAdmin();
   let data;
   try {
-    const [settings, imported, liveProducts, byStatus, orders] = await Promise.all([
+    const [settings, imported, liveProducts, byStatus, orders, importedProducts] = await Promise.all([
       dropbazarSettings(),
       prisma.dropbazarProductLink.count(),
       prisma.product.count({ where: { dropbazarLink: { isNot: null }, status: "ACTIVE", isActive: true, isApproved: true } }),
@@ -30,13 +31,23 @@ export default async function DropbazarAdminPage() {
       prisma.dropbazarOrder.findMany({
         orderBy: [{ updatedAt: "desc" }], take: 50,
         include: { order: { select: { id: true, orderNumber: true, total: true, status: true, paymentMethod: true, createdAt: true } } }
+      }),
+      prisma.dropbazarProductLink.findMany({
+        orderBy: { createdAt: "desc" }, take: 500,
+        select: { supplierId: true, product: { select: { id: true, name: true, price: true, status: true, isActive: true, isApproved: true, vendorId: true, vendor: { select: { name: true } } } } }
       })
     ]);
-    data = { settings, imported, liveProducts, byStatus, orders };
+    // Store an import goes to when nothing else is chosen (same rule the import uses).
+    const defaultStore = await resolveImportStore(prisma, { actorId: session.user.id }).catch(() => null);
+    data = { settings, imported, liveProducts, byStatus, orders, importedProducts, defaultStore };
   } catch {
     return <main className="subpage"><h1>{t("DropBazar BD")}</h1><p className="form-error" role="alert">{t("The DropBazar database tables are not available yet (migration not applied).")}</p></main>;
   }
-  const { settings, imported, liveProducts, byStatus, orders } = data;
+  const { settings, imported, liveProducts, byStatus, orders, importedProducts, defaultStore } = data;
+  const importedRows = importedProducts.map((link) => ({
+    id: link.product.id, name: link.product.name, storeId: link.product.vendorId, storeName: link.product.vendor?.name ?? null, price: Number(link.product.price),
+    live: link.product.status === "ACTIVE" && link.product.isActive && link.product.isApproved, supplierId: link.supplierId
+  }));
   const count = (status: string) => byStatus.find((row) => row.status === status)?._count._all ?? 0;
   const tokenSet = dropbazarConfigured();
   const webhookSecretSet = Boolean(process.env.DROPBAZAR_WEBHOOK_SECRET?.trim());
@@ -91,7 +102,7 @@ export default async function DropbazarAdminPage() {
 
         <section className="dbz-card" aria-labelledby="dbz-settings">
           <div className="dbz-card-head"><div><h2 id="dbz-settings">{t("Settings")}</h2><p>{t("Pricing, automatic import and order forwarding.")}</p></div></div>
-          <DropbazarSettingsForm initial={{ enabled: settings.enabled, markupPercent: settings.markupPercent, autoImportCategoryIds: settings.autoImportCategoryIds, autoImportPerRun: settings.autoImportPerRun, autoForwardOrders: settings.autoForwardOrders }} />
+          <DropbazarSettingsForm initial={{ enabled: settings.enabled, markupPercent: settings.markupPercent, autoImportCategoryIds: settings.autoImportCategoryIds, autoImportPerRun: settings.autoImportPerRun, autoForwardOrders: settings.autoForwardOrders, defaultVendorId: settings.defaultVendorId ?? null }} />
         </section>
       </div>
 
@@ -101,7 +112,16 @@ export default async function DropbazarAdminPage() {
             <p>{t("Selected products are copied into GramerBazaar (images, title, description, variants, stock and price), published immediately and shown on the storefront, in categories and in search. Supplier names, links and phone numbers are removed.")}</p></div>
           <span className="dbz-badge ok">{imported} {t("imported")}</span>
         </div>
-        <DropbazarCatalogBrowser />
+        <DropbazarCatalogBrowser defaultStoreId={defaultStore?.id ?? ""} />
+      </section>
+
+      <section className="dbz-card" aria-labelledby="dbz-imported">
+        <div className="dbz-card-head">
+          <div><h2 id="dbz-imported"><PackageCheck size={18} aria-hidden />{t("Imported products")}</h2>
+            <p>{t("Each product is shown to customers as sold by its store. Select products and move them to another store; the change is live immediately.")}</p></div>
+          <span className="dbz-badge ok">{importedRows.length}</span>
+        </div>
+        <DropbazarImportedProducts rows={importedRows} />
       </section>
 
       <section className="dbz-card" aria-labelledby="dbz-orders">

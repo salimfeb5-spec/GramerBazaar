@@ -26,8 +26,32 @@ export function dropbazarShippingWeightGrams(product: { weightGrams?: number | n
   return Number.isFinite(fallback) && fallback > 0 && fallback <= 50_000 ? Math.round(fallback) : 500;
 }
 
+/**
+ * Store that receives an import, in order: the store chosen for this import → the default store in
+ * DropBazar settings → the Sub-Admin's own store → the marketplace's own store (only when nothing is set).
+ * A chosen store that does not exist or is not approved is refused rather than silently replaced.
+ */
+export async function resolveImportStore(db: PrismaClient, input: { vendorId?: string | null; actorId?: string | null }) {
+  if (input.vendorId) {
+    const chosen = await db.vendor.findUnique({ where: { id: input.vendorId }, select: { id: true, name: true, isApproved: true } });
+    if (!chosen) throw new DropbazarImportError("NO_STORE", "The selected store no longer exists.");
+    if (!chosen.isApproved) throw new DropbazarImportError("NO_STORE", `Store "${chosen.name}" is not approved, so its products would not be shown.`);
+    return { id: chosen.id, name: chosen.name };
+  }
+  const settings = await db.dropbazarSettings.findUnique({ where: { id: "default" }, select: { defaultVendorId: true } });
+  if (settings?.defaultVendorId) {
+    const store = await db.vendor.findFirst({ where: { id: settings.defaultVendorId, isApproved: true }, select: { id: true, name: true } });
+    if (store) return store;
+  }
+  if (input.actorId) {
+    const actor = await db.user.findUnique({ where: { id: input.actorId }, select: { role: true, isSubAdmin: true, vendor: { select: { id: true, name: true, isApproved: true } } } });
+    if ((actor?.role === "SUB_ADMIN" || actor?.isSubAdmin) && actor.vendor?.isApproved) return { id: actor.vendor.id, name: actor.vendor.name };
+  }
+  return ensureOfficialStore(db);
+}
+
 export class DropbazarImportError extends Error {
-  constructor(readonly code: "NOT_IMPORTABLE" | "NO_CATEGORY" | "NO_IMAGES", message: string) {
+  constructor(readonly code: "NOT_IMPORTABLE" | "NO_CATEGORY" | "NO_IMAGES" | "NO_STORE", message: string) {
     super(message);
     this.name = "DropbazarImportError";
   }
@@ -62,7 +86,7 @@ export async function chooseCategory(db: PrismaClient, product: DropbazarProduct
 
 export async function importDropbazarProduct(
   deps: { db: PrismaClient; call: DropbazarCall; fetchImage?: typeof fetch },
-  input: { supplierId: number; categoryId?: string | null; draft?: boolean; actorId?: string | null; markupPercent: number; listed?: DropbazarProduct | null }
+  input: { supplierId: number; categoryId?: string | null; draft?: boolean; actorId?: string | null; markupPercent: number; listed?: DropbazarProduct | null; vendorId?: string | null }
 ) {
   const product = await getDropbazarProduct(deps.call, input.supplierId, input.listed ?? null);
   const existing = await deps.db.dropbazarProductLink.findUnique({ where: { supplierId: product.id }, select: { productId: true } });
@@ -85,7 +109,7 @@ export async function importDropbazarProduct(
   const numbers = { price: prices.basePrice, ...Object.fromEntries([...prices.variants].map(([id, entry]) => [`variant ${id}`, entry.price])) };
   const bad = Object.entries(numbers).filter(([, value]) => !Number.isFinite(value) || value <= 0);
   if (bad.length) throw new DropbazarImportError("NOT_IMPORTABLE", `Invalid price (${bad.map(([key, value]) => `${key}=${value}`).join(", ")}).`);
-  const vendor = await ensureOfficialStore(deps.db);
+  const vendor = await resolveImportStore(deps.db, { vendorId: input.vendorId, actorId: input.actorId });
   const productId = randomUUID();
   const media = images.map((image, position) => ({ id: randomUUID(), image, position }));
   const imageUrls = media.map((item) => `/api/products/${productId}/media/${item.id}`);

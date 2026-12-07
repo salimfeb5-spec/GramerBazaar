@@ -2732,6 +2732,8 @@ model DropbazarSettings {
   autoImportPerRun        Int       @default(20)
   /// Forward cash-on-delivery orders automatically (otherwise an admin sends them from the DropBazar page).
   autoForwardOrders       Boolean   @default(true)
+  /// Store that receives imported products (manual and automatic) unless another store is chosen at import time.
+  defaultVendorId         String?
   lastCatalogSyncAt       DateTime?
   lastOrderSyncAt         DateTime?
   lastWebhookAt           DateTime?

@@ -101,7 +101,39 @@ function useCategories() {
   return { categories, error };
 }
 
-export type DropbazarSettingsValue = { enabled: boolean; markupPercent: number; autoImportCategoryIds: number[]; autoImportPerRun: number; autoForwardOrders: boolean };
+export type StoreOption = { id: string; name: string; kind: "marketplace" | "subadmin" | "vendor"; owner: string | null; products: number };
+
+let storeCache: Promise<StoreOption[]> | null = null;
+function useStores() {
+  const [stores, setStores] = useState<StoreOption[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    storeCache ??= request<{ stores: StoreOption[] }>("/api/admin/dropbazar?view=stores").then((result) => result.stores).catch((reason: unknown) => { storeCache = null; throw reason; });
+    storeCache.then((list) => { if (live) setStores(list); }).catch((reason: unknown) => { if (live) setError(errorText(reason, "Could not load stores.")); });
+    return () => { live = false; };
+  }, []);
+  return { stores, error };
+}
+
+/** Store picker grouped by kind (marketplace, Sub-Admin stores, vendors). */
+export function StoreSelect({ value, onChange, disabled, id }: { value: string; onChange: (value: string) => void; disabled?: boolean; id?: string }) {
+  const { t } = useI18n();
+  const { stores, error } = useStores();
+  if (error) return <Alert tone="bad">{error}</Alert>;
+  const group = (kind: StoreOption["kind"]) => (stores ?? []).filter((store) => store.kind === kind);
+  const option = (store: StoreOption) => <option key={store.id} value={store.id}>{store.name}{store.owner && store.kind !== "marketplace" ? ` — ${store.owner}` : ""} ({store.products})</option>;
+  return <select id={id} className="dbz-select" value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled || !stores}>
+    {!stores ? <option value={value}>{t("Loading stores…")}</option> : <>
+      {value && !stores.some((store) => store.id === value) ? <option value={value}>{t("Unavailable store")}</option> : null}
+      {group("marketplace").length ? <optgroup label={t("Marketplace")}>{group("marketplace").map(option)}</optgroup> : null}
+      {group("subadmin").length ? <optgroup label={t("Sub-Admin stores")}>{group("subadmin").map(option)}</optgroup> : null}
+      {group("vendor").length ? <optgroup label={t("Vendor stores")}>{group("vendor").map(option)}</optgroup> : null}
+    </>}
+  </select>;
+}
+
+export type DropbazarSettingsValue = { enabled: boolean; markupPercent: number; autoImportCategoryIds: number[]; autoImportPerRun: number; autoForwardOrders: boolean; defaultVendorId: string | null };
 
 function Switch({ checked, onChange, title, hint }: { checked: boolean; onChange: (value: boolean) => void; title: string; hint: string }) {
   return <label className="dbz-switch"><span><strong>{title}</strong><small>{hint}</small></span><input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} /></label>;
@@ -132,6 +164,10 @@ export function DropbazarSettingsForm({ initial }: { initial: DropbazarSettingsV
   return <form onSubmit={save} style={{ display: "grid", gap: 14 }}>
     <Switch checked={value.enabled} onChange={(enabled) => setValue({ ...value, enabled })} title={t("Integration enabled")} hint={t("Switch off to pause all DropBazar calls.")} />
     <Switch checked={value.autoForwardOrders} onChange={(autoForwardOrders) => setValue({ ...value, autoForwardOrders })} title={t("Send cash-on-delivery orders to DropBazar automatically")} hint={t("Otherwise send each order from the Orders list.")} />
+    <label className="dbz-field">{t("Default store for imported products")}
+      <StoreSelect value={value.defaultVendorId ?? ""} onChange={(defaultVendorId) => setValue({ ...value, defaultVendorId: defaultVendorId || null })} />
+      <small>{t("Products are listed under this store (\"Sold by\") unless you pick another store when importing. Automatic imports use it too.")}</small>
+    </label>
     <div className="dbz-fields">
       <label className="dbz-field">{t("Markup %")}<input className="dbz-input" type="number" min={0} max={300} value={value.markupPercent} onChange={(event) => setValue({ ...value, markupPercent: Number(event.target.value) })} /><small>{t("Used when the supplier's suggested price is not above cost.")}</small></label>
       <label className="dbz-field">{t("Automatic imports per daily run")}<input className="dbz-input" type="number" min={0} max={100} value={value.autoImportPerRun} onChange={(event) => setValue({ ...value, autoImportPerRun: Number(event.target.value) })} /><small>{t("0 turns automatic import off.")}</small></label>
@@ -189,8 +225,9 @@ type ImportResult = { supplierId: number; ok: boolean; productId?: string; creat
 
 const BATCH = 5;
 
-export function DropbazarCatalogBrowser() {
+export function DropbazarCatalogBrowser({ defaultStoreId }: { defaultStoreId: string }) {
   const { t } = useI18n();
+  const [storeId, setStoreId] = useState(defaultStoreId);
   const router = useRouter();
   const { categories } = useCategories();
   const [categoryId, setCategoryId] = useState("");
@@ -232,7 +269,7 @@ export function DropbazarCatalogBrowser() {
     try {
       for (let index = 0; index < ids.length; index += BATCH) {
         const batch = ids.slice(index, index + BATCH);
-        const response = await request<{ results: ImportResult[] }>("/api/admin/dropbazar", { action: "import", supplierIds: batch });
+        const response = await request<{ results: ImportResult[] }>("/api/admin/dropbazar", { action: "import", supplierIds: batch, vendorId: storeId || null });
         results.push(...response.results);
         setProgress({ done: Math.min(ids.length, index + batch.length), total: ids.length });
       }
@@ -290,6 +327,10 @@ export function DropbazarCatalogBrowser() {
       </label>
       <button className="dbz-btn primary" type="submit" disabled={busy}>{loading ? <Spinner /> : <Search size={16} aria-hidden />}{t("Show products")}</button>
     </form>
+    <label className="dbz-field" style={{ marginBottom: 14, maxWidth: 520 }}>{t("Import into store")}
+      <StoreSelect value={storeId} onChange={setStoreId} disabled={busy} />
+      <small>{t("Shown to customers as \"Sold by\". Change the default in Settings.")}</small>
+    </label>
     <div className="dbz-actions" style={{ marginBottom: 14 }}>
       <button className="dbz-btn primary" type="button" disabled={busy} onClick={() => runCatalog("sync")}>{catalogBusy === "sync" ? <Spinner /> : <RefreshCw size={16} aria-hidden />}{t("Sync Products")}</button>
       <button className="dbz-btn primary" type="button" disabled={busy} onClick={() => runCatalog("prices")}>{catalogBusy === "prices" ? <Spinner /> : <RefreshCw size={16} aria-hidden />}{t("Refresh Prices")}</button>
@@ -343,5 +384,56 @@ export function DropbazarCatalogBrowser() {
         <button className="dbz-btn primary" type="button" disabled={busy || !selected.length} onClick={importSelected}>{progress ? <Spinner /> : <Download size={16} aria-hidden />}{t("Import Selected")} ({selected.length})</button>
       </div>
     </>) : null}
+  </div>;
+}
+
+export type ImportedProductRow = { id: string; name: string; storeId: string | null; storeName: string | null; price: number; live: boolean; supplierId: number };
+
+/** Imported products with their store, and moving selected ones to another store. */
+export function DropbazarImportedProducts({ rows }: { rows: ImportedProductRow[] }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [storeId, setStoreId] = useState("");
+  const [filter, setFilter] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<Message>(null);
+  const visible = rows.filter((row) => !filter.trim() || `${row.name} ${row.storeName ?? ""}`.toLowerCase().includes(filter.trim().toLowerCase()));
+  const allSelected = visible.length > 0 && visible.every((row) => selected.includes(row.id));
+  async function move() {
+    setBusy(true); setMessage(null);
+    try {
+      const result = await request<{ moved: number; store: string }>("/api/admin/dropbazar", { action: "reassign", productIds: selected, vendorId: storeId });
+      setMessage({ tone: "ok", text: <>{result.moved} {t("product(s) moved to")} <strong>{result.store}</strong>.</> });
+      setSelected([]);
+      router.refresh();
+    } catch (reason) {
+      setMessage({ tone: "bad", text: errorText(reason, t("Could not move the products.")) });
+    } finally { setBusy(false); }
+  }
+  if (!rows.length) return <p className="dbz-empty">{t("No imported products yet.")}</p>;
+  return <div style={{ display: "grid", gap: 12 }}>
+    <div className="dbz-listbar">
+      <label><input className="dbz-check" type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? [] : visible.map((row) => row.id))} />{t("Select all")} <span className="dbz-badge info">{selected.length} {t("selected")}</span></label>
+      <div className="dbz-actions" style={{ flex: "1 1 420px", justifyContent: "flex-end" }}>
+        <div style={{ flex: "1 1 240px", maxWidth: 360 }}><StoreSelect value={storeId} onChange={setStoreId} disabled={busy} /></div>
+        <button className="dbz-btn primary" type="button" disabled={busy || !selected.length || !storeId} onClick={move}>{busy ? <Spinner /> : null}{t("Move to store")}</button>
+      </div>
+    </div>
+    <div className="dbz-search" style={{ maxWidth: 360 }}><Search size={16} aria-hidden /><input className="dbz-input" placeholder={t("Filter by product or store")} value={filter} onChange={(event) => setFilter(event.target.value)} /></div>
+    {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
+    <div className="dbz-table-wrap">
+      <table className="dbz-table">
+        <thead><tr><th /><th>{t("Product")}</th><th>{t("Sold by")}</th><th>{t("Price")}</th><th>{t("Status")}</th><th /></tr></thead>
+        <tbody>{visible.map((row) => <tr key={row.id}>
+          <td><input className="dbz-check" type="checkbox" aria-label={`${t("Select")} ${row.name}`} checked={selected.includes(row.id)} onChange={() => setSelected((current) => current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id])} /></td>
+          <td><strong>{row.name}</strong><br /><small>#{row.supplierId}</small></td>
+          <td>{row.storeName ?? "—"}</td>
+          <td>{taka(row.price)}</td>
+          <td><span className={`dbz-badge ${row.live ? "imported" : "warn"}`}>{row.live ? t("Live") : t("Hidden")}</span></td>
+          <td><a className="dbz-btn sm primary" href={`/products/${row.id}`} target="_blank" rel="noreferrer"><ExternalLink size={13} aria-hidden />{t("View Product")}</a></td>
+        </tr>)}</tbody>
+      </table>
+    </div>
   </div>;
 }
