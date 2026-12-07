@@ -76,3 +76,15 @@ test("client: Bearer header, envelope unwrap and error mapping", async () => {
   assert.equal(seen[1]?.key, "k1");
   await assert.rejects(call("/fail"), (error: unknown) => error instanceof DropbazarApiError && error.status === 422 && /Invalid thana/.test(error.message));
 });
+
+test("catalog: wrapped detail payloads, relative image paths and list fallback", async () => {
+  const { unwrapProduct, mergeProducts } = await import("@/lib/dropbazar/catalog");
+  const detail = normaliseProduct(unwrapProduct({ product: { id: 9, title: "Shawl", price: "530", images: ["/storage/p/1.jpg", { url: "http://cdn.example.com/2.jpg" }] } }));
+  assert.ok(detail);
+  assert.deepEqual(detail.images, ["https://dropbazarbd.com/storage/p/1.jpg", "https://cdn.example.com/2.jpg"]);
+  const listed = normaliseProduct({ id: 9, title: "Shawl", thumbnail: "https://cdn.example.com/t.jpg", price: 530, suggested_price: 900, stock: true });
+  const merged = mergeProducts(normaliseProduct({ id: 9, title: "Shawl", price: 530 }), listed);
+  assert.equal(merged?.inStock, true);
+  assert.equal(merged?.suggestedPrice, 900);
+  assert.deepEqual(merged?.images, ["https://cdn.example.com/t.jpg"]);
+});

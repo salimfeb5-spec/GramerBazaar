@@ -80,6 +80,8 @@ export type ShippingProduct = {
   weightUnit: string | null;
   /** International delivery options; when present they replace the local courier rate. */
   shippingOptions?: Array<{ tier: ShippingTier; costBdt: DecimalLike; methodName: string; isDefault: boolean }>;
+  /** Set for products fulfilled from a partner warehouse in Dhaka (DropBazar BD): same courier rates, Dhaka origin. */
+  dropbazarLink?: { id: string } | null;
 };
 
 export const shippingProductSelect = {
@@ -95,8 +97,14 @@ export const shippingProductSelect = {
   widthUnit: true,
   heightUnit: true,
   weightUnit: true,
-  shippingOptions: { select: { tier: true, costBdt: true, methodName: true, isDefault: true } }
+  shippingOptions: { select: { tier: true, costBdt: true, methodName: true, isDefault: true } },
+  dropbazarLink: { select: { id: true } }
 } as const;
+
+/** Ship-from place for partner-warehouse products (DROPBAZAR_ORIGIN_CITY / _DIVISION, default Dhaka). */
+export function partnerWarehouseOrigin(env: Record<string, string | undefined> = process.env) {
+  return { city: env.DROPBAZAR_ORIGIN_CITY?.trim() || "Dhaka", state: env.DROPBAZAR_ORIGIN_DIVISION?.trim() || "Dhaka" };
+}
 
 /** Delivery fee per product line for products with international delivery options. */
 export type LineDelivery = { tier: ShippingTier; methodName: string; unitFee: number; total: number };
@@ -221,18 +229,21 @@ export async function quoteShipping(
   }
 
   // One box per vendor; products without a vendor have no origin address.
-  const groups = new Map<string | null, ShippingProduct[]>();
+  // One box per vendor (partner-warehouse items ship in their own box from the partner's warehouse).
+  const groups = new Map<string, { vendorId: string | null; partner: boolean; products: ShippingProduct[] }>();
   for (const product of paidProducts) {
-    const list = groups.get(product.vendorId) ?? [];
-    list.push(product);
-    groups.set(product.vendorId, list);
+    const partner = Boolean(product.dropbazarLink);
+    const key = `${partner ? "partner" : "vendor"}:${product.vendorId ?? ""}`;
+    const entry = groups.get(key) ?? { vendorId: product.vendorId, partner, products: [] };
+    entry.products.push(product);
+    groups.set(key, entry);
   }
 
   let fallbackRate: number | null | undefined;
-  for (const [vendorId, group] of groups) {
+  for (const { vendorId, partner, products: group } of groups.values()) {
     let cost: number;
     try {
-      cost = await rateVendorGroup(vendorId, group, quantities, destination, deps);
+      cost = await rateVendorGroup(vendorId, group, quantities, destination, deps, partner ? partnerWarehouseOrigin() : null);
     } catch (error) {
       console.error("FULL SHIPPING ERROR:", error);
       const reason = error instanceof Error ? error.message : String(error);
@@ -269,7 +280,8 @@ async function rateVendorGroup(
   group: ShippingProduct[],
   quantities: Map<string, number>,
   destination: ShippingDestination,
-  deps: ShippingDeps
+  deps: ShippingDeps,
+  originOverride: { city: string; state: string } | null = null
 ): Promise<number> {
   const groupIds = group.map((product) => product.id);
   // Checked in this order so the customer gets the most specific message:
@@ -293,10 +305,14 @@ async function rateVendorGroup(
     console.warn(`[shipping] Missing dimensions for products, using weight only: ${missingDimensions.map((product) => product.id).join(", ")}`);
   }
 
-  const vendor = await deps.findVendor(vendorId);
-  const addressProblems = vendorShippingAddressProblems(vendor);
-  if (!vendor || addressProblems.length) {
-    throw new ShippingRateError("origin_missing", `Vendor ${vendorId} address: ${addressProblems.join(", ")}`, groupIds, addressProblems);
+  let origin = originOverride;
+  if (!origin) {
+    const vendor = await deps.findVendor(vendorId);
+    const addressProblems = vendorShippingAddressProblems(vendor);
+    if (!vendor || addressProblems.length) {
+      throw new ShippingRateError("origin_missing", `Vendor ${vendorId} address: ${addressProblems.join(", ")}`, groupIds, addressProblems);
+    }
+    origin = { city: vendor.city ?? "", state: vendor.state ?? "" };
   }
 
   // Convert each product's stored weight to kilograms, sum across quantities.
@@ -309,7 +325,7 @@ async function rateVendorGroup(
 
   const rate = calculateInternalShippingRate({
     weightKg: totalWeightKg,
-    origin: { city: vendor.city, state: vendor.state },
+    origin,
     destination: { city: destination.city, state: destination.state, district: destination.district }
   });
 

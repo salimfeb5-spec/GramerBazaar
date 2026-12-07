@@ -22,7 +22,10 @@ export type StoredImage = { data: Uint8Array<ArrayBuffer>; contentType: "image/w
 /** Downloads a supplier image and stores it as WebP (≤1600 px, ≤1.5 MB) so customers never load supplier URLs. */
 export async function downloadSupplierImage(url: string, fetchImpl: typeof fetch = fetch): Promise<StoredImage> {
   if (!isSafeImageUrl(url)) throw new Error("Image URL is not an allowed public HTTPS address.");
-  const response = await fetchImpl(url, { redirect: "follow", signal: AbortSignal.timeout(20_000), cache: "no-store" });
+  const response = await fetchImpl(url, {
+    redirect: "follow", signal: AbortSignal.timeout(20_000), cache: "no-store",
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; GramerBazaar/1.0; +https://gramerbazaar.com)", Accept: "image/avif,image/webp,image/jpeg,image/png,image/*;q=0.8" }
+  });
   if (!response.ok) throw new Error(`Image download failed (HTTP ${response.status}).`);
   if (response.url && !isSafeImageUrl(response.url)) throw new Error("Image redirected to an address that is not allowed.");
   const bytes = Buffer.from(await response.arrayBuffer());

@@ -19,6 +19,13 @@ import { variantLabel } from "@/lib/product-variants";
 export const MAX_DROPBAZAR_IMAGES = 8;
 const MAX_VARIANTS = 50;
 
+/** Shipping weight for the normal GramerBazaar courier rates (supplier weight when given, else DROPBAZAR_DEFAULT_WEIGHT_GRAMS, default 500 g). */
+export function dropbazarShippingWeightGrams(product: { weightGrams?: number | null }, env: Record<string, string | undefined> = process.env) {
+  if (product.weightGrams && product.weightGrams > 0) return Math.min(Math.round(product.weightGrams), 50_000);
+  const fallback = Number(env.DROPBAZAR_DEFAULT_WEIGHT_GRAMS);
+  return Number.isFinite(fallback) && fallback > 0 && fallback <= 50_000 ? Math.round(fallback) : 500;
+}
+
 export class DropbazarImportError extends Error {
   constructor(readonly code: "NOT_IMPORTABLE" | "NO_CATEGORY" | "NO_IMAGES", message: string) {
     super(message);
@@ -50,9 +57,9 @@ async function chooseCategory(db: PrismaClient, product: DropbazarProduct, categ
 
 export async function importDropbazarProduct(
   deps: { db: PrismaClient; call: DropbazarCall; fetchImage?: typeof fetch },
-  input: { supplierId: number; categoryId?: string | null; draft?: boolean; actorId?: string | null; markupPercent: number }
+  input: { supplierId: number; categoryId?: string | null; draft?: boolean; actorId?: string | null; markupPercent: number; listed?: DropbazarProduct | null }
 ) {
-  const product = await getDropbazarProduct(deps.call, input.supplierId);
+  const product = await getDropbazarProduct(deps.call, input.supplierId, input.listed ?? null);
   const existing = await deps.db.dropbazarProductLink.findUnique({ where: { supplierId: product.id }, select: { productId: true } });
   if (existing) return { productId: existing.productId, created: false as const, ...(await refreshDropbazarProduct(deps.db, product, input.markupPercent)) };
   const problems = importProblems(product);
@@ -60,11 +67,10 @@ export async function importDropbazarProduct(
   const categoryId = await chooseCategory(deps.db, product, input.categoryId);
   if (!categoryId) throw new DropbazarImportError("NO_CATEGORY", "Create at least one category before importing.");
 
-  const images: StoredImage[] = [];
-  for (const url of product.images.slice(0, MAX_DROPBAZAR_IMAGES)) {
-    try { images.push(await downloadSupplierImage(url, deps.fetchImage)); } catch { /* skip a broken image */ }
-  }
-  if (!images.length) throw new DropbazarImportError("NO_IMAGES", "None of the product images could be downloaded.");
+  const downloads = await Promise.allSettled(product.images.slice(0, MAX_DROPBAZAR_IMAGES).map((url) => downloadSupplierImage(url, deps.fetchImage)));
+  const images: StoredImage[] = downloads.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+  const imageError = downloads.find((result) => result.status === "rejected") as PromiseRejectedResult | undefined;
+  if (!images.length) throw new DropbazarImportError("NO_IMAGES", `None of the product images could be downloaded (${product.images.length} URL(s); ${imageError?.reason instanceof Error ? imageError.reason.message : "no image URLs"}).`);
 
   const variants = product.variants.slice(0, MAX_VARIANTS);
   const prices = dropbazarPrices({ cost: product.cost, suggestedPrice: product.suggestedPrice, variants }, input.markupPercent);
@@ -96,7 +102,10 @@ export async function importDropbazarProduct(
         brand: "GramerBazaar",
         categoryId,
         vendorId: vendor.id,
+        // Delivery: the normal GramerBazaar courier rates (inside / outside Dhaka by weight), shipped from Dhaka.
         shippingIncluded: false,
+        shippingWeight: dropbazarShippingWeightGrams(product),
+        weightUnit: "g",
         variants: variants.length ? attributes.map((entry) => variantLabel(entry)) : [],
         isActive: true,
         isApproved: true,
@@ -128,13 +137,13 @@ export async function importDropbazarProduct(
         variants: { create: variants.map((variant, index) => ({ supplierVariantId: variant.id, unit: variant.unit, attribute: variant.attribute, costPrice: variant.price, productVariantId: variantIds[index] })) }
       }
     });
-  });
+  }, { maxWait: 10_000, timeout: 60_000 });
   return { productId, created: true as const, name: title, price: prices.basePrice, cost: prices.baseCost, images: images.length, variants: variants.length };
 }
 
 /** Price and stock refresh from the supplier (price kept when an admin locked it). */
 export async function refreshDropbazarProduct(db: PrismaClient, product: DropbazarProduct, markupPercent: number) {
-  const link = await db.dropbazarProductLink.findUnique({ where: { supplierId: product.id }, include: { variants: true, product: { select: { id: true, price: true, status: true } } } });
+  const link = await db.dropbazarProductLink.findUnique({ where: { supplierId: product.id }, include: { variants: true, product: { select: { id: true, price: true, status: true, shippingWeight: true } } } });
   if (!link) return { changed: false };
   const prices = dropbazarPrices({ cost: product.cost, suggestedPrice: product.suggestedPrice, variants: product.variants }, markupPercent);
   const byId = new Map(product.variants.map((variant) => [variant.id, variant]));
@@ -148,6 +157,10 @@ export async function refreshDropbazarProduct(db: PrismaClient, product: Dropbaz
     }
     await tx.product.update({ where: { id: link.productId }, data: { stock: product.stock, ...(link.priceLocked ? {} : { price: prices.basePrice, vendorPrice: prices.basePrice }) } });
     await tx.dropbazarProductLink.update({ where: { id: link.id }, data: { costPrice: prices.baseCost, suggestedPrice: product.suggestedPrice, lastSyncedAt: new Date(), syncStatus: product.inStock ? "OK" : "OUT_OF_STOCK", lastError: null } });
-  });
+    await tx.productShippingOption.deleteMany({ where: { productId: link.productId, source: "DROPBAZAR" } });
+    if (!link.product.shippingWeight || Number(link.product.shippingWeight) <= 0) {
+      await tx.product.update({ where: { id: link.productId }, data: { shippingWeight: dropbazarShippingWeightGrams(product), weightUnit: "g", shippingIncluded: false } });
+    }
+  }, { maxWait: 10_000, timeout: 30_000 });
   return { changed: Number(link.product.price) !== prices.basePrice, price: link.priceLocked ? Number(link.product.price) : prices.basePrice, stock: product.stock };
 }

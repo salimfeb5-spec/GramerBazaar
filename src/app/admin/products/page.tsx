@@ -72,7 +72,8 @@ export default async function AdminProductsPage() {
         createdAt: true,
         vendor: { select: { name: true } },
         category: { select: { name: true } },
-        cjLink: { select: { id: true } }
+        cjLink: { select: { id: true } },
+        dropbazarLink: { select: { id: true } }
       },
       orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }],
       take: 100
@@ -151,7 +152,7 @@ export default async function AdminProductsPage() {
       <div className="admin-product-queue">{reviewedProducts.map((product) => <article className="portal-card admin-product-card" key={product.id}>
         <div className="admin-product-summary">
           <h2>{product.name}</h2>
-          <p>{product.vendor?.name ?? t("Vendor")}{" "}{t("· Source:")}{" "}{product.cjLink ? t("CJ Dropshipping") : t("Local Vendor")} · {product.category.name}{" "}{t("· Submitted")}{" "}{t.date(product.createdAt, { year: "numeric", month: "numeric", day: "numeric" })}</p>
+          <p>{product.vendor?.name ?? t("Vendor")}{" "}{t("· Source:")}{" "}{product.cjLink ? t("CJ Dropshipping") : product.dropbazarLink ? t("DropBazar BD") : t("Local Vendor")} · {product.category.name}{" "}{t("· Submitted")}{" "}{t.date(product.createdAt, { year: "numeric", month: "numeric", day: "numeric" })}</p>
           <p>{product.approvalStatus === "APPROVED" ? t("Approved") : t("Rejected")} · {product.isActive ? t("Published") : t("Hidden")} · {t.money(Number(product.price))}</p>
           {product.adminModifiedAt && <p>{t("Last modified by Admin")}{" "}{product.adminModifiedBy?.name ?? product.adminModifiedBy?.email ?? t("Admin")} · {t.date(product.adminModifiedAt, { dateStyle: "short", timeStyle: "medium" })}</p>}
           {product.rejectionReason && <p>{t("Reason:")}{" "}{product.rejectionReason}</p>}

@@ -18,6 +18,8 @@ export type DropbazarProduct = {
   images: string[];
   categories: Array<{ id: number; name: string }>;
   variants: DropbazarVariant[];
+  /** Supplier weight in grams when the API provides one. */
+  weightGrams?: number | null;
 };
 export type DropbazarCategory = { id: number; name: string; productCount: number | null; children: DropbazarCategory[] };
 export type DropbazarPage<T> = { items: T[]; page: number; lastPage: number | null; total: number | null };
@@ -38,9 +40,17 @@ export function stockCount(value: unknown) {
   return 0;
 }
 
+const SITE = "https://dropbazarbd.com";
+
 function imageUrl(value: unknown): string | null {
-  const raw = typeof value === "string" ? value : str(record(value).url || record(value).image || record(value).src || record(value).path || record(value).original);
-  return /^https:\/\//i.test(raw) ? raw : null;
+  const raw = (typeof value === "string" ? value : str(record(value).url || record(value).image || record(value).src || record(value).path || record(value).original || record(value).thumbnail)).trim();
+  if (!raw) return null;
+  if (/^https:\/\//i.test(raw)) return raw;
+  if (/^http:\/\//i.test(raw)) return raw.replace(/^http:/i, "https:");
+  if (raw.startsWith("//")) return `https:${raw}`;
+  if (raw.startsWith("/")) return `${SITE}${raw}`;
+  if (/^(storage|uploads|images?)\//i.test(raw)) return `${SITE}/${raw}`;
+  return null;
 }
 
 export function normaliseProduct(raw: unknown): DropbazarProduct | null {
@@ -48,8 +58,8 @@ export function normaliseProduct(raw: unknown): DropbazarProduct | null {
   const id = num(row.id);
   const title = str(row.title || row.name);
   if (!id || !title) return null;
-  const gallery = [row.gallery, row.images, row.photos, row.media].find(Array.isArray) as unknown[] | undefined;
-  const images = [...new Set([imageUrl(row.thumbnail), ...(gallery ?? []).map(imageUrl)].filter((url): url is string => Boolean(url)))];
+  const gallery = [row.gallery, row.images, row.photos, row.media, row.gallery_images, row.product_images].filter(Array.isArray).flat() as unknown[];
+  const images = [...new Set([imageUrl(row.thumbnail), imageUrl(row.image), imageUrl(row.photo), ...gallery.map(imageUrl)].filter((url): url is string => Boolean(url)))];
   const variants = (Array.isArray(row.variants) ? row.variants : []).map((value) => {
     const variant = record(value);
     const variantId = num(variant.id);
@@ -70,8 +80,20 @@ export function normaliseProduct(raw: unknown): DropbazarProduct | null {
     stock,
     images,
     categories: (Array.isArray(row.categories) ? row.categories : []).map((value) => ({ id: num(record(value).id) ?? 0, name: str(record(value).name) })).filter((category) => category.id > 0),
-    variants
+    variants,
+    weightGrams: weightGrams(row)
   };
+}
+
+/** weight / weight_gm / weight_kg (kg values below 50 are treated as kilograms). */
+function weightGrams(row: Record<string, unknown>) {
+  const kg = num(row.weight_kg);
+  if (kg !== null && kg > 0) return Math.round(kg * 1000);
+  const grams = num(row.weight_gm ?? row.weight_g ?? row.weight_grams);
+  if (grams !== null && grams > 0) return Math.round(grams);
+  const weight = num(row.weight);
+  if (weight === null || weight <= 0) return null;
+  return weight < 50 ? Math.round(weight * 1000) : Math.round(weight);
 }
 
 export function normaliseCategories(raw: unknown): DropbazarCategory[] {
@@ -104,8 +126,40 @@ export async function listDropbazarProducts(call: DropbazarCall, query: { catego
   return normalisePage(raw, normaliseProduct);
 }
 
-export async function getDropbazarProduct(call: DropbazarCall, id: number) {
-  const product = normaliseProduct(await call(`/products/${id}`));
+/** Detail payload may be the product itself or wrapped ({ product }, { data }). */
+export function unwrapProduct(raw: unknown): unknown {
+  const row = record(raw);
+  if (row.id !== undefined && (row.title !== undefined || row.name !== undefined)) return raw;
+  for (const key of ["product", "data", "item"]) if (row[key] && typeof row[key] === "object" && !Array.isArray(row[key])) return unwrapProduct(row[key]);
+  return raw;
+}
+
+/** Merges detail with the list row (list row fills anything the detail lacks, e.g. thumbnail). */
+export function mergeProducts(detail: DropbazarProduct | null, listed: DropbazarProduct | null): DropbazarProduct | null {
+  if (!detail) return listed;
+  if (!listed) return detail;
+  return {
+    ...detail,
+    description: detail.description || listed.description,
+    cost: detail.cost > 0 ? detail.cost : listed.cost,
+    suggestedPrice: detail.suggestedPrice ?? listed.suggestedPrice,
+    inStock: detail.inStock || listed.inStock,
+    stock: detail.stock || listed.stock,
+    images: [...new Set([...detail.images, ...listed.images])],
+    categories: detail.categories.length ? detail.categories : listed.categories,
+    variants: detail.variants.length ? detail.variants : listed.variants,
+    weightGrams: detail.weightGrams ?? listed.weightGrams ?? null
+  };
+}
+
+export async function getDropbazarProduct(call: DropbazarCall, id: number, listed: DropbazarProduct | null = null) {
+  let detail: DropbazarProduct | null = null;
+  try {
+    detail = normaliseProduct(unwrapProduct(await call(`/products/${id}`)));
+  } catch (error) {
+    if (!listed) throw error;
+  }
+  const product = mergeProducts(detail, listed);
   if (!product) throw new Error(`DropBazar product ${id} returned no usable data.`);
   return product;
 }

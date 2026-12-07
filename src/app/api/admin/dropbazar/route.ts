@@ -84,9 +84,11 @@ export async function POST(request: Request) {
     for (const supplierId of input.supplierIds) {
       try {
         const result = await importDropbazarProduct({ db: prisma, call }, { supplierId, categoryId: input.categoryId ?? null, draft: input.draft ?? false, actorId: actor, markupPercent: settings.markupPercent });
-        results.push({ supplierId, ok: true, productId: result.productId, created: result.created });
+        results.push({ supplierId, ok: true, productId: result.productId, created: result.created, name: "name" in result ? result.name : null, price: "price" in result ? result.price : null });
       } catch (error) {
-        results.push({ supplierId, ok: false, error: error instanceof DropbazarImportError || error instanceof DropbazarApiError ? error.message : errorText(error) });
+        const message = error instanceof DropbazarImportError || error instanceof DropbazarApiError ? error.message : errorText(error);
+        results.push({ supplierId, ok: false, error: message });
+        await dropbazarLog("ERROR", `Import failed for supplier product ${supplierId}: ${message}`, error instanceof Error ? error.stack : undefined);
       }
     }
     await dropbazarLog("INFO", `Admin import: ${results.filter((row) => row.ok).length}/${results.length} product(s).`);

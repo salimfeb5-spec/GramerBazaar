@@ -1,8 +1,9 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- admin-only preview of remote supplier images */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { AlertTriangle, Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Info, Loader2, PlugZap, RefreshCw, Search, XCircle } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
 
 async function request<T>(url: string, body?: unknown): Promise<T> {
@@ -13,39 +14,88 @@ async function request<T>(url: string, body?: unknown): Promise<T> {
 }
 
 const taka = (value: number | null | undefined) => value === null || value === undefined ? "—" : `৳${value.toLocaleString("en-US")}`;
-type Message = { text: string; error?: boolean } | null;
-const Note = ({ message }: { message: Message }) => message ? <p className={message.error ? "form-error" : "form-success"} role={message.error ? "alert" : "status"}>{message.text}</p> : null;
+const errorText = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
 
-/** Connection test: GET /wallet with the stored API token. */
-export function DropbazarConnectionTest() {
+type Tone = "ok" | "bad" | "warn" | "info";
+type Message = { tone: Tone; text: ReactNode } | null;
+
+export function Alert({ tone, children }: { tone: Tone; children: ReactNode }) {
+  const Icon = tone === "ok" ? CheckCircle2 : tone === "bad" ? XCircle : tone === "warn" ? AlertTriangle : Info;
+  return <div className={`dbz-alert ${tone}`} role={tone === "bad" ? "alert" : "status"}><Icon size={18} aria-hidden /><div>{children}</div></div>;
+}
+
+const Spinner = () => <Loader2 size={16} className="dbz-spin" aria-hidden />;
+
+/** Copy-to-clipboard for the webhook URL. */
+export function DropbazarCopy({ value }: { value: string }) {
   const { t } = useI18n();
-  const [state, setState] = useState<{ busy: boolean; text?: string; error?: boolean }>({ busy: false });
+  const [copied, setCopied] = useState(false);
+  return <div className="dbz-code"><code>{value}</code>
+    <button className="dbz-btn sm icon" type="button" aria-label={t("Copy")} title={t("Copy")} onClick={async () => { try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } }}>
+      {copied ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
+    </button>
+  </div>;
+}
+
+/** Connection test (GET /wallet) and "Run sync now". */
+export function DropbazarHealthActions() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const [busy, setBusy] = useState<"test" | "sync" | null>(null);
+  const [message, setMessage] = useState<Message>(null);
   async function test() {
-    setState({ busy: true });
+    setBusy("test"); setMessage(null);
     try {
       const result = await request<{ connected: boolean; wallet?: Record<string, unknown>; error?: string }>("/api/admin/dropbazar?view=status");
-      if (!result.connected) return setState({ busy: false, text: result.error ?? t("Not connected."), error: true });
+      if (!result.connected) { setMessage({ tone: "bad", text: result.error ?? t("Not connected.") }); return; }
       const wallet = result.wallet ?? {};
       const balance = wallet.balance ?? wallet.available_balance ?? wallet.wallet_balance;
-      setState({ busy: false, text: `${t("Connected to DropBazar BD.")}${balance !== undefined ? ` ${t("Wallet balance")}: ৳${String(balance)}` : ""}` });
+      setMessage({ tone: "ok", text: <>{t("Connected to DropBazar BD.")}{balance !== undefined ? <> {t("Wallet balance")}: <strong>৳{String(balance)}</strong></> : null}</> });
     } catch (error) {
-      setState({ busy: false, text: error instanceof Error ? error.message : t("Test failed."), error: true });
-    }
+      setMessage({ tone: "bad", text: errorText(error, t("Test failed.")) });
+    } finally { setBusy(null); }
   }
-  return <div className="form-actions"><button className="button secondary" type="button" onClick={test} disabled={state.busy}>{state.busy ? t("Testing…") : t("Test connection")}</button>{state.text ? <Note message={{ text: state.text, error: state.error }} /> : null}</div>;
+  async function sync() {
+    setBusy("sync"); setMessage(null);
+    try {
+      const result = await request<Record<string, unknown>>("/api/admin/dropbazar", { action: "sync" });
+      if (result.ran === false) { setMessage({ tone: "warn", text: String(result.reason) }); return; }
+      const part = (key: string) => (result[key] && typeof result[key] === "object" ? result[key] as Record<string, unknown> : {});
+      const imported = Number(part("import").imported ?? 0), failed = Number(part("import").failed ?? 0);
+      setMessage({ tone: failed && !imported ? "warn" : "ok", text: <>{t("Sync finished")}: {t("orders sent")} {String(part("orders").sent ?? 0)} · {t("statuses updated")} {String(part("status").synced ?? 0)} · {t("products refreshed")} {String(part("catalog").refreshed ?? 0)} · {t("new products imported")} {imported}{failed ? ` · ${t("failed")} ${failed}` : ""}</> });
+      router.refresh();
+    } catch (error) {
+      setMessage({ tone: "bad", text: errorText(error, t("Sync failed.")) });
+    } finally { setBusy(null); }
+  }
+  return <div style={{ display: "grid", gap: 12 }}>
+    <div className="dbz-actions">
+      <button className="dbz-btn" type="button" onClick={test} disabled={busy !== null}>{busy === "test" ? <Spinner /> : <PlugZap size={16} aria-hidden />}{busy === "test" ? t("Testing…") : t("Test connection")}</button>
+      <button className="dbz-btn" type="button" onClick={sync} disabled={busy !== null}>{busy === "sync" ? <Spinner /> : <RefreshCw size={16} aria-hidden />}{busy === "sync" ? t("Running…") : t("Run sync now")}</button>
+    </div>
+    {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
+  </div>;
 }
 
 type Category = { id: number; name: string; children: Category[] };
-const flatten = (list: Category[], depth = 0): Array<{ id: number; name: string; depth: number }> => list.flatMap((category) => [{ id: category.id, name: category.name, depth }, ...flatten(category.children ?? [], depth + 1)]);
+type FlatCategory = { id: number; name: string; depth: number };
+const flatten = (list: Category[], depth = 0): FlatCategory[] => list.flatMap((category) => [{ id: category.id, name: category.name, depth }, ...flatten(category.children ?? [], depth + 1)]);
+
+let categoryCache: Promise<FlatCategory[]> | null = null;
+function loadCategories() {
+  categoryCache ??= request<{ categories?: Category[]; error?: string }>("/api/admin/dropbazar?view=categories").then((result) => {
+    if (!result.categories) throw new Error(result.error ?? "Could not load categories.");
+    return flatten(result.categories);
+  }).catch((error: unknown) => { categoryCache = null; throw error; });
+  return categoryCache;
+}
 
 function useCategories() {
-  const [categories, setCategories] = useState<Array<{ id: number; name: string; depth: number }> | null>(null);
+  const [categories, setCategories] = useState<FlatCategory[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    request<{ categories?: Category[]; error?: string; connected?: boolean }>("/api/admin/dropbazar?view=categories")
-      .then((result) => { if (!live) return; if (result.categories) setCategories(flatten(result.categories)); else setError(result.error ?? "Could not load categories."); })
-      .catch((reason: unknown) => { if (live) setError(reason instanceof Error ? reason.message : "Could not load categories."); });
+    loadCategories().then((list) => { if (live) setCategories(list); }).catch((reason: unknown) => { if (live) setError(errorText(reason, "Could not load categories.")); });
     return () => { live = false; };
   }, []);
   return { categories, error };
@@ -53,59 +103,59 @@ function useCategories() {
 
 export type DropbazarSettingsValue = { enabled: boolean; markupPercent: number; autoImportCategoryIds: number[]; autoImportPerRun: number; autoForwardOrders: boolean };
 
+function Switch({ checked, onChange, title, hint }: { checked: boolean; onChange: (value: boolean) => void; title: string; hint: string }) {
+  return <label className="dbz-switch"><span><strong>{title}</strong><small>{hint}</small></span><input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} /></label>;
+}
+
 export function DropbazarSettingsForm({ initial }: { initial: DropbazarSettingsValue }) {
   const { t } = useI18n();
   const router = useRouter();
   const { categories, error } = useCategories();
   const [value, setValue] = useState(initial);
+  const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
+  const dirty = JSON.stringify(value) !== JSON.stringify(initial);
+  const visible = useMemo(() => (categories ?? []).filter((category) => !filter.trim() || category.name.toLowerCase().includes(filter.trim().toLowerCase())), [categories, filter]);
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true); setMessage(null);
     try {
       await request("/api/admin/dropbazar", { action: "settings", ...value });
-      setMessage({ text: t("Settings saved.") });
+      setMessage({ tone: "ok", text: t("Settings saved.") });
       router.refresh();
     } catch (reason) {
-      setMessage({ text: reason instanceof Error ? reason.message : t("Could not save."), error: true });
+      setMessage({ tone: "bad", text: errorText(reason, t("Could not save.")) });
     } finally { setBusy(false); }
   }
-  const toggleCategory = (id: number) => setValue((current) => ({ ...current, autoImportCategoryIds: current.autoImportCategoryIds.includes(id) ? current.autoImportCategoryIds.filter((entry) => entry !== id) : [...current.autoImportCategoryIds, id] }));
-  return <form className="stack-form" onSubmit={save}>
-    <label className="checkbox-row"><input type="checkbox" checked={value.enabled} onChange={(event) => setValue({ ...value, enabled: event.target.checked })} /> {t("Integration enabled")}</label>
-    <label className="checkbox-row"><input type="checkbox" checked={value.autoForwardOrders} onChange={(event) => setValue({ ...value, autoForwardOrders: event.target.checked })} /> {t("Send cash-on-delivery orders to DropBazar automatically")}</label>
-    <label>{t("Markup % (used when the supplier's suggested price is not above cost)")}<input type="number" min={0} max={300} value={value.markupPercent} onChange={(event) => setValue({ ...value, markupPercent: Number(event.target.value) })} /></label>
-    <label>{t("New products imported automatically per daily run")}<input type="number" min={0} max={100} value={value.autoImportPerRun} onChange={(event) => setValue({ ...value, autoImportPerRun: Number(event.target.value) })} /></label>
-    <fieldset>
-      <legend>{t("Automatic import categories")}</legend>
-      {error ? <p className="form-error">{error}</p> : !categories ? <p>{t("Loading categories…")}</p> : categories.length === 0 ? <p>{t("No categories returned.")}</p> :
-        <div style={{ maxHeight: 260, overflow: "auto", border: "1px solid var(--line, #ddd)", padding: 8, borderRadius: 8 }}>
-          {categories.map((category) => <label key={category.id} className="checkbox-row" style={{ paddingLeft: category.depth * 16 }}><input type="checkbox" checked={value.autoImportCategoryIds.includes(category.id)} onChange={() => toggleCategory(category.id)} /> {category.name}</label>)}
-        </div>}
-      <p className="field-hint">{t("Selected")}: {value.autoImportCategoryIds.length}. {t("Leave empty to import only by hand.")}</p>
-    </fieldset>
-    <div className="form-actions"><button className="button primary" type="submit" disabled={busy}>{busy ? t("Saving…") : t("Save settings")}</button></div>
-    <Note message={message} />
+  const toggle = (id: number) => setValue((current) => ({ ...current, autoImportCategoryIds: current.autoImportCategoryIds.includes(id) ? current.autoImportCategoryIds.filter((entry) => entry !== id) : [...current.autoImportCategoryIds, id] }));
+  return <form onSubmit={save} style={{ display: "grid", gap: 14 }}>
+    <Switch checked={value.enabled} onChange={(enabled) => setValue({ ...value, enabled })} title={t("Integration enabled")} hint={t("Switch off to pause all DropBazar calls.")} />
+    <Switch checked={value.autoForwardOrders} onChange={(autoForwardOrders) => setValue({ ...value, autoForwardOrders })} title={t("Send cash-on-delivery orders to DropBazar automatically")} hint={t("Otherwise send each order from the Orders list.")} />
+    <div className="dbz-fields">
+      <label className="dbz-field">{t("Markup %")}<input className="dbz-input" type="number" min={0} max={300} value={value.markupPercent} onChange={(event) => setValue({ ...value, markupPercent: Number(event.target.value) })} /><small>{t("Used when the supplier's suggested price is not above cost.")}</small></label>
+      <label className="dbz-field">{t("Automatic imports per daily run")}<input className="dbz-input" type="number" min={0} max={100} value={value.autoImportPerRun} onChange={(event) => setValue({ ...value, autoImportPerRun: Number(event.target.value) })} /><small>{t("0 turns automatic import off.")}</small></label>
+    </div>
+    <div className="dbz-field">
+      <span>{t("Automatic import categories")} <span className="dbz-badge info">{value.autoImportCategoryIds.length} {t("selected")}</span></span>
+      {error ? <Alert tone="bad">{error}</Alert> : !categories ? <div className="dbz-skeleton" style={{ minHeight: 120 }} /> : categories.length === 0 ? <p className="dbz-empty">{t("No categories returned.")}</p> : <>
+        <div className="dbz-chips-tools">
+          <div className="dbz-search"><Search size={16} aria-hidden /><input className="dbz-input" placeholder={t("Filter categories")} value={filter} onChange={(event) => setFilter(event.target.value)} /></div>
+          <button className="dbz-btn sm" type="button" onClick={() => setValue({ ...value, autoImportCategoryIds: [...new Set([...value.autoImportCategoryIds, ...visible.map((category) => category.id)])] })}>{t("Select shown")}</button>
+          <button className="dbz-btn sm" type="button" onClick={() => setValue({ ...value, autoImportCategoryIds: [] })}>{t("Clear")}</button>
+        </div>
+        <div className="dbz-chips">
+          {visible.map((category) => {
+            const on = value.autoImportCategoryIds.includes(category.id);
+            return <label key={category.id} className={`dbz-chip${on ? " on" : ""}${category.depth ? " sub" : ""}`}><input type="checkbox" checked={on} onChange={() => toggle(category.id)} />{on ? <Check size={13} aria-hidden /> : null}{category.name}</label>;
+          })}
+        </div>
+      </>}
+      <small>{t("New in-stock products from these categories are imported and published by the daily sync. Leave empty to import only by hand.")}</small>
+    </div>
+    <div className="dbz-actions"><button className="dbz-btn primary" type="submit" disabled={busy || !dirty}>{busy ? <Spinner /> : <Check size={16} aria-hidden />}{busy ? t("Saving…") : t("Save settings")}</button>{dirty ? <span className="dbz-badge warn">{t("Unsaved changes")}</span> : null}</div>
+    {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
   </form>;
-}
-
-export function DropbazarSyncButton() {
-  const { t } = useI18n();
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<Message>(null);
-  async function run() {
-    setBusy(true); setMessage(null);
-    try {
-      const result = await request<Record<string, unknown>>("/api/admin/dropbazar", { action: "sync" });
-      setMessage({ text: result.ran === false ? String(result.reason) : `${t("Sync finished")}: ${JSON.stringify(result)}`, error: result.ran === false });
-      router.refresh();
-    } catch (reason) {
-      setMessage({ text: reason instanceof Error ? reason.message : t("Sync failed."), error: true });
-    } finally { setBusy(false); }
-  }
-  return <div className="form-actions"><button className="button secondary" type="button" onClick={run} disabled={busy}>{busy ? t("Running…") : t("Run sync now")}</button><Note message={message} /></div>;
 }
 
 export function DropbazarOrderActions({ id, canSend }: { id: string; canSend: boolean }) {
@@ -116,34 +166,45 @@ export function DropbazarOrderActions({ id, canSend }: { id: string; canSend: bo
   async function act(action: "order-send" | "order-sync" | "order-dismiss") {
     setBusy(action); setMessage(null);
     try {
-      const result = await request<{ status?: string; reason?: string; error?: string }>("/api/admin/dropbazar", { action, id });
-      setMessage({ text: result.reason ?? result.status ?? t("Done.") , error: result.status === "NEEDS_ATTENTION" });
+      const result = await request<{ status?: string; reason?: string }>("/api/admin/dropbazar", { action, id });
+      setMessage({ tone: result.status === "NEEDS_ATTENTION" ? "warn" : "ok", text: result.reason ?? result.status ?? t("Done.") });
       router.refresh();
     } catch (reason) {
-      setMessage({ text: reason instanceof Error ? reason.message : t("Action failed."), error: true });
+      setMessage({ tone: "bad", text: errorText(reason, t("Action failed.")) });
     } finally { setBusy(null); }
   }
-  return <div>
-    {canSend ? <button className="button small" type="button" disabled={Boolean(busy)} onClick={() => act("order-send")}>{busy === "order-send" ? "…" : t("Send / retry")}</button> : <button className="button small secondary" type="button" disabled={Boolean(busy)} onClick={() => act("order-sync")}>{busy === "order-sync" ? "…" : t("Resync")}</button>}{" "}
-    <button className="button small secondary" type="button" disabled={Boolean(busy)} onClick={() => act("order-dismiss")}>{t("Mark handled")}</button>
-    <Note message={message} />
+  return <div style={{ display: "grid", gap: 6 }}>
+    <div className="dbz-actions">
+      {canSend
+        ? <button className="dbz-btn sm primary" type="button" disabled={Boolean(busy)} onClick={() => act("order-send")}>{busy === "order-send" ? <Spinner /> : null}{t("Send / retry")}</button>
+        : <button className="dbz-btn sm" type="button" disabled={Boolean(busy)} onClick={() => act("order-sync")}>{busy === "order-sync" ? <Spinner /> : <RefreshCw size={13} aria-hidden />}{t("Resync")}</button>}
+      <button className="dbz-btn sm danger" type="button" disabled={Boolean(busy)} onClick={() => act("order-dismiss")}>{t("Mark handled")}</button>
+    </div>
+    {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
   </div>;
 }
 
 type BrowseItem = { id: number; title: string; image: string | null; cost: number; suggestedPrice: number | null; sellingPrice: number | null; inStock: boolean; variants: number; categories: string[]; problems: string[]; importedProductId: string | null };
+type ImportResult = { supplierId: number; ok: boolean; productId?: string; created?: boolean; name?: string | null; error?: string };
+
+const BATCH = 5;
 
 export function DropbazarCatalogBrowser() {
   const { t } = useI18n();
+  const router = useRouter();
   const { categories } = useCategories();
   const [categoryId, setCategoryId] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<{ items: BrowseItem[]; lastPage: number | null; total: number | null } | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [message, setMessage] = useState<Message>(null);
-  const load = useCallback(async (nextPage: number) => {
-    setBusy(true); setMessage(null);
+
+  const load = useCallback(async (nextPage: number, keepMessage = false) => {
+    setLoading(true);
+    if (!keepMessage) setMessage(null);
     try {
       const params = new URLSearchParams({ page: String(nextPage) });
       if (categoryId) params.set("categoryId", categoryId);
@@ -151,44 +212,102 @@ export function DropbazarCatalogBrowser() {
       setData(await request(`/api/admin/dropbazar/products?${params}`));
       setPage(nextPage); setSelected([]);
     } catch (reason) {
-      setMessage({ text: reason instanceof Error ? reason.message : t("Could not load products."), error: true });
-    } finally { setBusy(false); }
+      setMessage({ tone: "bad", text: errorText(reason, t("Could not load products.")) });
+    } finally { setLoading(false); }
   }, [categoryId, search, t]);
+
+  useEffect(() => { void load(1); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- first page once on open
+
+  const importable = (data?.items ?? []).filter((item) => !item.importedProductId && item.problems.length === 0);
+  const allSelected = importable.length > 0 && importable.every((item) => selected.includes(item.id));
+  const toggle = (id: number) => setSelected((current) => current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]);
+
   async function importSelected() {
-    setBusy(true); setMessage(null);
+    const ids = [...selected];
+    if (!ids.length) return;
+    setMessage(null);
+    setProgress({ done: 0, total: ids.length });
+    const results: ImportResult[] = [];
     try {
-      const result = await request<{ results: Array<{ supplierId: number; ok: boolean; error?: string }> }>("/api/admin/dropbazar", { action: "import", supplierIds: selected.slice(0, 20) });
-      const ok = result.results.filter((row) => row.ok).length;
-      const failed = result.results.filter((row) => !row.ok).map((row) => `#${row.supplierId}: ${row.error}`);
-      setMessage({ text: `${t("Imported")} ${ok}/${result.results.length}.${failed.length ? ` ${failed.join(" · ")}` : ""}`, error: failed.length > 0 && ok === 0 });
-      await load(page);
+      for (let index = 0; index < ids.length; index += BATCH) {
+        const batch = ids.slice(index, index + BATCH);
+        const response = await request<{ results: ImportResult[] }>("/api/admin/dropbazar", { action: "import", supplierIds: batch });
+        results.push(...response.results);
+        setProgress({ done: Math.min(ids.length, index + batch.length), total: ids.length });
+      }
     } catch (reason) {
-      setMessage({ text: reason instanceof Error ? reason.message : t("Import failed."), error: true });
-    } finally { setBusy(false); }
+      results.push(...ids.filter((id) => !results.some((row) => row.supplierId === id)).map((id) => ({ supplierId: id, ok: false, error: errorText(reason, "Import failed.") })));
+    }
+    const ok = results.filter((row) => row.ok);
+    const failed = results.filter((row) => !row.ok);
+    setMessage({
+      tone: failed.length ? (ok.length ? "warn" : "bad") : "ok",
+      text: <>
+        {ok.length ? <><strong>{ok.length} {t("product(s) imported and published.")}</strong> {t("They are live on GramerBazaar.com now.")}</> : <strong>{t("No products were imported.")}</strong>}
+        {ok.length ? <ul>{ok.slice(0, 8).map((row) => <li key={row.supplierId}><a href={`/products/${row.productId}`} target="_blank" rel="noreferrer">{row.name ?? `#${row.supplierId}`}</a></li>)}{ok.length > 8 ? <li>+{ok.length - 8}</li> : null}</ul> : null}
+        {failed.length ? <ul>{failed.map((row) => <li key={row.supplierId}>#{row.supplierId}: {row.error}</li>)}</ul> : null}
+      </>
+    });
+    setProgress(null);
+    router.refresh();
+    await load(page, true);
   }
+
+  const busy = loading || progress !== null;
   return <div>
-    <form className="inline-form" onSubmit={(event) => { event.preventDefault(); void load(1); }} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
-      <label>{t("Category")}<select value={categoryId} onChange={(event) => setCategoryId(event.target.value)}><option value="">{t("All")}</option>{(categories ?? []).map((category) => <option key={category.id} value={category.id}>{"— ".repeat(category.depth)}{category.name}</option>)}</select></label>
-      <label>{t("Search")}<input value={search} onChange={(event) => setSearch(event.target.value)} maxLength={100} /></label>
-      <button className="button secondary" type="submit" disabled={busy}>{busy ? t("Loading…") : t("Show products")}</button>
-      <button className="button primary" type="button" disabled={busy || !selected.length} onClick={importSelected}>{t("Import selected")} ({selected.length})</button>
+    <form className="dbz-toolbar" onSubmit={(event) => { event.preventDefault(); void load(1); }}>
+      <label className="dbz-field">{t("Category")}
+        <select className="dbz-select" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+          <option value="">{t("All categories")}</option>
+          {(categories ?? []).map((category) => <option key={category.id} value={category.id}>{"  ".repeat(category.depth)}{category.name}</option>)}
+        </select>
+      </label>
+      <label className="dbz-field">{t("Search")}
+        <span className="dbz-search"><Search size={16} aria-hidden /><input className="dbz-input" value={search} onChange={(event) => setSearch(event.target.value)} maxLength={100} placeholder={t("Product name")} /></span>
+      </label>
+      <button className="dbz-btn primary" type="submit" disabled={busy}>{loading ? <Spinner /> : <Search size={16} aria-hidden />}{t("Show products")}</button>
     </form>
-    <Note message={message} />
-    {data ? <>
-      <table className="admin-payments-table">
-        <thead><tr><th /><th>{t("Product")}</th><th>{t("Supplier cost")}</th><th>{t("Suggested")}</th><th>{t("Our price")}</th><th>{t("Stock")}</th><th>{t("Status")}</th></tr></thead>
-        <tbody>{data.items.map((item) => <tr key={item.id}>
-          <td><input type="checkbox" aria-label={t("Select")} disabled={Boolean(item.importedProductId) || item.problems.length > 0} checked={selected.includes(item.id)} onChange={() => setSelected((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : current.length >= 20 ? current : [...current, item.id])} /></td>
-          <td style={{ display: "flex", gap: 8, alignItems: "center" }}>{item.image ? <img src={item.image} alt="" width={48} height={48} style={{ objectFit: "cover", borderRadius: 6 }} /> : null}<span>{item.title}<br /><small>#{item.id}{item.variants ? ` · ${item.variants} ${t("variants")}` : ""}{item.categories.length ? ` · ${item.categories.join(", ")}` : ""}</small></span></td>
-          <td>{taka(item.cost)}</td><td>{taka(item.suggestedPrice)}</td><td>{taka(item.sellingPrice)}</td><td>{item.inStock ? t("In stock") : t("Out of stock")}</td>
-          <td>{item.importedProductId ? <a href={`/products/${item.importedProductId}`}>{t("Imported")}</a> : item.problems.length ? item.problems.join(", ") : t("Ready")}</td>
-        </tr>)}</tbody>
-      </table>
-      <div className="form-actions">
-        <button className="button secondary" type="button" disabled={busy || page <= 1} onClick={() => load(page - 1)}>{t("Previous")}</button>
-        <span>{t("Page")} {page}{data.lastPage ? ` / ${data.lastPage}` : ""}{data.total !== null ? ` · ${data.total} ${t("products")}` : ""}</span>
-        <button className="button secondary" type="button" disabled={busy || (data.lastPage !== null && page >= data.lastPage) || data.items.length === 0} onClick={() => load(page + 1)}>{t("Next")}</button>
+
+    {message ? <div style={{ marginBottom: 14 }}><Alert tone={message.tone}>{message.text}</Alert></div> : null}
+
+    {loading && !data ? <div className="dbz-products">{Array.from({ length: 8 }, (_, index) => <div key={index} className="dbz-skeleton" />)}</div> : null}
+
+    {data ? (data.items.length === 0 ? <p className="dbz-empty">{t("No products found.")}</p> : <>
+      <div className="dbz-products" aria-busy={loading}>
+        {data.items.map((item) => {
+          const imported = Boolean(item.importedProductId);
+          const blocked = item.problems.length > 0;
+          const isSelected = selected.includes(item.id);
+          return <article key={item.id} className={`dbz-product${isSelected ? " selected" : ""}${imported ? " imported" : ""}`}>
+            <div className="dbz-product-media">
+              {item.image ? <img src={item.image} alt="" loading="lazy" /> : null}
+              <input className="dbz-check" type="checkbox" aria-label={`${t("Select")} ${item.title}`} disabled={imported || blocked || busy} checked={isSelected} onChange={() => toggle(item.id)} />
+              {imported ? <span className="dbz-badge ok">{t("Imported")}</span> : blocked ? <span className="dbz-badge bad">{t("Not importable")}</span> : item.inStock ? <span className="dbz-badge info">{t("In stock")}</span> : <span className="dbz-badge warn">{t("Out of stock")}</span>}
+            </div>
+            <div className="dbz-product-body">
+              <h3 className="dbz-product-title" title={item.title}>{item.title}</h3>
+              <div className="dbz-product-meta">#{item.id}{item.variants ? ` · ${item.variants} ${t("variants")}` : ""}{item.categories.length ? ` · ${item.categories.join(", ")}` : ""}</div>
+              <div className="dbz-prices">
+                <span>{t("Cost")}<b>{taka(item.cost)}</b></span>
+                <span>{t("Suggested")}<b>{taka(item.suggestedPrice)}</b></span>
+                <span className="ours">{t("Our price")}<b>{taka(item.sellingPrice)}</b></span>
+              </div>
+              {blocked ? <small className="dbz-product-meta">{item.problems.join(", ")}</small> : null}
+            </div>
+            {imported ? <div className="dbz-product-foot"><a className="dbz-btn sm" href={`/products/${item.importedProductId}`} target="_blank" rel="noreferrer"><ExternalLink size={13} aria-hidden />{t("View live")}</a></div> : null}
+          </article>;
+        })}
       </div>
-    </> : null}
+      <div className="dbz-pager">
+        <button className="dbz-btn sm" type="button" disabled={busy || page <= 1} onClick={() => load(page - 1)}><ChevronLeft size={15} aria-hidden />{t("Previous")}</button>
+        <span>{t("Page")} {page}{data.lastPage ? ` / ${data.lastPage}` : ""}{data.total !== null ? ` · ${data.total} ${t("products")}` : ""}</span>
+        <button className="dbz-btn sm" type="button" disabled={busy || (data.lastPage !== null && page >= data.lastPage)} onClick={() => load(page + 1)}>{t("Next")}<ChevronRight size={15} aria-hidden /></button>
+      </div>
+      <div className="dbz-selectbar">
+        <label><input className="dbz-check" type="checkbox" checked={allSelected} disabled={!importable.length || busy} onChange={() => setSelected(allSelected ? [] : importable.map((item) => item.id))} />{t("Select all on this page")} <span className="dbz-badge info">{selected.length} {t("selected")}</span></label>
+        {progress ? <div style={{ flex: "1 1 200px", display: "grid", gap: 4 }}><small>{t("Importing")} {progress.done}/{progress.total}…</small><div className="dbz-progress"><span style={{ width: `${(progress.done / progress.total) * 100}%` }} /></div></div> : null}
+        <button className="dbz-btn primary" type="button" disabled={busy || !selected.length} onClick={importSelected}>{progress ? <Spinner /> : <Download size={16} aria-hidden />}{t("Import selected")} ({selected.length})</button>
+      </div>
+    </>) : null}
   </div>;
 }

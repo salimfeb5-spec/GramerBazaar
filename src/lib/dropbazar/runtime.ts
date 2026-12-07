@@ -122,11 +122,12 @@ export async function autoImportDropbazarProducts(budget: Budget) {
         if (imported >= settings.autoImportPerRun || !timeLeft(budget, 30_000)) return { imported, skipped, failed };
         if (importProblems(product).length) { skipped += 1; continue; }
         try {
-          await importDropbazarProduct({ db: prisma, call }, { supplierId: product.id, markupPercent: settings.markupPercent, draft: false });
+          await importDropbazarProduct({ db: prisma, call }, { supplierId: product.id, markupPercent: settings.markupPercent, draft: false, listed: product });
           imported += 1;
         } catch (error) {
           failed += 1;
-          await dropbazarLog("WARN", `Auto-import skipped supplier product ${product.id}: ${error instanceof Error ? error.message : "error"}`);
+          await dropbazarLog("ERROR", `Auto-import failed for supplier product ${product.id}: ${error instanceof Error ? error.message : "error"}`);
+          if (failed >= 5 && imported === 0) return { imported, skipped, failed, stopped: "5 imports in a row failed; see the latest error." };
         }
       }
       if (!result.items.length || (result.lastPage !== null && page >= result.lastPage)) break;

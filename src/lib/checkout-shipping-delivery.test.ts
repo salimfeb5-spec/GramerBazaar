@@ -28,3 +28,14 @@ test("delivery options: chosen tier × quantity, default without a choice, no ad
 test("delivery options: a product whose options are all invalid cannot be ordered", async () => {
   await assert.rejects(quoteShipping([{ ...imported, shippingOptions: [{ tier: "STANDARD", costBdt: Number.NaN, methodName: "x", isDefault: true }] }], new Map([["p1", 1]]), {}, deps), ShippingUnavailableError);
 });
+
+test("partner-warehouse (Dhaka) items use the normal courier rates without a vendor address", async () => {
+  const item = { id: "d1", name: "Shawl", vendorId: "official", shippingIncluded: false, shippingWeight: 500, weightUnit: "g", shippingLength: null, shippingWidth: null, shippingHeight: null, lengthUnit: null, widthUnit: null, heightUnit: null, shippingOptions: [], dropbazarLink: { id: "l1" } };
+  const qty = new Map([["d1", 1]]);
+  const dhaka = await quoteShipping([item] as never, qty, { addressLine: "Road 2", city: "Dhaka", state: "Dhaka", country: "BD" }, deps);
+  assert.equal(dhaka.totalShippingCost, 70);
+  const outside = await quoteShipping([item] as never, new Map([["d1", 3]]), { addressLine: "Station Rd", city: "Rajshahi", state: "Rajshahi", country: "BD" }, deps);
+  assert.equal(outside.totalShippingCost, 130 + 20);
+  // Without the partner link the same product needs the vendor's address (none here) → unavailable.
+  await assert.rejects(quoteShipping([{ ...item, dropbazarLink: null }] as never, qty, { addressLine: "Road 2", city: "Dhaka", state: "Dhaka", country: "BD" }, deps));
+});
