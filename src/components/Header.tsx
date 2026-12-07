@@ -36,7 +36,7 @@ export function Header() {
         <div className="header-main">
           {pathname !== "/" && <button className="header-back" type="button" onClick={() => { if (window.history.length > 1) router.back(); else router.push("/"); }} aria-label={t("Go back")}><ArrowLeft size={18} aria-hidden="true" /><span>{t("Back")}</span></button>}
           <Link className="brand" href="/" aria-label={t("GramerBazaar home")}>
-            <Image className="brand-logo-full" src="/assets/logo/gramerbazaar-logo.png" alt="GramerBazaar — আমার গ্রাম, আমার বাজার" width={900} height={517} sizes="(max-width: 640px) 110px, 140px" priority />
+            <Image className="brand-logo-full" src="/assets/logo/gramerbazaar-logo.png" alt="GramerBazaar — বাংলার বিশ্বস্ত অনলাইন বাজার" width={900} height={467} sizes="(max-width: 640px) 120px, 160px" priority />
           </Link>
           <MarketplaceSearch />
           <div className="header-actions">

@@ -4011,4 +4011,13 @@ export const bn: Record<string, string> = {
   "View live": "লাইভ দেখুন",
   "Select all on this page": "এই পৃষ্ঠার সব নির্বাচন করুন",
   "Importing": "ইমপোর্ট হচ্ছে",
+  "Products synced.": "পণ্য সিঙ্ক হয়েছে।",
+  "Prices refreshed.": "দাম হালনাগাদ হয়েছে।",
+  "Sync Products": "পণ্য সিঙ্ক করুন",
+  "Refresh Prices": "দাম হালনাগাদ করুন",
+  "Select all": "সব নির্বাচন করুন",
+  "Import Selected": "নির্বাচিতগুলো ইমপোর্ট করুন",
+  "View Product": "পণ্য দেখুন",
+  "Next Page": "পরবর্তী পৃষ্ঠা",
+  "Previous Page": "পূর্ববর্তী পৃষ্ঠা",
 };

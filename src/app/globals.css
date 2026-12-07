@@ -1668,11 +1668,11 @@ a.mk-stat:hover { border-color: var(--primary); }
 .subadmin-field-full { grid-column: 1 / -1; }
 
 /* GramerBazaar full logo (tree + wordmark + Bangla tagline) */
-.brand-logo-full { width: 128px; height: auto; display: block; flex: 0 0 auto; border-radius: 8px; background: #ffffff; }
+.brand-logo-full { width: 150px; height: auto; display: block; flex: 0 0 auto; background: transparent; object-fit: contain; }
 .footer-logo-full { width: 150px; height: auto; display: block; border-radius: 8px; background: #ffffff; padding: 4px; }
 .footer-brand-lockup img.footer-logo-full { width: 150px; height: auto; object-fit: contain; background: #ffffff; }
-@media (max-width: 900px) { .brand-logo-full { width: 112px; } }
-@media (max-width: 640px) { .brand-logo-full { width: 96px; } }
+@media (max-width: 900px) { .brand-logo-full { width: 128px; } }
+@media (max-width: 640px) { .brand-logo-full { width: 108px; } }
 
 /* Bengali: every font stack carries the Bengali font, so Bengali text in any component (cards, tiles,
    prices, buttons, sliders) is shaped by one Bengali font instead of a random per-glyph fallback.
@@ -1722,3 +1722,4 @@ html[lang^="bn"] .button-primary, html[lang^="bn"] .button-outline, html[lang^="
   .delivery-option-fee { grid-column: 3; justify-self: start; }
   .cart-delivery { flex-basis: 100%; order: 3; }
 }
+[data-theme="dark"] .brand-logo-full { background: #ffffff; border-radius: 8px; padding: 2px 4px; }

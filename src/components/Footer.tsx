@@ -73,7 +73,7 @@ export function Footer() {
         <div className="footer-inner">
           <div className="footer-brand">
             <Link className="footer-brand-lockup" href="/" aria-label={t("GramerBazaar home")}>
-              <Image className="footer-logo-full" src="/assets/logo/gramerbazaar-logo.png" alt="GramerBazaar" width={900} height={517} sizes="160px" />
+              <Image className="footer-logo-full" src="/assets/logo/gramerbazaar-logo.png" alt="GramerBazaar" width={900} height={467} sizes="160px" />
             </Link>
             <p>{t("Bangladesh's online village marketplace.")}</p>
           </div>

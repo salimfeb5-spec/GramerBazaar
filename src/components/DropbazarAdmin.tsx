@@ -201,6 +201,7 @@ export function DropbazarCatalogBrowser() {
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [message, setMessage] = useState<Message>(null);
+  const [catalogBusy, setCatalogBusy] = useState<"sync" | "prices" | null>(null);
 
   const load = useCallback(async (nextPage: number, keepMessage = false) => {
     setLoading(true);
@@ -249,11 +250,33 @@ export function DropbazarCatalogBrowser() {
       </>
     });
     setProgress(null);
+    // Mark imported cards right away (the reload below confirms them from the database).
+    const importedIds = new Map(ok.map((row) => [row.supplierId, row.productId ?? null]));
+    setData((current) => current ? { ...current, items: current.items.map((item) => importedIds.has(item.id) ? { ...item, importedProductId: importedIds.get(item.id) ?? item.importedProductId ?? "imported" } : item) } : current);
+    setSelected((current) => current.filter((id) => !importedIds.has(id)));
     router.refresh();
     await load(page, true);
   }
 
-  const busy = loading || progress !== null;
+  async function runCatalog(kind: "sync" | "prices") {
+    setCatalogBusy(kind); setMessage(null);
+    try {
+      const result = await request<Record<string, unknown>>("/api/admin/dropbazar", { action: "sync", parts: kind === "sync" ? ["catalog", "import"] : ["catalog"] });
+      if (result.ran === false) { setMessage({ tone: "warn", text: String(result.reason) }); return; }
+      const part = (key: string) => (result[key] && typeof result[key] === "object" ? result[key] as Record<string, unknown> : {});
+      const failures = [part("catalog").error, part("import").error, part("import").stopped].filter(Boolean).map(String);
+      setMessage({
+        tone: failures.length ? "warn" : "ok",
+        text: <>{kind === "sync" ? t("Products synced.") : t("Prices refreshed.")} {t("products refreshed")}: {String(part("catalog").refreshed ?? 0)}{kind === "sync" ? <> · {t("new products imported")}: {String(part("import").imported ?? 0)}{part("import").failed ? ` · ${t("failed")} ${String(part("import").failed)}` : ""}</> : null}{failures.length ? <ul>{failures.map((line) => <li key={line}>{line}</li>)}</ul> : null}</>
+      });
+      router.refresh();
+      await load(page, true);
+    } catch (reason) {
+      setMessage({ tone: "bad", text: errorText(reason, t("Sync failed.")) });
+    } finally { setCatalogBusy(null); }
+  }
+
+  const busy = loading || progress !== null || catalogBusy !== null;
   return <div>
     <form className="dbz-toolbar" onSubmit={(event) => { event.preventDefault(); void load(1); }}>
       <label className="dbz-field">{t("Category")}
@@ -267,12 +290,20 @@ export function DropbazarCatalogBrowser() {
       </label>
       <button className="dbz-btn primary" type="submit" disabled={busy}>{loading ? <Spinner /> : <Search size={16} aria-hidden />}{t("Show products")}</button>
     </form>
+    <div className="dbz-actions" style={{ marginBottom: 14 }}>
+      <button className="dbz-btn primary" type="button" disabled={busy} onClick={() => runCatalog("sync")}>{catalogBusy === "sync" ? <Spinner /> : <RefreshCw size={16} aria-hidden />}{t("Sync Products")}</button>
+      <button className="dbz-btn primary" type="button" disabled={busy} onClick={() => runCatalog("prices")}>{catalogBusy === "prices" ? <Spinner /> : <RefreshCw size={16} aria-hidden />}{t("Refresh Prices")}</button>
+    </div>
 
     {message ? <div style={{ marginBottom: 14 }}><Alert tone={message.tone}>{message.text}</Alert></div> : null}
 
     {loading && !data ? <div className="dbz-products">{Array.from({ length: 8 }, (_, index) => <div key={index} className="dbz-skeleton" />)}</div> : null}
 
     {data ? (data.items.length === 0 ? <p className="dbz-empty">{t("No products found.")}</p> : <>
+      <div className="dbz-listbar">
+        <label><input className="dbz-check" type="checkbox" checked={allSelected} disabled={!importable.length || busy} onChange={() => setSelected(allSelected ? [] : importable.map((item) => item.id))} />{t("Select all")} <span className="dbz-badge info">{selected.length} {t("selected")}</span></label>
+        <button className="dbz-btn primary" type="button" disabled={busy || !selected.length} onClick={importSelected}>{progress ? <Spinner /> : <Download size={16} aria-hidden />}{t("Import Selected")} ({selected.length})</button>
+      </div>
       <div className="dbz-products" aria-busy={loading}>
         {data.items.map((item) => {
           const imported = Boolean(item.importedProductId);
@@ -282,7 +313,7 @@ export function DropbazarCatalogBrowser() {
             <div className="dbz-product-media">
               {item.image ? <img src={item.image} alt="" loading="lazy" /> : null}
               <input className="dbz-check" type="checkbox" aria-label={`${t("Select")} ${item.title}`} disabled={imported || blocked || busy} checked={isSelected} onChange={() => toggle(item.id)} />
-              {imported ? <span className="dbz-badge ok">{t("Imported")}</span> : blocked ? <span className="dbz-badge bad">{t("Not importable")}</span> : item.inStock ? <span className="dbz-badge info">{t("In stock")}</span> : <span className="dbz-badge warn">{t("Out of stock")}</span>}
+              {imported ? <span className="dbz-badge imported">{t("Imported")}</span> : blocked ? <span className="dbz-badge bad">{t("Not importable")}</span> : <span className="dbz-badge info">{t("Ready")}</span>}
             </div>
             <div className="dbz-product-body">
               <h3 className="dbz-product-title" title={item.title}>{item.title}</h3>
@@ -294,19 +325,22 @@ export function DropbazarCatalogBrowser() {
               </div>
               {blocked ? <small className="dbz-product-meta">{item.problems.join(", ")}</small> : null}
             </div>
-            {imported ? <div className="dbz-product-foot"><a className="dbz-btn sm" href={`/products/${item.importedProductId}`} target="_blank" rel="noreferrer"><ExternalLink size={13} aria-hidden />{t("View live")}</a></div> : null}
+            <div className="dbz-product-foot">
+              <span className={`dbz-badge ${item.inStock ? "ok" : "warn"}`}>{item.inStock ? t("In stock") : t("Out of stock")}</span>
+              {imported && item.importedProductId !== "imported" ? <a className="dbz-btn sm primary" href={`/products/${item.importedProductId}`} target="_blank" rel="noreferrer"><ExternalLink size={13} aria-hidden />{t("View Product")}</a> : null}
+            </div>
           </article>;
         })}
       </div>
       <div className="dbz-pager">
-        <button className="dbz-btn sm" type="button" disabled={busy || page <= 1} onClick={() => load(page - 1)}><ChevronLeft size={15} aria-hidden />{t("Previous")}</button>
+        <button className="dbz-btn primary" type="button" disabled={busy || page <= 1} onClick={() => load(page - 1)}><ChevronLeft size={15} aria-hidden />{t("Previous Page")}</button>
         <span>{t("Page")} {page}{data.lastPage ? ` / ${data.lastPage}` : ""}{data.total !== null ? ` · ${data.total} ${t("products")}` : ""}</span>
-        <button className="dbz-btn sm" type="button" disabled={busy || (data.lastPage !== null && page >= data.lastPage)} onClick={() => load(page + 1)}>{t("Next")}<ChevronRight size={15} aria-hidden /></button>
+        <button className="dbz-btn primary" type="button" disabled={busy || (data.lastPage !== null && page >= data.lastPage)} onClick={() => load(page + 1)}>{t("Next Page")}<ChevronRight size={15} aria-hidden /></button>
       </div>
       <div className="dbz-selectbar">
         <label><input className="dbz-check" type="checkbox" checked={allSelected} disabled={!importable.length || busy} onChange={() => setSelected(allSelected ? [] : importable.map((item) => item.id))} />{t("Select all on this page")} <span className="dbz-badge info">{selected.length} {t("selected")}</span></label>
         {progress ? <div style={{ flex: "1 1 200px", display: "grid", gap: 4 }}><small>{t("Importing")} {progress.done}/{progress.total}…</small><div className="dbz-progress"><span style={{ width: `${(progress.done / progress.total) * 100}%` }} /></div></div> : null}
-        <button className="dbz-btn primary" type="button" disabled={busy || !selected.length} onClick={importSelected}>{progress ? <Spinner /> : <Download size={16} aria-hidden />}{t("Import selected")} ({selected.length})</button>
+        <button className="dbz-btn primary" type="button" disabled={busy || !selected.length} onClick={importSelected}>{progress ? <Spinner /> : <Download size={16} aria-hidden />}{t("Import Selected")} ({selected.length})</button>
       </div>
     </>) : null}
   </div>;
