@@ -65,7 +65,7 @@ export function normaliseProduct(raw: unknown): DropbazarProduct | null {
     const variantId = num(variant.id);
     const attribute = str(variant.attribute || variant.value || variant.name);
     if (!variantId || !attribute) return null;
-    return { id: variantId, unit: str(variant.unit) || "Option", attribute, price: num(variant.price) ?? num(row.price) ?? 0, stock: stockCount(variant.stock ?? row.stock) };
+    return { id: variantId, unit: str(variant.unit) || "Option", attribute, price: (num(variant.price) ?? 0) > 0 ? num(variant.price)! : (num(row.price) ?? 0), stock: stockCount(variant.stock ?? row.stock) };
   }).filter((variant): variant is DropbazarVariant => variant !== null);
   const cost = num(row.price) ?? 0;
   const suggested = num(row.suggested_price);

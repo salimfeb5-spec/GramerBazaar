@@ -88,3 +88,29 @@ test("catalog: wrapped detail payloads, relative image paths and list fallback",
   assert.equal(merged?.suggestedPrice, 900);
   assert.deepEqual(merged?.images, ["https://cdn.example.com/t.jpg"]);
 });
+
+test("pricing: variants without their own price (0) use the product cost — no Infinity (#3612/#3618 case)", async () => {
+  const { dropbazarPrices: prices } = await import("@/lib/dropbazar/pricing");
+  const result = prices({ cost: 530, suggestedPrice: 900, variants: [{ id: 1, price: 0 }] }, 100);
+  assert.equal(result.baseCost, 530);
+  assert.equal(result.basePrice, 900);
+  assert.equal(result.variants.get(1)?.price, 900);
+  assert.equal(result.variants.get(1)?.adjustment, 0);
+  const listed = normaliseProduct({ id: 3618, title: "Premium Ladies Winter Shawl", price: 530, suggested_price: 900, stock: true, thumbnail: "https://cdn.example.com/a.jpg", variants: [{ id: 5, unit: "size", attribute: "F", price: 0, stock: true }] });
+  assert.equal(listed?.variants[0]?.price, 530);
+  assert.throws(() => prices({ cost: 0, suggestedPrice: null, variants: [] }, 25));
+});
+
+test("categories: Bengali and English supplier categories map to GramerBazaar categories", async () => {
+  const { matchGramerCategory } = await import("@/lib/dropbazar/categories");
+  const cats = [
+    { id: "cat-fashion", name: "Fashion", slug: "fashion" }, { id: "cat-home-living", name: "Home & Living", slug: "home-living" },
+    { id: "cat-electronics", name: "Electronics", slug: "electronics" }, { id: "cat-beauty-care", name: "Beauty & Care", slug: "beauty-care" }
+  ];
+  assert.equal(matchGramerCategory(["লেডিস শাল"], cats), "cat-fashion");
+  assert.equal(matchGramerCategory([null, "Premium Ladies Winter Poncho"], cats), "cat-fashion");
+  assert.equal(matchGramerCategory(["কম্বল"], cats), "cat-home-living");
+  assert.equal(matchGramerCategory(["গ্যাজেট"], cats), "cat-electronics");
+  assert.equal(matchGramerCategory(["Fashion"], cats), "cat-fashion");
+  assert.equal(matchGramerCategory(["কিছু অজানা"], cats), null);
+});

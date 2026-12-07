@@ -11,7 +11,12 @@ import { dropbazarBlocked, dropbazarOrderDeps, runDropbazarSync } from "@/lib/dr
 
 export const maxDuration = 300;
 
-const errorText = (error: unknown) => error instanceof Error ? error.message : "Unexpected error.";
+/** Prisma errors are long (they print the whole query); keep the last line, which states the problem. */
+const errorText = (error: unknown) => {
+  if (!(error instanceof Error)) return "Unexpected error.";
+  const lines = error.message.split("\n").map((line) => line.trim()).filter(Boolean);
+  return (/^Invalid `prisma\./.test(lines[0] ?? "") ? `Database rejected the product: ${lines[lines.length - 1]}` : error.message).slice(0, 400);
+};
 
 /** GET ?view=status (connection test + wallet) | ?view=categories. */
 export async function GET(request: Request) {

@@ -8,11 +8,11 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { ensureOfficialStore } from "@/lib/cj/official-store";
-import { suggestCategory } from "@/lib/cj/product-mapper";
+import { GENERAL_CATEGORY, matchGramerCategory } from "@/lib/dropbazar/categories";
 import type { DropbazarCall } from "@/lib/dropbazar/client";
 import { getDropbazarProduct, type DropbazarProduct } from "@/lib/dropbazar/catalog";
 import { downloadSupplierImage, type StoredImage } from "@/lib/dropbazar/images";
-import { dropbazarPrices } from "@/lib/dropbazar/pricing";
+import { dropbazarPrices, variantCost } from "@/lib/dropbazar/pricing";
 import { cleanDropbazarDescription, cleanDropbazarTitle } from "@/lib/dropbazar/sanitize";
 import { variantLabel } from "@/lib/product-variants";
 
@@ -48,11 +48,16 @@ function variantAttributes(variants: DropbazarProduct["variants"]) {
   return variants.map((variant) => ({ [variant.unit.charAt(0).toUpperCase() + variant.unit.slice(1)]: variant.attribute }));
 }
 
-async function chooseCategory(db: PrismaClient, product: DropbazarProduct, categoryId?: string | null) {
-  const categories = await db.category.findMany({ select: { id: true, name: true } });
+/** Valid GramerBazaar category for an import: admin's choice, keyword match, else "General" (created once). */
+export async function chooseCategory(db: PrismaClient, product: DropbazarProduct, categoryId?: string | null) {
+  const categories = await db.category.findMany({ select: { id: true, name: true, slug: true } });
   if (categoryId && categories.some((category) => category.id === categoryId)) return categoryId;
-  const supplierPath = product.categories.map((category) => category.name).join(", ");
-  return suggestCategory(supplierPath, categories) ?? categories.find((category) => /other|misc|general/i.test(category.name))?.id ?? categories[0]?.id ?? null;
+  const matched = matchGramerCategory([...product.categories.map((category) => category.name), product.title], categories);
+  if (matched) return matched;
+  const general = categories.find((category) => category.slug === GENERAL_CATEGORY.slug || category.name.toLowerCase() === "general");
+  if (general) return general.id;
+  const created = await db.category.upsert({ where: { slug: GENERAL_CATEGORY.slug }, create: { ...GENERAL_CATEGORY }, update: {}, select: { id: true } });
+  return created.id;
 }
 
 export async function importDropbazarProduct(
@@ -76,6 +81,10 @@ export async function importDropbazarProduct(
   const prices = dropbazarPrices({ cost: product.cost, suggestedPrice: product.suggestedPrice, variants }, input.markupPercent);
   const attributes = variantAttributes(variants);
   const title = cleanDropbazarTitle(product.title) || product.title;
+  // Guard: Prisma rejects non-finite Decimals with a misleading "Argument `category` is missing".
+  const numbers = { price: prices.basePrice, ...Object.fromEntries([...prices.variants].map(([id, entry]) => [`variant ${id}`, entry.price])) };
+  const bad = Object.entries(numbers).filter(([, value]) => !Number.isFinite(value) || value <= 0);
+  if (bad.length) throw new DropbazarImportError("NOT_IMPORTABLE", `Invalid price (${bad.map(([key, value]) => `${key}=${value}`).join(", ")}).`);
   const vendor = await ensureOfficialStore(deps.db);
   const productId = randomUUID();
   const media = images.map((image, position) => ({ id: randomUUID(), image, position }));
@@ -134,7 +143,7 @@ export async function importDropbazarProduct(
       data: {
         productId, supplierId: product.id, supplierTitle: product.title.slice(0, 300), costPrice: prices.baseCost, suggestedPrice: product.suggestedPrice,
         supplierCategory: product.categories.map((category) => category.name).join(" / ").slice(0, 300) || null, lastSyncedAt: new Date(),
-        variants: { create: variants.map((variant, index) => ({ supplierVariantId: variant.id, unit: variant.unit, attribute: variant.attribute, costPrice: variant.price, productVariantId: variantIds[index] })) }
+        variants: { create: variants.map((variant, index) => ({ supplierVariantId: variant.id, unit: variant.unit, attribute: variant.attribute, costPrice: variantCost(variant.price, product.cost), productVariantId: variantIds[index] })) }
       }
     });
   }, { maxWait: 10_000, timeout: 60_000 });
@@ -150,7 +159,7 @@ export async function refreshDropbazarProduct(db: PrismaClient, product: Dropbaz
   await db.$transaction(async (tx) => {
     for (const variant of link.variants) {
       const supplier = byId.get(variant.supplierVariantId);
-      await tx.dropbazarVariantLink.update({ where: { id: variant.id }, data: { costPrice: supplier?.price ?? variant.costPrice } });
+      await tx.dropbazarVariantLink.update({ where: { id: variant.id }, data: { costPrice: supplier ? variantCost(supplier.price, product.cost) : variant.costPrice } });
       if (variant.productVariantId) {
         await tx.productVariant.update({ where: { id: variant.productVariantId }, data: { stock: supplier ? supplier.stock : 0, ...(link.priceLocked ? {} : { priceAdjustment: prices.variants.get(variant.supplierVariantId)?.adjustment ?? 0 }) } });
       }

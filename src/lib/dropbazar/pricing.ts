@@ -14,14 +14,27 @@ export function sellingPrice(cost: number, factor: number) {
 }
 
 /** Base price = cheapest variant's selling price; adjustment = each variant's difference. */
+export class DropbazarPriceError extends Error {}
+
+/** A variant without its own price (0 / missing) costs the same as the product. */
+export const variantCost = (variantPrice: number, productCost: number) => (Number.isFinite(variantPrice) && variantPrice > 0 ? variantPrice : productCost);
+
 export function dropbazarPrices(input: { cost: number; suggestedPrice: number | null; variants: Array<{ id: number; price: number }> }, markupPercent: number) {
   const factor = sellingFactor(input.cost, input.suggestedPrice, markupPercent);
-  const costs = input.variants.length ? input.variants.map((variant) => variant.price) : [input.cost];
-  const baseCost = Math.min(...costs.filter((cost) => cost > 0));
-  const basePrice = sellingPrice(baseCost, factor);
+  const costs = [...input.variants.map((variant) => variantCost(variant.price, input.cost)), input.cost].filter((cost) => Number.isFinite(cost) && cost > 0);
+  if (!costs.length) throw new DropbazarPriceError("The supplier gave no valid price for this product.");
+  // Base = cheapest variant (or the product price when it has no variants).
+  const baseCost = input.variants.length ? Math.min(...input.variants.map((variant) => variantCost(variant.price, input.cost)).filter((cost) => cost > 0), Infinity) : input.cost;
+  const base = Number.isFinite(baseCost) && baseCost > 0 ? baseCost : Math.min(...costs);
+  const basePrice = sellingPrice(base, factor);
+  if (!Number.isFinite(basePrice) || basePrice <= 0) throw new DropbazarPriceError("Could not work out a selling price for this product.");
   return {
-    baseCost,
+    baseCost: base,
     basePrice,
-    variants: new Map(input.variants.map((variant) => [variant.id, { cost: variant.price, price: sellingPrice(variant.price, factor), adjustment: sellingPrice(variant.price, factor) - basePrice }]))
+    variants: new Map(input.variants.map((variant) => {
+      const cost = variantCost(variant.price, input.cost);
+      const price = sellingPrice(cost, factor);
+      return [variant.id, { cost, price, adjustment: price - basePrice }];
+    }))
   };
 }
