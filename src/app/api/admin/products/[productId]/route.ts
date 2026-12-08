@@ -15,7 +15,6 @@ import { isAdminRole } from "@/lib/admin-roles";
 
 const updateSchema = z.object({
   approved: z.boolean().optional(),
-  featured: z.boolean().optional(),
   rejectionReason: z.string().trim().min(1).max(1000).optional()
 }).strict()
   .refine((value) => Object.keys(value).length > 0)
@@ -268,7 +267,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
     return saveProductEdits(request, productId, session.user.id);
   }
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Choose an approval or featured setting." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Choose an approval setting." }, { status: 400 });
   try {
     const result = await prisma.$transaction(async (transaction) => {
       const current = await transaction.product.findUnique({
@@ -290,11 +289,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
             adminModifiedAt: new Date(),
             adminModifiedById: session.user.id
           } : {}),
-          ...(parsed.data.featured !== undefined ? {
-            isFeatured: parsed.data.featured,
-            adminModifiedAt: new Date(),
-            adminModifiedById: session.user.id
-          } : {})
         },
         select: { id: true, isApproved: true, isFeatured: true, approvalStatus: true }
       });
@@ -313,7 +307,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
     });
     if (!result) return NextResponse.json({ error: "That product could not be found." }, { status: 404 });
     // Social Auto Post: approving (or featuring) a product may queue it for Facebook / Instagram / X.
-    if (result.approvalStatus === "APPROVED" && (parsed.data.approved === true || parsed.data.featured === true)) {
+    if (result.approvalStatus === "APPROVED" && parsed.data.approved === true) {
       const adminId = session.user.id;
       runAfterResponse(() => autoPostAfterApproval(prisma, [result.id], adminId));
     }

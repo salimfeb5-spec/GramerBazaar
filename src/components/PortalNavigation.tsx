@@ -31,6 +31,7 @@ const adminRoutes = [
   ["/admin/payments-health", "Payments health"],
   ["/admin/security-audit", "Security audit"],
   ["/account/security", "My security"],
+  ["/admin/catalog", "Products"],
   ["/admin/products", "Product approvals"],
   ["/admin/shipping-readiness", "Shipping readiness"],
   ["/admin/reviews", "Review approvals"],

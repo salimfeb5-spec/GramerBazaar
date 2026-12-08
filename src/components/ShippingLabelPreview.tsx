@@ -120,7 +120,7 @@ export function ShippingLabelPreview({ label }: { label: ShippingLabelData }) {
       </section>}
       <div className="shipping-label-divider" />
       <footer className="shipping-label-footer">
-        <Image src="/assets/logo/logo.png" alt={t("GramerBazaar")} width={88} height={88} priority />
+        <Image src="/assets/logo/logo-v2.png" alt={t("GramerBazaar")} width={88} height={88} priority />
         <strong>{t("GramerBazaar.com")}</strong>
       </footer>
     </article>

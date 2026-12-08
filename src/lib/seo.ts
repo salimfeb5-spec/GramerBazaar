@@ -4,8 +4,8 @@ import { MARKET_OG_LOCALE } from "@/lib/market";
 export const siteName = "GramerBazaar";
 export const homeTitle = "GramerBazaar | Online Marketplace in Bangladesh — Shop Local Sellers";
 export const homeDescription = "Shop clothing, groceries, handmade crafts, electronics and more from trusted sellers across Bangladesh. Cash on delivery nationwide. Buy and sell easily on GramerBazaar.";
-export const defaultOgImage = "/og-image.jpg";
-export const organizationLogo = "/icon-512.png";
+export const defaultOgImage = "/og-image-v2.jpg";
+export const organizationLogo = "/icon-512.png?v=2";
 const productionSiteUrl = "https://gramerbazaar.com";
 
 export function siteUrl() {

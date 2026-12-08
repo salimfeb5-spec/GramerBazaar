@@ -3,8 +3,9 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, CheckCircle2, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Info, Loader2, PlugZap, RefreshCw, Search, XCircle } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Loader2, PlugZap, RefreshCw, Search } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
+import { Alert } from "@/components/AdminAlert";
 
 async function request<T>(url: string, body?: unknown): Promise<T> {
   const response = await fetch(url, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -19,10 +20,7 @@ const errorText = (error: unknown, fallback: string) => error instanceof Error ?
 type Tone = "ok" | "bad" | "warn" | "info";
 type Message = { tone: Tone; text: ReactNode } | null;
 
-export function Alert({ tone, children }: { tone: Tone; children: ReactNode }) {
-  const Icon = tone === "ok" ? CheckCircle2 : tone === "bad" ? XCircle : tone === "warn" ? AlertTriangle : Info;
-  return <div className={`dbz-alert ${tone}`} role={tone === "bad" ? "alert" : "status"}><Icon size={18} aria-hidden /><div>{children}</div></div>;
-}
+export { Alert };
 
 const Spinner = () => <Loader2 size={16} className="dbz-spin" aria-hidden />;
 

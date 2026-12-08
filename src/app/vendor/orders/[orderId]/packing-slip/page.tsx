@@ -34,7 +34,7 @@ export default async function VendorPackingSlipPage({ params }: { params: Promis
   return <main className="subpage">
     <div className="packing-slip-screen">
       <header className="packing-slip-header">
-        <div className="packing-slip-brand"><Image src="/assets/logo/logo.png" alt={t("GramerBazaar")} width={48} height={48} /><div><strong>{t("GramerBazaar")}</strong><small>{t("Bangladesh's online village marketplace")}</small></div></div>
+        <div className="packing-slip-brand"><Image src="/assets/logo/logo-v2.png" alt={t("GramerBazaar")} width={48} height={48} /><div><strong>{t("GramerBazaar")}</strong><small>{t("Bangladesh's online village marketplace")}</small></div></div>
         <strong className="packing-slip-title">{t("PRINT ORDER SHEET")}</strong>
       </header>
       <div className="packing-slip-meta"><p><strong>{t("Order number")}</strong>{order.orderNumber}</p><p><strong>{t("Order date")}</strong>{t.date(order.createdAt, { timeZone: MARKET_TIMEZONE })}</p></div>

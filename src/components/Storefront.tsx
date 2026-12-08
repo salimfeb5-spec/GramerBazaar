@@ -69,7 +69,8 @@ export function Storefront({ rails: { featured: featuredProducts, bestSellers, n
         {!reviews.length ? <div className="empty-state">{t("Customer reviews will appear here as our community shares its finds.")}</div> :
           <div className="review-grid">{reviews.map((review) => <article className="review-card" key={review.id}>
             <div className="rating" aria-label={t("{rating} out of 5 stars", { rating: review.rating })}>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</div>
-            <h3>{review.title}</h3><p>{review.body}</p><small>{review.customer} · {review.product}</small>
+            <h3>{review.title}</h3><p>{review.body}</p>
+            <small className="review-card-meta"><strong>{review.customer}</strong>{" · "}<Link href={`/products/${review.productSlug}`}>{review.product}</Link>{review.store ? <>{" · "}{review.storeSlug ? <Link href={`/vendors/${review.storeSlug}`}>{review.store}</Link> : review.store}</> : null}</small>
           </article>)}</div>}
       </section>
     </>

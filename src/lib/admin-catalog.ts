@@ -1,0 +1,126 @@
+/**
+ * Admin → Products (catalog management): unpublish, soft delete (Trash), restore, permanent delete
+ * and price editing for every product, including CJ and DropBazar imports.
+ *
+ * Unpublish = status HIDDEN (admin moderation state: vendors cannot undo it).
+ * Delete    = Unpublish + deletedAt (shown in Trash). Restore brings back the status the product had.
+ * Permanent delete only from Trash, and never for products with order history.
+ */
+import { randomUUID } from "node:crypto";
+import type { Prisma, PrismaClient, ProductStatus } from "@prisma/client";
+import { isModeratedProductStatus } from "@/lib/product-status";
+
+export type CatalogAction = "unpublish" | "delete" | "restore" | "purge";
+
+/** Actions only the Master Admin may perform (see admin-roles.ts). Restore is owner-only for Trash items. */
+export const OWNER_ONLY_CATALOG_ACTIONS: readonly CatalogAction[] = ["delete", "purge"];
+export function catalogActionAllowed(action: CatalogAction, isOwner: boolean) {
+  return isOwner || !OWNER_ONLY_CATALOG_ACTIONS.includes(action);
+}
+
+/** Customer-facing price fields from the admin's selling / discount price. */
+export function priceFields(sellingPrice: number, discountPrice: number | null) {
+  if (!(sellingPrice > 0) || !Number.isFinite(sellingPrice)) throw new Error("Enter a selling price above 0.");
+  if (discountPrice !== null) {
+    if (!(discountPrice > 0) || !Number.isFinite(discountPrice)) throw new Error("The discount price must be above 0.");
+    if (discountPrice >= sellingPrice) throw new Error("The discount price must be lower than the selling price.");
+    return { price: round2(discountPrice), compareAt: round2(sellingPrice) };
+  }
+  return { price: round2(sellingPrice), compareAt: null };
+}
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
+
+/** Profit per unit and margin % on the price the customer pays. */
+export function profitOf(customerPrice: number, cost: number | null) {
+  if (cost === null || !Number.isFinite(cost)) return null;
+  const profit = round2(customerPrice - cost);
+  return { profit, margin: customerPrice > 0 ? Math.round((profit / customerPrice) * 1000) / 10 : 0 };
+}
+
+type Actor = { id: string; name: string; isOwner?: boolean };
+
+async function audit(tx: Prisma.TransactionClient, product: { id: string; name: string; vendorId: string | null; vendor: { name: string } | null }, action: string, fromStatus: ProductStatus, toStatus: ProductStatus, actor: Actor) {
+  await tx.productModerationAudit.create({
+    data: { id: randomUUID(), productId: product.id, productName: product.name, vendorId: product.vendorId, vendorName: product.vendor?.name ?? null, action, fromStatus, toStatus, adminId: actor.id, adminName: actor.name }
+  });
+}
+
+export async function applyCatalogAction(db: PrismaClient, action: CatalogAction, productIds: string[], actor: Actor) {
+  const products = await db.product.findMany({
+    where: { id: { in: productIds } },
+    select: { id: true, name: true, status: true, isApproved: true, deletedAt: true, hiddenFromStatus: true, vendorId: true, vendor: { select: { name: true } } }
+  });
+  let changed = 0;
+  const skipped: Array<{ id: string; name: string; reason: string }> = [];
+  if (!catalogActionAllowed(action, Boolean(actor.isOwner))) throw new CatalogPermissionError();
+  for (const product of products) {
+    // Restore from Trash: Master Admin only. Sub-Admins may only republish unpublished (not deleted) products.
+    if (action === "restore" && product.deletedAt && !actor.isOwner) {
+      skipped.push({ id: product.id, name: product.name, reason: "Only the Master Admin can restore products from Trash." });
+      continue;
+    }
+    if (action === "purge") {
+      if (!product.deletedAt) { skipped.push({ id: product.id, name: product.name, reason: "Move it to Trash first." }); continue; }
+      const orders = await db.orderItem.count({ where: { productId: product.id } });
+      if (orders) { skipped.push({ id: product.id, name: product.name, reason: "It has order history, so it stays in Trash (hidden from customers)." }); continue; }
+      try {
+        await db.$transaction(async (tx) => {
+          await audit(tx, product, "PURGE", product.status, product.status, actor);
+          await tx.product.delete({ where: { id: product.id } });
+        });
+        changed += 1;
+      } catch {
+        skipped.push({ id: product.id, name: product.name, reason: "Linked records prevent permanent deletion; it stays in Trash." });
+      }
+      continue;
+    }
+    await db.$transaction(async (tx) => {
+      const moderated = isModeratedProductStatus(product.status);
+      if (action === "unpublish") {
+        if (product.status === "HIDDEN") return;
+        await tx.product.update({ where: { id: product.id }, data: { status: "HIDDEN", isActive: false, hiddenAt: new Date(), hiddenBy: actor.id, hiddenReason: "Unpublished by admin", hiddenFromStatus: moderated ? product.hiddenFromStatus : product.status, adminModifiedAt: new Date(), adminModifiedById: actor.id } });
+        await audit(tx, product, "UNPUBLISH", product.status, "HIDDEN", actor);
+      } else if (action === "delete") {
+        if (product.deletedAt) return;
+        await tx.product.update({ where: { id: product.id }, data: { deletedAt: new Date(), deletedById: actor.id, status: "HIDDEN", isActive: false, isFeatured: false, hiddenAt: new Date(), hiddenBy: actor.id, hiddenReason: "Deleted by admin", hiddenFromStatus: moderated ? product.hiddenFromStatus : product.status, adminModifiedAt: new Date(), adminModifiedById: actor.id } });
+        await audit(tx, product, "DELETE", product.status, "HIDDEN", actor);
+      } else {
+        if (!product.deletedAt && !moderated) return;
+        const back: ProductStatus = product.hiddenFromStatus && !isModeratedProductStatus(product.hiddenFromStatus) ? product.hiddenFromStatus : "ACTIVE";
+        await tx.product.update({ where: { id: product.id }, data: { deletedAt: null, deletedById: null, status: back, isActive: product.isApproved && back !== "DRAFT", hiddenAt: null, hiddenBy: null, hiddenReason: null, hiddenFromStatus: null, adminModifiedAt: new Date(), adminModifiedById: actor.id } });
+        await audit(tx, product, "RESTORE", product.status, back, actor);
+      }
+      changed += 1;
+    });
+  }
+  return { changed, skipped, missing: productIds.length - products.length };
+}
+
+export class CatalogPermissionError extends Error {
+  constructor() { super("Only the Master Admin can delete products, restore them from Trash or delete them permanently."); }
+}
+
+/** Admin price edit. Supplier-linked prices are locked so the supplier sync no longer overwrites them. */
+export async function updateCatalogProduct(db: PrismaClient, productId: string, input: { name?: string; stock?: number | null; sellingPrice: number; discountPrice: number | null }, actor: Actor) {
+  const fields = priceFields(input.sellingPrice, input.discountPrice);
+  const product = await db.product.findUnique({ where: { id: productId }, select: { id: true, productVariants: { select: { id: true } }, dropbazarLink: { select: { id: true } }, cjLink: { select: { id: true } } } });
+  if (!product) throw new Error("That product could not be found.");
+  await db.$transaction(async (tx) => {
+    await tx.product.update({
+      where: { id: productId },
+      data: {
+        ...fields,
+        // Supplier imports keep vendorPrice = price (no marketplace fee on them), as at import time.
+        ...(product.dropbazarLink || product.cjLink ? { vendorPrice: fields.price } : {}),
+        ...(input.name ? { name: input.name } : {}),
+        ...(input.stock !== undefined && input.stock !== null && !product.productVariants.length ? { stock: input.stock } : {}),
+        adminModifiedAt: new Date(),
+        adminModifiedById: actor.id
+      }
+    });
+    if (product.dropbazarLink) await tx.dropbazarProductLink.update({ where: { id: product.dropbazarLink.id }, data: { priceLocked: true } });
+    if (product.cjLink) await tx.cjProductLink.update({ where: { id: product.cjLink.id }, data: { priceLocked: true } });
+  });
+  return fields;
+}

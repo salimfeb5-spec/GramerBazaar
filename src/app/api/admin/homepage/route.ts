@@ -6,7 +6,6 @@ import { prisma } from "@/lib/prisma";
 import { isAdminRole } from "@/lib/admin-roles";
 
 const updateSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("product"), id: z.string().min(1), featured: z.boolean() }),
   z.object({ type: z.literal("vendor"), id: z.string().min(1), featured: z.boolean() }),
   z.object({ type: z.literal("category"), id: z.string().min(1), featured: z.boolean() })
 ]);
@@ -19,9 +18,8 @@ export async function PATCH(request: Request) {
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Provide a valid homepage feature setting." }, { status: 400 });
   try {
-    if (parsed.data.type === "product") {
-      await prisma.product.update({ where: { id: parsed.data.id }, data: { isFeatured: parsed.data.featured } });
-    } else if (parsed.data.type === "vendor") {
+    // Featured products use the 8 homepage slots (PUT /api/admin/homepage/featured).
+    if (parsed.data.type === "vendor") {
       await prisma.vendor.update({ where: { id: parsed.data.id }, data: { isFeatured: parsed.data.featured } });
     } else {
       await prisma.category.update({ where: { id: parsed.data.id }, data: { isFeatured: parsed.data.featured } });

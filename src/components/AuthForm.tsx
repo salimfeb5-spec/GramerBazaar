@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useState, useSyncExternalStore } from "react";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
@@ -167,6 +168,7 @@ export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER", soc
 
   return <main className="subpage" style={{ paddingTop: 32 }}>
     <div className="form-card">
+      <Image className="auth-logo" src="/assets/logo/gramerbazaar-logo-v2.png" alt="GramerBazaar — বাংলাদেশের বিশ্বস্ত অনলাইন বাজার" width={900} height={467} sizes="200px" priority />
       <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Your GramerBazaar account")}</span>
       <h1>{isRegister && accountType === "AFFILIATE" ? t("Create an affiliate account") : isRegister ? t("Join the GramerBazaar") : t("Welcome back")}</h1>
       <p className="subpage-lead">{isRegister && accountType === "AFFILIATE" ? t("Create affiliate links and track qualifying referrals. Approved earnings are paid through Stripe after you connect a payout account.") : isRegister ? t("Save your finds and keep track of every order.") : t("Sign in to your account.")}</p>

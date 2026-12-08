@@ -5,6 +5,7 @@ import { defaultHeroSlides } from "@/lib/default-hero-slides";
 import { variantAttributes } from "@/lib/product-variants";
 import { productDescriptionText } from "@/lib/rich-text";
 import { promoBadgeLabel } from "@/lib/promo-badge";
+import { getFeaturedSlots } from "@/lib/home-settings";
 
 /**
  * Homepage product rails, each at most 8 products, picked on the server so the page ships only the
@@ -15,8 +16,11 @@ export type HomepageRails = { featured: Product[]; bestSellers: Product[]; newAr
 const RAIL_SIZE = 8;
 const bangladeshiPattern = /bangladesh|rajshahi|dhaka|sylhet|panjabi|jamdani|nakshi|tangail|hilsa|jute|desi/i;
 
-export function homepageRails(products: Product[]): HomepageRails {
-  const featured = products.filter((product) => product.badge === "Featured").slice(0, RAIL_SIZE);
+export function homepageRails(products: Product[], featuredSlots: Array<string | null> = []): HomepageRails {
+  // Admin → Homepage management → 8 Featured slots, in slot order (live products only).
+  const byId = new Map(products.map((product) => [product.id, product]));
+  const slotted = [...new Set(featuredSlots.filter((id): id is string => Boolean(id)))].map((id) => byId.get(id)).filter((product): product is Product => Boolean(product) && product!.status !== "SOLD");
+  const featured = slotted.length ? slotted.slice(0, RAIL_SIZE) : products.filter((product) => product.badge === "Featured").slice(0, RAIL_SIZE);
   return {
     featured: featured.length ? featured : products.slice(0, 4),
     bestSellers: products.filter((product) => (product.sold ?? 0) > 0).sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0)).slice(0, RAIL_SIZE),
@@ -30,7 +34,7 @@ export type HomepageData = {
   rails: HomepageRails;
   categories: { name: string; slug: string; icon: string; count: string }[];
   vendors: { name: string; slug: string; logo?: string; description: string; productCount: number; rating: number; reviewCount: number; yearsActive: number }[];
-  reviews: { id: string; rating: number; title: string; body: string; customer: string; product: string }[];
+  reviews: { id: string; rating: number; title: string; body: string; customer: string; product: string; productSlug: string; store: string | null; storeSlug: string | null }[];
   heroSlides: HeroSlideData[];
 };
 
@@ -124,10 +128,10 @@ export async function getCatalogProducts(): Promise<Product[]> {
 }
 
 export async function getHomepageData(): Promise<HomepageData> {
-  const products = await getCatalogProducts();
+  const [products, featuredSlots] = await Promise.all([getCatalogProducts(), getFeaturedSlots()]);
   if (!process.env.DATABASE_URL) {
     return {
-      rails: homepageRails(products),
+      rails: homepageRails(products, featuredSlots),
       categories: demoCategories,
       vendors: [],
       reviews: [],
@@ -148,10 +152,11 @@ export async function getHomepageData(): Promise<HomepageData> {
       orderBy: [{ isFeatured: "desc" }, { name: "asc" }],
       take: 6
     }),
+    // Real, approved customer reviews only: best ratings first (5★), newest first.
     prisma.review.findMany({
-      where: { status: "APPROVED" },
-      include: { user: { select: { name: true } }, product: { select: { name: true } } },
-      orderBy: { createdAt: "desc" },
+      where: { status: "APPROVED", body: { not: null }, product: { isApproved: true, deletedAt: null } },
+      include: { user: { select: { name: true } }, product: { select: { name: true, slug: true, vendor: { select: { name: true, slug: true } } } } },
+      orderBy: [{ rating: "desc" }, { createdAt: "desc" }],
       take: 3
     }),
     prisma.heroSlide.findMany({
@@ -164,7 +169,7 @@ export async function getHomepageData(): Promise<HomepageData> {
   const iconBySlug = new Map(demoCategories.map((category) => [category.slug, category.icon]));
 
   return {
-    rails: homepageRails(products),
+    rails: homepageRails(products, featuredSlots),
     categories: categoryRecords.map((category) => ({
       name: category.name,
       slug: category.slug,
@@ -189,7 +194,10 @@ export async function getHomepageData(): Promise<HomepageData> {
       title: review.title ?? "A lovely find",
       body: review.body ?? "",
       customer: review.user.name ?? "Customer",
-      product: review.product.name
+      product: review.product.name,
+      productSlug: review.product.slug,
+      store: review.product.vendor?.name ?? null,
+      storeSlug: review.product.vendor?.slug ?? null
     })),
     heroSlides: heroSlideRecords.length
       ? heroSlideRecords.map((slide) => ({ ...slide, image: heroSlideImageUrl(slide.id, slide.image) }))

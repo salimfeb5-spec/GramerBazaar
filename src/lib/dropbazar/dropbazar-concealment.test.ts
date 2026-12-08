@@ -13,7 +13,7 @@ const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 const ALLOWED = [
   /^src\/lib\/dropbazar\//, /^src\/app\/admin\//, /^src\/app\/api\/admin\/dropbazar\//, /^src\/app\/api\/dropbazar\//, /^src\/app\/api\/cron\/dropbazar-sync\//,
-  /^src\/components\/DropbazarAdmin\.tsx$/,
+  /^src\/components\/DropbazarAdmin\.tsx$/, /^src\/lib\/admin-catalog\.ts$/,
   // Non-throwing order hooks only.
   /^src\/app\/api\/checkout\/route\.ts$/, /^src\/lib\/checkout-shipping\.ts$/, /^src\/app\/api\/stripe\/webhook\/route\.ts$/, /^src\/lib\/order-payment-completion\.ts$/
 ];

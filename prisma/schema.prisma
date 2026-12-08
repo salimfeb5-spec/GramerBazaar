@@ -871,6 +871,9 @@ model Product {
   hiddenBy              String?
   hiddenReason          String?
   hiddenFromStatus      ProductStatus?
+  /// Admin "Delete" (soft delete): product is in the admin Trash, hidden everywhere, restorable.
+  deletedAt             DateTime?
+  deletedById           String?
   weightUnit            String?               @default("g")
   lengthUnit            String?               @default("cm")
   widthUnit             String?               @default("cm")
@@ -904,6 +907,7 @@ model Product {
   @@index([status, isApproved, isActive])
   @@index([vendorId])
   @@index([adminModifiedById])
+  @@index([deletedAt])
 }
 
 model ProductSkuSequence {

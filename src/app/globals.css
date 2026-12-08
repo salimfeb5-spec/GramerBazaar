@@ -1723,3 +1723,40 @@ html[lang^="bn"] .button-primary, html[lang^="bn"] .button-outline, html[lang^="
   .cart-delivery { flex-basis: 100%; order: 3; }
 }
 [data-theme="dark"] .brand-logo-full { background: #ffffff; border-radius: 8px; padding: 2px 4px; }
+
+/* Login / Register: how shopping & delivery works + admin-managed video */
+.auth-extras { max-width: 1184px; margin: -40px auto 0; padding: 0 28px 80px; display: grid; gap: 40px; }
+.how-it-works-head { text-align: center; margin-bottom: 22px; }
+.how-it-works-head h2 { font: 600 clamp(22px, 3vw, 30px) var(--stack-heading); margin: 6px 0 0; color: var(--ink); }
+.how-it-works-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(6, minmax(0, 1fr)); counter-reset: step; }
+.how-it-works-step { position: relative; background: #fff; border: 1px solid #e2ebe5; border-radius: 16px; padding: 22px 14px 18px; text-align: center; box-shadow: 0 4px 16px rgba(22, 101, 52, .06); transition: transform .15s ease, box-shadow .15s ease; }
+.how-it-works-step:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(22, 101, 52, .12); }
+.how-it-works-step:not(:last-child)::after { content: ""; position: absolute; top: 46px; right: -12px; width: 10px; height: 2px; background: #16a34a; opacity: .5; }
+.how-it-works-icon { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #16a34a, #166534); box-shadow: 0 6px 14px rgba(22, 163, 74, .3); }
+.how-it-works-number { position: absolute; top: 10px; left: 12px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #b91c1c; background: #fee2e2; }
+.how-it-works-step h3 { font-size: 14px; font-weight: 700; margin: 0 0 6px; line-height: 1.35; color: var(--ink); }
+.how-it-works-step p { font-size: 12.5px; line-height: 1.55; margin: 0; color: var(--muted); }
+.auth-video { max-width: 860px; width: 100%; margin: 0 auto; text-align: center; }
+.auth-video h2 { font: 600 clamp(20px, 2.6vw, 26px) var(--stack-heading); margin: 0 0 14px; color: var(--ink); }
+.auth-video-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #0b1410; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); }
+.auth-video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+@media (max-width: 1100px) { .how-it-works-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } .how-it-works-step:nth-child(3n)::after { display: none; } }
+@media (max-width: 640px) {
+  .auth-extras { margin-top: -50px; padding: 0 16px 60px; gap: 30px; }
+  .how-it-works-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .how-it-works-step { padding: 18px 10px 14px; }
+  .how-it-works-step::after { display: none; }
+}
+[data-theme="dark"] .how-it-works-step { background: #15212d; border-color: #263646; }
+.review-card-meta { display: block; line-height: 1.6; }
+.review-card-meta a { color: var(--primary-dark); text-decoration: none; }
+.review-card-meta a:hover { text-decoration: underline; }
+.auth-logo { display: block; width: 190px; height: auto; margin: 0 auto 14px; }
+@media (max-width: 640px) { .auth-logo { width: 150px; } }
+[data-theme="dark"] .auth-logo { background: #fff; border-radius: 10px; padding: 4px 8px; }
+.yt-facade { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer; background: #0b1410; }
+.yt-facade img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .92; transition: opacity .2s ease; }
+.yt-facade:hover img, .yt-facade:focus-visible img { opacity: 1; }
+.yt-facade-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .35)); transition: transform .15s ease; }
+.yt-facade:hover .yt-facade-play { transform: translate(-50%, -50%) scale(1.08); }
+.yt-facade:focus-visible { outline: 3px solid #16a34a; outline-offset: 3px; }

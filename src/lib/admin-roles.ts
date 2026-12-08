@@ -7,6 +7,8 @@
 //   - Payment Settings: marketplace commission rate, payments health / provider configuration
 //   - Admin account management: Sub-Admin Management, changing any admin account, granting admin access
 //   - System ownership: first-admin setup (/admin/setup) and the Master Admin account itself
+//   - Product removal: Delete (move to Trash), Bulk Delete, Restore from Trash, Delete Permanently.
+//     Sub-Admins can add, edit, import and unpublish products (and republish an unpublished one).
 export const ADMIN_ROLES = ["ADMIN", "SUB_ADMIN"] as const;
 export const MAX_SUB_ADMINS = 15;
 

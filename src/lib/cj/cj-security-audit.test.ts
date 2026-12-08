@@ -46,7 +46,7 @@ test("concealment: only admin, machine and payment-hook files import the CJ modu
 });
 
 test("concealment: no customer-facing code reads CJ tables or relations", () => {
-  const adminOnly = [/^src\/lib\/cj\//, /^src\/app\/admin\//, /^src\/app\/api\/admin\//, /^src\/app\/api\/cj\//, /^src\/app\/api\/cron\/cj-sync\//, /^src\/components\/Cj/];
+  const adminOnly = [/^src\/lib\/cj\//, /^src\/lib\/admin-catalog\.ts$/, /^src\/app\/admin\//, /^src\/app\/api\/admin\//, /^src\/app\/api\/cj\//, /^src\/app\/api\/cron\/cj-sync\//, /^src\/components\/Cj/];
   const offenders = files.filter((file) => !adminOnly.some((pattern) => pattern.test(file)) && /\bcj(Link|Order|VariantLink|ProductLink|Job|Log|Connection|WebhookEvent)\b/.test(read(file)));
   assert.deepEqual(offenders, []);
 });

@@ -3,21 +3,20 @@ import { PortalNavigation } from "@/components/PortalNavigation";
 import { requireAdmin } from "@/lib/portal-access";
 import { prisma } from "@/lib/prisma";
 import { AdminHeroSlides } from "@/components/AdminHeroSlides";
+import { FeaturedSlots, HomeVideoSettings, type SlotProduct } from "@/components/AdminHomeSettings";
 import { heroSlideImageUrl } from "@/lib/media-urls";
 import { ensureDefaultHeroSlides } from "@/lib/hero-slides-admin";
+import { getFeaturedSlots, getHomeVideo } from "@/lib/home-settings";
 import { getT } from "@/lib/i18n/server";
+import "../dropbazar/dropbazar.css";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminHomepagePage() {
   const t = await getT();
   await requireAdmin();
   await ensureDefaultHeroSlides();
-  const [products, vendors, categories, slides] = await Promise.all([
-    prisma.product.findMany({
-      where: { isApproved: true, isActive: true, status: "ACTIVE", stock: { gt: 0 } },
-      select: { id: true, name: true, isFeatured: true },
-      orderBy: { updatedAt: "desc" },
-      take: 100
-    }),
+  const [vendors, categories, slides, video, slotIds] = await Promise.all([
     prisma.vendor.findMany({
       where: { isApproved: true },
       select: { id: true, name: true, isFeatured: true },
@@ -31,21 +30,40 @@ export default async function AdminHomepagePage() {
     prisma.heroSlide.findMany({
       select: { id: true, title: true, subtitle: true, buttonText: true, buttonLink: true, image: true, sortOrder: true, isActive: true },
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }]
-    })
+    }),
+    getHomeVideo(),
+    getFeaturedSlots()
   ]);
+  const slotProducts = await prisma.product.findMany({
+    where: { id: { in: slotIds.filter((id): id is string => Boolean(id)) } },
+    select: { id: true, name: true, price: true, image: true, vendor: { select: { name: true } } }
+  });
+  const byId = new Map(slotProducts.map((product) => [product.id, product]));
+  const slots: Array<SlotProduct | null> = slotIds.map((id) => {
+    const product = id ? byId.get(id) : null;
+    return product ? { id: product.id, name: product.name, price: Number(product.price), image: product.image, store: product.vendor?.name ?? null } : null;
+  });
+
   return <main className="subpage">
     <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Marketplace operations")}</span>
     <h1>{t("Homepage management")}</h1>
     <PortalNavigation type="admin" />
+    <div className="dbz" style={{ marginTop: 24 }}>
+      <section className="dbz-card" id="home-settings" aria-labelledby="home-settings-title">
+        <div className="dbz-card-head"><div><h2 id="home-settings-title">{t("Home Page Settings")}</h2><p>{t("Video shown below the login / register area. Changes are live as soon as you save.")}</p></div></div>
+        <HomeVideoSettings initialUrl={video.url} initialEnabled={video.enabled} />
+      </section>
+
+      <section className="dbz-card" id="featured-products" aria-labelledby="featured-title">
+        <div className="dbz-card-head"><div><h2 id="featured-title">{t("Featured products")}</h2><p>{t("The homepage Featured grid shows these 8 slots in order. Search for a live product, choose it and press Save.")}</p></div></div>
+        <FeaturedSlots slots={slots} />
+      </section>
+    </div>
+
     <h2 id="hero-slides" style={{ marginTop: 28 }}>{t("Homepage hero slider")}</h2>
     <p className="subpage-lead">{t("Manage slide content, images, visibility, and display order. The storefront advances every five seconds.")}</p>
     <AdminHeroSlides slides={slides.map((slide) => ({ ...slide, image: heroSlideImageUrl(slide.id, slide.image) }))} />
-    <p className="subpage-lead">{t("Choose which approved catalog items, vendors, and categories appear in the storefront discovery sections.")}</p>
-    <h2 style={{ marginTop: 28 }}>{t("Featured products")}</h2>
-    <div className="portal-grid">{products.map((product) => <article className="portal-card" key={product.id}>
-      <h2>{product.name}</h2><p>{product.isFeatured ? t("Featured") : t("Not featured")}</p>
-      <AdminAction endpoint="/api/admin/homepage" label={product.isFeatured ? t("Remove feature") : t("Feature product")} update={{ type: "product", id: product.id, featured: !product.isFeatured }} />
-    </article>)}</div>
+    <p className="subpage-lead">{t("Choose which approved vendors and categories appear in the storefront discovery sections.")}</p>
     <h2 style={{ marginTop: 28 }}>{t("Featured vendors")}</h2>
     <div className="portal-grid">{vendors.map((vendor) => <article className="portal-card" key={vendor.id}>
       <h2>{vendor.name}</h2><p>{vendor.isFeatured ? t("Featured") : t("Not featured")}</p>

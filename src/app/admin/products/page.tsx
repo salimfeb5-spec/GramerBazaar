@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { AdminAction } from "@/components/AdminAction";
 import { AdminProductReview } from "@/components/AdminProductReview";
 import { AdminProductEditForm, type AdminEditableProduct } from "@/components/AdminProductEditForm";
 import { variantAttributes } from "@/lib/product-variants";
@@ -158,7 +157,6 @@ export default async function AdminProductsPage() {
           {product.rejectionReason && <p>{t("Reason:")}{" "}{product.rejectionReason}</p>}
         </div>
         <AdminProductReview productId={product.id} approvalStatus={product.approvalStatus} />
-        {product.approvalStatus === "APPROVED" && <AdminAction endpoint={`/api/admin/products/${product.id}`} label={product.isFeatured ? t("Remove from featured") : t("Feature product")} update={{ featured: !product.isFeatured }} />}
       </article>)}</div>}
   </main>;
 }

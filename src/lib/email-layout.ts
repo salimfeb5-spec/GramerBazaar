@@ -4,7 +4,7 @@ import { getAuthSecret } from "@/lib/auth-secret";
 /** Shared HTML for marketing-style emails (vendor engagement, review requests). Inline styles only. */
 
 /** Absolute URL of the GramerBazaar logo for emails (email clients need a public https URL). */
-export const EMAIL_LOGO_URL = "https://gramerbazaar.com/assets/logo/gramerbazaar-logo-email.png";
+export const EMAIL_LOGO_URL = "https://gramerbazaar.com/assets/logo/gramerbazaar-logo-email-v2.png";
 
 export const escapeEmailHtml = (value: string) => value.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 

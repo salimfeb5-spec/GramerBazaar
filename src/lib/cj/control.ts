@@ -45,7 +45,8 @@ export async function setCjEmergencyStop(db: Db, input: { stop: boolean; reason?
       productsChanged = links.length;
     }
     if (!input.stop) {
-      const links = await tx.cjProductLink.findMany({ where: { salesPaused: true }, select: { id: true, productId: true } });
+      // Admin-deleted products (Trash) stay hidden when CJ sales resume.
+      const links = await tx.cjProductLink.findMany({ where: { salesPaused: true, product: { deletedAt: null } }, select: { id: true, productId: true } });
       if (links.length) {
         await tx.product.updateMany({ where: { id: { in: links.map((link) => link.productId) } }, data: { isActive: true } });
         await tx.cjProductLink.updateMany({ where: { id: { in: links.map((link) => link.id) } }, data: { salesPaused: false } });
