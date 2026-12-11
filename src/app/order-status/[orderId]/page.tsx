@@ -50,7 +50,7 @@ export default async function GuestOrderStatusPage({ params, searchParams }: {
     <section className="portal-card" style={{ marginTop: 14 }}>
       <h2>{t("Items")}</h2>
       {order.items.map((item) => <p key={item.id}>{t.num(item.quantity)} × {item.productName} — {t.money(Number(item.unitPrice) * item.quantity)}</p>)}
-      <p>{t("Products")}{" "}{t.money(Number(order.subtotal))}{" "}{t("· Shipping")}{" "}{t.money(Number(order.shipping))}{" "}{t("· Tax")}{" "}{t.money(Number(order.tax))}</p>
+      <p>{t("Products")}{" "}{t.money(Number(order.subtotal))}{" "}{t("· Shipping")}{" "}{t.money(Number(order.shipping))}{" "}{t("· Tax")}{" "}{t.money(Number(order.tax))}{Number(order.discount) > 0 ? <>{" "}{t("· Discount")}{" "}−{t.money(Number(order.discount))}{order.couponCode ? ` (${order.couponCode})` : ""}</> : null}</p>
       <p><strong>{t("Total")}{" "}{t.money(Number(order.total))}</strong></p>
     </section>
     <section className="portal-card" style={{ marginTop: 14 }}>

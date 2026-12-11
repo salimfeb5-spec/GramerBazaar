@@ -76,7 +76,7 @@ export function AdminProductEditForm({ product, categories }: { product: AdminEd
       <label>{t("Category")}<select name="categoryId" defaultValue={product.categoryId} required>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
       <RichTextEditor name="description" label={t("Description")} required className="admin-edit-full" initialHtml={product.description} maxTextLength={10000} />
       <label>{t("Price")}<input name="price" type="number" min="0.01" step="0.01" required defaultValue={product.price} /></label>
-      <label>{t("Compare price")}<input name="compareAt" type="number" min="0.01" step="0.01" defaultValue={product.compareAt} /></label>
+      <label>{t("Original Price (Compare Price)")}<input name="compareAt" type="number" min="0.01" step="0.01" defaultValue={product.compareAt} /></label>
       <label>{t("Vendor SKU")}<input name="sku" maxLength={80} defaultValue={product.sku} /></label>
       <label>{t("Brand")}<input name="brand" maxLength={100} defaultValue={product.brand} /></label>
       <label>{t("Package weight (g)")}<input name="shippingWeight" type="number" min="0.001" step="0.001" defaultValue={product.shippingWeight} /></label>

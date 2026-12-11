@@ -16,26 +16,29 @@ test("youtube: every common URL form gives the video id; other links are refused
   assert.equal(youtubeEmbedUrl(id), `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1`);
 });
 
-test("featured slots: always exactly 8, blanks become null", () => {
-  assert.deepEqual(normaliseSlots(["a", "", null, "b"]), ["a", null, null, "b", null, null, null, null]);
-  assert.equal(normaliseSlots("junk").length, 8);
-  assert.equal(normaliseSlots(Array(12).fill("x")).length, 8);
+test("featured slots: always exactly 15, blanks become null", () => {
+  assert.deepEqual(normaliseSlots(["a", "", null, "b"]), ["a", null, null, "b", ...Array(11).fill(null)]);
+  assert.equal(normaliseSlots("junk").length, 15);
+  assert.equal(normaliseSlots(Array(20).fill("x")).length, 15);
 });
 
-test("homepage featured grid follows the slot order and skips products that are not live", () => {
+test("homepage featured grid: slots in order first, then featured, then newest; 15 cards, never SOLD", () => {
   const product = (id: string, extra: Record<string, unknown> = {}) => ({ id, name: id, description: "", price: 1, rating: 0, reviewCount: 0, ...extra }) as never;
-  const products = [product("a"), product("b"), product("c", { badge: "Featured" }), product("d")];
-  assert.deepEqual(homepageRails(products, ["d", null, "x-gone", "b"]).featured.map((item: { id: string }) => item.id), ["d", "b"]);
-  assert.deepEqual(homepageRails(products, []).featured.map((item: { id: string }) => item.id), ["c"]);
+  const products = [product("a", { createdAt: "2026-01-01" }), product("b", { createdAt: "2026-01-02" }), product("c", { badge: "Featured", createdAt: "2026-01-03" }), product("d", { createdAt: "2026-01-04" }), product("s", { status: "SOLD", createdAt: "2026-02-01" })];
+  assert.deepEqual(homepageRails(products, ["d", null, "x-gone", "b"]).featured.map((item: { id: string }) => item.id), ["d", "b", "c", "a"]);
+  assert.deepEqual(homepageRails(products, []).featured.map((item: { id: string }) => item.id), ["c", "d", "b", "a"]);
+  const many = Array.from({ length: 30 }, (_, index) => product(`p${index}`, { createdAt: `2026-01-${String(index + 1).padStart(2, "0")}` }));
+  assert.equal(homepageRails(many, []).featured.length, 15);
 });
 
-test("price editing: discount price is what customers pay; profit uses it", () => {
+test("pricing: Original Price above Selling Price shows a discount; customers pay the selling price", () => {
   assert.deepEqual(priceFields(600, null), { price: 600, compareAt: null });
-  assert.deepEqual(priceFields(800, 650), { price: 650, compareAt: 800 });
-  assert.throws(() => priceFields(600, 600));
+  assert.deepEqual(priceFields(1200, 1500), { price: 1200, compareAt: 1500 });
+  assert.deepEqual(priceFields(600, 600), { price: 600, compareAt: null });
+  assert.throws(() => priceFields(800, 650));
   assert.throws(() => priceFields(0, null));
   assert.deepEqual(profitOf(600, 400), { profit: 200, margin: 33.3 });
   assert.equal(profitOf(600, null), null);
-  assert.deepEqual(profitPreview(600, null, 400), { customerPrice: 600, profit: 200, margin: 33.3 });
-  assert.equal(profitPreview(800, 350, 400).profit, -50);
+  assert.deepEqual(profitPreview(600, 400), { customerPrice: 600, profit: 200, margin: 33.3 });
+  assert.equal(profitPreview(350, 400).profit, -50);
 });

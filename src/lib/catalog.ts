@@ -9,6 +9,8 @@ export type Product = {
   description: string;
   category: string;
   price: number;
+  /** Original Price (Product.compareAt): shown struck through with a discount badge when higher than price. */
+  compareAt?: number | null;
   rating: number;
   reviewCount: number;
   image: string;

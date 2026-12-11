@@ -55,7 +55,7 @@ export default async function AdminHomepagePage() {
       </section>
 
       <section className="dbz-card" id="featured-products" aria-labelledby="featured-title">
-        <div className="dbz-card-head"><div><h2 id="featured-title">{t("Featured products")}</h2><p>{t("The homepage Featured grid shows these 8 slots in order. Search for a live product, choose it and press Save.")}</p></div></div>
+        <div className="dbz-card-head"><div><h2 id="featured-title">{t("Featured products")}</h2><p>{t("The homepage Featured grid shows 15 products: these 15 slots in order, then other featured and new products fill any empty places. Search for a live product, choose it and press Save.")}</p></div></div>
         <FeaturedSlots slots={slots} />
       </section>
     </div>

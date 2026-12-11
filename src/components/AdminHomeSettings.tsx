@@ -111,7 +111,7 @@ function FeaturedSlot({ index, initial }: { index: number; initial: SlotProduct 
   </article>;
 }
 
-/** Exactly 8 slots; each saves on its own and shows on the homepage Featured grid in slot order. */
+/** Exactly 15 slots; each saves on its own and shows on the homepage Featured grid in slot order. */
 export function FeaturedSlots({ slots }: { slots: Array<SlotProduct | null> }) {
   return <div className="featured-slots">{slots.map((product, index) => <FeaturedSlot key={index} index={index} initial={product} />)}</div>;
 }

@@ -5,7 +5,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/currency";
 import { PortalNavigation } from "@/components/PortalNavigation";
-import { isAdminRole } from "@/lib/admin-roles";
+import { isAdminRole, isOwnerRole } from "@/lib/admin-roles";
+import { adminNavFor } from "@/lib/admin-nav";
+import { AdminDashboardSections } from "@/components/AdminNavMenu";
 import { getT } from "@/lib/i18n/server";
 
 export default async function AdminPage() {
@@ -65,6 +67,8 @@ export default async function AdminPage() {
     <h1>{t("Admin overview")}</h1>
     <PortalNavigation type="admin" />
     <p className="subpage-lead">{t("Review seller applications and monitor the Bazaar.")}</p>
+    <AdminDashboardSections groups={adminNavFor(isOwnerRole(session.user.role))} />
+    <h2 className="admin-stats-title">{t("Marketplace at a glance")}</h2>
     <div className="portal-grid">
       {[["Customers", customers], ["Sellers", vendors], ["Products", products], ["Orders", orders]].map(([label, count]) => <div className="portal-card" key={label}><p>{label}</p><strong style={{ fontSize: 24 }}>{count}</strong></div>)}
     </div>

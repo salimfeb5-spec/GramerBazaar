@@ -14,15 +14,23 @@ import { getFeaturedSlots } from "@/lib/home-settings";
 export type HomepageRails = { featured: Product[]; bestSellers: Product[]; newArrivals: Product[]; bangladeshi: Product[]; recommended: Product[] };
 
 const RAIL_SIZE = 8;
+/** Homepage Featured products: 15 cards on desktop (3 rows of 5). */
+export const FEATURED_RAIL_SIZE = 15;
 const bangladeshiPattern = /bangladesh|rajshahi|dhaka|sylhet|panjabi|jamdani|nakshi|tangail|hilsa|jute|desi/i;
 
 export function homepageRails(products: Product[], featuredSlots: Array<string | null> = []): HomepageRails {
-  // Admin → Homepage management → 8 Featured slots, in slot order (live products only).
+  // Admin → Homepage management → 15 Featured slots in slot order (live products only), then other
+  // Featured-badged products, then the newest live products, up to 15 cards.
   const byId = new Map(products.map((product) => [product.id, product]));
   const slotted = [...new Set(featuredSlots.filter((id): id is string => Boolean(id)))].map((id) => byId.get(id)).filter((product): product is Product => Boolean(product) && product!.status !== "SOLD");
-  const featured = slotted.length ? slotted.slice(0, RAIL_SIZE) : products.filter((product) => product.badge === "Featured").slice(0, RAIL_SIZE);
+  const featured: Product[] = [];
+  const seen = new Set<string>();
+  const add = (list: Product[]) => { for (const product of list) { if (featured.length >= FEATURED_RAIL_SIZE) return; if (!seen.has(product.id) && product.status !== "SOLD") { seen.add(product.id); featured.push(product); } } };
+  add(slotted);
+  add(products.filter((product) => product.badge === "Featured"));
+  add([...products].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")));
   return {
-    featured: featured.length ? featured : products.slice(0, 4),
+    featured,
     bestSellers: products.filter((product) => (product.sold ?? 0) > 0).sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0)).slice(0, RAIL_SIZE),
     newArrivals: products.filter((product) => product.createdAt).sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")).slice(0, RAIL_SIZE),
     bangladeshi: products.filter((product) => bangladeshiPattern.test(`${product.name} ${product.description}`)).slice(0, RAIL_SIZE),
@@ -66,6 +74,7 @@ export async function getCatalogProducts(): Promise<Product[]> {
       name: true,
       description: true,
       price: true,
+      compareAt: true,
       image: true,
       stock: true,
       shippingIncluded: true,
@@ -101,6 +110,7 @@ export async function getCatalogProducts(): Promise<Product[]> {
     description: productDescriptionText(product.description),
     category: product.category.name,
     price: Number(product.price),
+    compareAt: product.compareAt === null ? null : Number(product.compareAt),
     rating: product.reviews.length
       ? product.reviews.reduce((sum, review) => sum + review.rating, 0) / product.reviews.length
       : 0,

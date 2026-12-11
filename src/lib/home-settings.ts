@@ -2,11 +2,11 @@
  * Admin → Homepage management → Home Page Settings (stored in SiteSetting, no code change needed).
  *   home.video.url       YouTube URL pasted by the admin
  *   home.video.enabled   "true" / "false"
- *   home.featuredSlots   JSON array of 8 product ids (or null) for the homepage Featured grid
+ *   home.featuredSlots   JSON array of 15 product ids (or null) for the homepage Featured grid
  */
 import { prisma } from "@/lib/prisma";
 
-export const FEATURED_SLOT_COUNT = 8;
+export const FEATURED_SLOT_COUNT = 15;
 const KEYS = { videoUrl: "home.video.url", videoEnabled: "home.video.enabled", featuredSlots: "home.featuredSlots" } as const;
 
 /**

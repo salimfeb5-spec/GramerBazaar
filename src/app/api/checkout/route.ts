@@ -34,6 +34,7 @@ import { MARKET_COUNTRY, stripeCurrency } from "@/lib/market";
 import { SHIPPING_TIERS, type ShippingTier } from "@/lib/delivery-options";
 import { onCashOnDeliveryOrderPlacedForCj } from "@/lib/cj/runtime";
 import { onOrderReadyForDropbazar } from "@/lib/dropbazar/runtime";
+import { couponDiscount, findCoupon, INVALID_COUPON_MESSAGE } from "@/lib/coupons";
 
 const checkoutSchema = z.object({
   items: z.array(z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(20), variant: z.string().trim().min(1).max(80).optional(), shippingTier: z.enum(SHIPPING_TIERS).optional() })).min(1).max(50),
@@ -49,6 +50,8 @@ const checkoutSchema = z.object({
   postalCode: z.string().trim().max(20).optional(),
   orderNotes: z.string().trim().max(1000).optional(),
   paymentMethod: z.enum(PAYMENT_METHODS),
+  /** Admin → Coupon code. Validated and applied on the server (the browser only previews it). */
+  couponCode: z.string().trim().max(80).optional(),
   /** Guest checkout (no signed-in account): contact details. Ignored when a customer is signed in. */
   guest: guestCheckoutSchema.optional()
 });
@@ -178,6 +181,10 @@ export async function POST(request: Request) {
   if (!isPaymentMethodEnabled(paymentMethod) || (isPayPalMethod(paymentMethod) && !getSiteUrl())) {
     return NextResponse.json({ error: `${paymentMethodLabel(paymentMethod)} is not available right now. Choose another payment method.` }, { status: 503 });
   }
+  // Admin → Coupon: an entered code must exist; the discount itself is calculated inside the order transaction.
+  const couponInput = parsed.data.couponCode?.trim() ?? "";
+  const coupon = couponInput ? await findCoupon(prisma, couponInput) : null;
+  if (couponInput && !coupon) return NextResponse.json({ error: INVALID_COUPON_MESSAGE, code: "INVALID_COUPON" }, { status: 400 });
   // PayPal / Venmo / Pay Later only when every vendor in the cart has a verified PayPal account.
   if (isPayPalMethod(paymentMethod)) {
     const availability = await getCartPayPalAvailability([...quantities.keys()]);
@@ -267,7 +274,10 @@ export async function POST(request: Request) {
         if (result.count !== 1) throw new CheckoutError("A selected product option changed during checkout. Please try again.");
       }
 
-      const orderTotal = subtotal + totalShippingCost;
+      // Coupon: discountAmount = orderTotal × percent ÷ 100; finalTotal = orderTotal − discountAmount.
+      // Funded by the marketplace: item prices, vendor earnings and commissions below are unchanged.
+      const { discountAmount, finalTotal: orderTotal } = coupon ? couponDiscount(subtotal + totalShippingCost, coupon.percent) : { discountAmount: 0, finalTotal: subtotal + totalShippingCost };
+      if (orderTotal <= 0 && paymentMethod !== "CASH_ON_DELIVERY") throw new CheckoutError("This order is free with your coupon. Choose Cash on Delivery to place it.", 400);
       const created = await transaction.order.create({
         data: {
           orderNumber: `GB-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`,
@@ -287,6 +297,7 @@ export async function POST(request: Request) {
           shipping: new Prisma.Decimal(totalShippingCost.toFixed(2)),
           tax: new Prisma.Decimal("0.00"),
           total: new Prisma.Decimal(orderTotal.toFixed(2)),
+          ...(coupon ? { discount: new Prisma.Decimal(discountAmount.toFixed(2)), couponCode: coupon.code } : {}),
           recipientName: parsed.data.recipientName,
           phone: orderPhone,
           addressLine: parsed.data.addressLine,
@@ -343,7 +354,7 @@ export async function POST(request: Request) {
             })
           }
         },
-        select: { id: true, orderNumber: true, total: true, shipping: true }
+        select: { id: true, orderNumber: true, total: true, shipping: true, discount: true }
       });
       if (affiliateClick) await attributeAffiliateOrder(transaction, created.id, customerId, affiliateClick, new Date());
       if (socialClick) await recordSocialConversions(transaction, created.id, customerId, socialClick, new Date());
@@ -433,6 +444,7 @@ export async function POST(request: Request) {
           totalCents: Math.round(Number(checkout.created.total) * 100),
           shippingCents: Math.round(Number(checkout.created.shipping) * 100),
           taxCents: 0,
+          discountCents: Math.round(Number(checkout.created.discount) * 100),
           items: checkout.lines.map(({ product, quantity, variant }) => ({
             name: variant ? `${product.name} (${getVariantLabel(product, variant)})` : product.name,
             quantity,
@@ -488,9 +500,15 @@ export async function POST(request: Request) {
         });
       }
       
+      // Coupon: a one-off Stripe coupon for the exact discount, so Stripe's amount_total equals the order total.
+      const discountCents = Math.round(Number(checkout.created.discount) * 100);
+      const stripeCoupon = discountCents > 0
+        ? await stripeClient.coupons.create({ amount_off: discountCents, currency: stripeCurrency(), duration: "once", max_redemptions: 1, name: `Order ${checkout.created.orderNumber} coupon` }, { idempotencyKey: `checkout-coupon-${checkout.created.id}` })
+        : null;
       stripeSession = await stripeClient.checkout.sessions.create({
         mode: "payment",
         line_items: lineItems,
+        ...(stripeCoupon ? { discounts: [{ coupon: stripeCoupon.id }] } : {}),
         customer_email: customerEmail ?? undefined,
         client_reference_id: checkout.created.id,
         metadata: { orderId: checkout.created.id },

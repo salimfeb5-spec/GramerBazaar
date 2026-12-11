@@ -18,13 +18,16 @@ export function catalogActionAllowed(action: CatalogAction, isOwner: boolean) {
   return isOwner || !OWNER_ONLY_CATALOG_ACTIONS.includes(action);
 }
 
-/** Customer-facing price fields from the admin's selling / discount price. */
-export function priceFields(sellingPrice: number, discountPrice: number | null) {
+/**
+ * Customer-facing price fields from the admin's Selling Price (what customers pay) and optional
+ * Original Price (shown struck through with the discount %). Equal prices = no discount.
+ */
+export function priceFields(sellingPrice: number, originalPrice: number | null) {
   if (!(sellingPrice > 0) || !Number.isFinite(sellingPrice)) throw new Error("Enter a selling price above 0.");
-  if (discountPrice !== null) {
-    if (!(discountPrice > 0) || !Number.isFinite(discountPrice)) throw new Error("The discount price must be above 0.");
-    if (discountPrice >= sellingPrice) throw new Error("The discount price must be lower than the selling price.");
-    return { price: round2(discountPrice), compareAt: round2(sellingPrice) };
+  if (originalPrice !== null) {
+    if (!(originalPrice > 0) || !Number.isFinite(originalPrice)) throw new Error("The original price must be above 0.");
+    if (originalPrice < sellingPrice) throw new Error("The original price must be higher than the selling price (or leave it empty).");
+    if (round2(originalPrice) > round2(sellingPrice)) return { price: round2(sellingPrice), compareAt: round2(originalPrice) };
   }
   return { price: round2(sellingPrice), compareAt: null };
 }
@@ -102,8 +105,8 @@ export class CatalogPermissionError extends Error {
 }
 
 /** Admin price edit. Supplier-linked prices are locked so the supplier sync no longer overwrites them. */
-export async function updateCatalogProduct(db: PrismaClient, productId: string, input: { name?: string; stock?: number | null; sellingPrice: number; discountPrice: number | null }, actor: Actor) {
-  const fields = priceFields(input.sellingPrice, input.discountPrice);
+export async function updateCatalogProduct(db: PrismaClient, productId: string, input: { name?: string; stock?: number | null; sellingPrice: number; originalPrice: number | null }, actor: Actor) {
+  const fields = priceFields(input.sellingPrice, input.originalPrice);
   const product = await db.product.findUnique({ where: { id: productId }, select: { id: true, productVariants: { select: { id: true } }, dropbazarLink: { select: { id: true } }, cjLink: { select: { id: true } } } });
   if (!product) throw new Error("That product could not be found.");
   await db.$transaction(async (tx) => {
@@ -123,4 +126,35 @@ export async function updateCatalogProduct(db: PrismaClient, productId: string, 
     if (product.cjLink) await tx.cjProductLink.update({ where: { id: product.cjLink.id }, data: { priceLocked: true } });
   });
   return fields;
+}
+
+export class StoreTransferError extends Error {
+  constructor(message: string) { super(message); this.name = "StoreTransferError"; }
+}
+
+/**
+ * Product transfer (Master Admin): moves ONE product to another existing store by changing only
+ * Product.vendorId. Stores, vendor accounts, orders (OrderItem.vendorId), payouts, reviews and every
+ * other product stay as they are. CJ products may only go to stores whose orders are sent to CJ
+ * (the Official Store or a Sub-Admin store), so CJ fulfilment keeps working.
+ */
+export async function moveProductToStore(db: PrismaClient, productId: string, vendorId: string, actor: Actor, deps: { cjStores: (db: PrismaClient) => Promise<string[]> }) {
+  if (!actor.isOwner) throw new StoreTransferError("Only the Master Admin can move a product to another store.");
+  const [product, target] = await Promise.all([
+    db.product.findUnique({ where: { id: productId }, select: { id: true, name: true, status: true, vendorId: true, vendor: { select: { name: true } }, cjLink: { select: { id: true } } } }),
+    db.vendor.findUnique({ where: { id: vendorId }, select: { id: true, name: true, isApproved: true } })
+  ]);
+  if (!product) throw new StoreTransferError("That product could not be found.");
+  if (!target || !target.isApproved) throw new StoreTransferError("Choose an existing, approved store.");
+  if (product.vendorId === target.id) return { moved: false, storeName: target.name };
+  if (product.cjLink && !(await deps.cjStores(db)).includes(target.id)) {
+    throw new StoreTransferError("CJ products can only be moved to the GramerBazaar Official Store or a Sub-Admin store, because CJ orders are sent only for those stores.");
+  }
+  await db.$transaction(async (tx) => {
+    await tx.product.update({ where: { id: product.id }, data: { vendorId: target.id, adminModifiedAt: new Date(), adminModifiedById: actor.id } });
+    await tx.productModerationAudit.create({
+      data: { id: randomUUID(), productId: product.id, productName: product.name, vendorId: target.id, vendorName: target.name, action: "MOVE_STORE", fromStatus: product.status, toStatus: product.status, reason: `Moved from ${product.vendor?.name ?? "no store"} to ${target.name}`, adminId: actor.id, adminName: actor.name }
+    });
+  });
+  return { moved: true, storeName: target.name };
 }

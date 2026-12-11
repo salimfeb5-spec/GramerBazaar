@@ -179,12 +179,15 @@ export type PayPalOrderInput = {
   totalCents: number;
   shippingCents: number;
   taxCents: number;
+  /** Coupon discount (Admin → Coupon); 0 when none. */
+  discountCents?: number;
   items: Array<{ name: string; quantity: number; unitCents: number }>;
   fundingSource: "PAYPAL" | "VENMO" | "PAYLATER";
 };
 
 export async function createPayPalOrder(input: PayPalOrderInput) {
-  const itemTotalCents = input.totalCents - input.shippingCents - input.taxCents;
+  const discountCents = Math.max(0, input.discountCents ?? 0);
+  const itemTotalCents = input.totalCents - input.shippingCents - input.taxCents + discountCents;
   if (itemTotalCents <= 0) throw new Error("PayPal order item total must be positive.");
   const itemsSum = input.items.reduce((sum, item) => sum + item.unitCents * item.quantity, 0);
   // PayPal rejects the order if itemized lines do not add up exactly; itemize only when they do.
@@ -209,7 +212,8 @@ export async function createPayPalOrder(input: PayPalOrderInput) {
         breakdown: {
           item_total: { currency_code: MARKET_CURRENCY, value: centsToPayPalValue(itemTotalCents) },
           shipping: { currency_code: MARKET_CURRENCY, value: centsToPayPalValue(input.shippingCents) },
-          tax_total: { currency_code: MARKET_CURRENCY, value: centsToPayPalValue(input.taxCents) }
+          tax_total: { currency_code: MARKET_CURRENCY, value: centsToPayPalValue(input.taxCents) },
+          ...(discountCents > 0 ? { discount: { currency_code: MARKET_CURRENCY, value: centsToPayPalValue(discountCents) } } : {})
         }
       },
       ...(items ? { items } : {})

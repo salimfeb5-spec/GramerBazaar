@@ -3,16 +3,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, EyeOff, Loader2, Pencil, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, EyeOff, Loader2, Pencil, RotateCcw, Search, Store, Trash2, X } from "lucide-react";
+import { discountPercent } from "@/lib/pricing";
 import { useI18n } from "@/components/I18nProvider";
 import { Alert } from "@/components/AdminAlert";
 
 export type CatalogRow = {
   id: string; name: string; slug: string; image: string | null; store: string | null; storeSlug: string | null;
   source: "dropbazar" | "cj" | "vendor"; cost: number | null; costLabel: "Supplier cost" | "Vendor price";
-  sellingPrice: number; discountPrice: number | null; price: number; stock: number; hasVariants: boolean;
+  storeId: string | null;
+  /** Selling Price = what customers pay (Product.price). Original Price = Product.compareAt (null = no discount). */
+  sellingPrice: number; originalPrice: number | null; price: number; stock: number; hasVariants: boolean;
   status: string; live: boolean; priceLocked: boolean;
 };
+export type StoreOption = { id: string; name: string; cj: boolean };
 type Action = "unpublish" | "delete" | "restore" | "purge";
 type Note = { tone: "ok" | "bad" | "warn"; text: React.ReactNode } | null;
 
@@ -26,9 +30,9 @@ async function post<T>(body: unknown): Promise<T> {
   return payload as T;
 }
 
-/** Profit for the price the customer pays (discount price when set). Exported for tests. */
-export function profitPreview(sellingPrice: number, discountPrice: number | null, cost: number | null) {
-  const customerPrice = discountPrice ?? sellingPrice;
+/** Profit for the price the customer pays (the selling price). Exported for tests. */
+export function profitPreview(sellingPrice: number, cost: number | null) {
+  const customerPrice = sellingPrice;
   if (cost === null || !Number.isFinite(customerPrice)) return { customerPrice, profit: null, margin: null };
   const profit = Math.round((customerPrice - cost) * 100) / 100;
   return { customerPrice, profit, margin: customerPrice > 0 ? Math.round((profit / customerPrice) * 1000) / 10 : null };
@@ -45,23 +49,65 @@ function Dialog({ open, onClose, children, label }: { open: boolean; onClose: ()
   return <dialog ref={ref} className="catalog-dialog" aria-label={label} onClose={onClose} onCancel={onClose}>{open ? children : null}</dialog>;
 }
 
-function EditDialog({ row, onClose, onSaved }: { row: CatalogRow; onClose: () => void; onSaved: (text: string) => void }) {
+/** Searchable store dropdown: only existing stores can be chosen (no typing a new name). */
+function StorePicker({ stores, value, onChange, cjOnly }: { stores: StoreOption[]; value: string | null; onChange: (id: string) => void; cjOnly: boolean }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  const current = stores.find((store) => store.id === value);
+  const list = stores.filter((store) => store.name.toLowerCase().includes(query.trim().toLowerCase()));
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  return <div className="store-picker" ref={ref}>
+    <button type="button" className="dbz-input store-picker-toggle" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Store size={15} aria-hidden /><span>{current?.name ?? t("No store")}</span><ChevronDown size={15} aria-hidden />
+    </button>
+    {open ? <div className="store-picker-panel">
+      <label className="store-picker-search"><Search size={15} aria-hidden /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Search stores")} aria-label={t("Search stores")} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }} /></label>
+      <ul role="listbox" aria-label={t("Store Name")}>
+        {list.map((store) => {
+          const blocked = cjOnly && !store.cj;
+          return <li key={store.id}><button type="button" role="option" aria-selected={store.id === value} disabled={blocked} className={store.id === value ? "is-selected" : undefined} onClick={() => { onChange(store.id); setOpen(false); setQuery(""); }}>
+            <span>{store.name}</span>{store.id === value ? <Check size={14} aria-hidden /> : blocked ? <small>{t("Not for CJ products")}</small> : null}
+          </button></li>;
+        })}
+        {!list.length ? <li className="store-picker-empty">{t("No store matches.")}</li> : null}
+      </ul>
+    </div> : null}
+  </div>;
+}
+
+function EditDialog({ row, stores, isOwner, onClose, onSaved }: { row: CatalogRow; stores: StoreOption[]; isOwner: boolean; onClose: () => void; onSaved: (text: string) => void }) {
   const { t } = useI18n();
   const [name, setName] = useState(row.name);
   const [selling, setSelling] = useState(String(row.sellingPrice));
-  const [discount, setDiscount] = useState(row.discountPrice === null ? "" : String(row.discountPrice));
+  const [original, setOriginal] = useState(row.originalPrice === null ? "" : String(row.originalPrice));
   const [stock, setStock] = useState(String(row.stock));
+  const [storeId, setStoreId] = useState<string | null>(row.storeId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sellingValue = Number(selling);
-  const discountValue = discount.trim() ? Number(discount) : null;
-  const preview = profitPreview(sellingValue, discountValue, row.cost);
+  const originalValue = original.trim() ? Number(original) : null;
+  const percent = discountPercent(originalValue, sellingValue);
+  const preview = profitPreview(sellingValue, row.cost);
+  const originalTooLow = originalValue !== null && originalValue < sellingValue;
+  const storeChanged = isOwner && storeId !== null && storeId !== row.storeId;
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true); setError(null);
     try {
-      await post({ action: "edit", productId: row.id, name: name.trim(), sellingPrice: sellingValue, discountPrice: discountValue, ...(row.hasVariants ? {} : { stock: Number(stock) }) });
-      onSaved(`${t("Saved")}: ${name.trim()} — ${taka(preview.customerPrice)}`);
+      await post({ action: "edit", productId: row.id, name: name.trim(), sellingPrice: sellingValue, originalPrice: originalValue, ...(row.hasVariants ? {} : { stock: Number(stock) }) });
+      let moved = "";
+      if (storeChanged && storeId) {
+        const result = await post<{ storeName: string }>({ action: "move", productId: row.id, vendorId: storeId });
+        moved = ` · ${t("Product successfully moved to {store}", { store: result.storeName })}`;
+      }
+      onSaved(`${t("Saved")}: ${name.trim()} — ${taka(preview.customerPrice)}${moved}`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("Could not save."));
     } finally { setBusy(false); }
@@ -69,23 +115,29 @@ function EditDialog({ row, onClose, onSaved }: { row: CatalogRow; onClose: () =>
   return <form className="catalog-dialog-body" onSubmit={save}>
     <h2>{t("Edit product")}</h2>
     <label className="dbz-field">{t("Product name")}<input className="dbz-input" value={name} onChange={(event) => setName(event.target.value)} minLength={3} maxLength={120} required /></label>
+    <div className="dbz-field">{t("Store Name")}
+      {isOwner && stores.length ? <StorePicker stores={stores} value={storeId} onChange={setStoreId} cjOnly={row.source === "cj"} /> : <input className="dbz-input" value={row.store ?? "—"} readOnly aria-readonly="true" />}
+      <small>{isOwner ? t("Moves only this product to the chosen store. Other products, the stores, orders, payouts and reviews do not change.") : t("Only the Master Admin can move a product to another store.")}</small>
+    </div>
     <div className="dbz-fields">
       <label className="dbz-field">{t(row.costLabel)}<input className="dbz-input" value={row.cost === null ? "—" : String(row.cost)} readOnly aria-readonly="true" /><small>{t("Read only")}</small></label>
-      <label className="dbz-field">{t("Selling Price")} (৳)<input className="dbz-input" type="number" min={1} step="0.01" value={selling} onChange={(event) => setSelling(event.target.value)} required /></label>
-      <label className="dbz-field">{t("Discount Price")} (৳)<input className="dbz-input" type="number" min={1} step="0.01" value={discount} onChange={(event) => setDiscount(event.target.value)} placeholder={t("Optional")} /><small>{t("Customers pay this; the selling price is shown crossed out.")}</small></label>
+      <label className="dbz-field">{t("Original Price (Compare Price)")} (৳)<input className="dbz-input" type="number" min={1} step="0.01" value={original} onChange={(event) => setOriginal(event.target.value)} placeholder={t("Optional")} /><small>{t("Shown crossed out when it is higher than the selling price.")}</small></label>
+      <label className="dbz-field">{t("Selling Price")} (৳)<input className="dbz-input" type="number" min={1} step="0.01" value={selling} onChange={(event) => setSelling(event.target.value)} required /><small>{t("Customers pay this price.")}</small></label>
       {!row.hasVariants ? <label className="dbz-field">{t("Stock")}<input className="dbz-input" type="number" min={0} max={100000} value={stock} onChange={(event) => setStock(event.target.value)} /></label> : null}
     </div>
     <div className="catalog-profit">
+      <span>{t("Discount")}<b className={percent > 0 ? "catalog-discount" : undefined}>{percent > 0 ? `-${percent}%` : "—"}</b></span>
       <span>{t("Customer pays")}<b>{taka(Number.isFinite(preview.customerPrice) ? preview.customerPrice : null)}</b></span>
       <span className={preview.profit === null ? "" : preview.profit >= 0 ? "pos" : "neg"}>{t("Profit")}<b>{preview.profit === null ? "—" : taka(preview.profit)}</b></span>
       <span>{t("Margin")}<b>{preview.margin === null ? "—" : `${preview.margin}%`}</b></span>
     </div>
+    {originalTooLow ? <Alert tone="warn">{t("The original price must be higher than the selling price (or leave it empty).")}</Alert> : null}
     {preview.profit !== null && preview.profit < 0 ? <Alert tone="warn">{row.source === "dropbazar" ? t("Below the supplier cost: DropBazar will refuse orders at this price.") : t("This price is below the cost.")}</Alert> : null}
     {row.source !== "vendor" ? <small style={{ color: "var(--muted)" }}>{t("Saving locks this price, so the supplier price sync no longer changes it. Stock still syncs.")}</small> : null}
-    {error ? <Alert tone="bad">{error}</Alert> : null}
+    {error ? <Alert tone="bad">{t(error)}</Alert> : null}
     <div className="dbz-actions" style={{ justifyContent: "flex-end" }}>
       <button className="dbz-btn" type="button" onClick={onClose} disabled={busy}><X size={15} aria-hidden />{t("Cancel")}</button>
-      <button className="dbz-btn primary" type="submit" disabled={busy || !(sellingValue > 0)}>{busy ? <Spinner /> : <Check size={15} aria-hidden />}{t("Save")}</button>
+      <button className="dbz-btn primary" type="submit" disabled={busy || !(sellingValue > 0) || originalTooLow}>{busy ? <Spinner /> : <Check size={15} aria-hidden />}{t("Save")}</button>
     </div>
   </form>;
 }
@@ -97,7 +149,7 @@ function statusBadge(row: CatalogRow, t: (key: string) => string) {
   return <span className="dbz-badge">{t(row.status === "DRAFT" ? "Draft" : row.status === "SUSPENDED" ? "Suspended" : row.status === "SOLD" ? "Sold" : "Not live")}</span>;
 }
 
-export function AdminCatalogTable({ rows, view, isOwner }: { rows: CatalogRow[]; view: string; isOwner: boolean }) {
+export function AdminCatalogTable({ rows, view, isOwner, stores }: { rows: CatalogRow[]; view: string; isOwner: boolean; stores: StoreOption[] }) {
   const { t } = useI18n();
   const router = useRouter();
   const [selected, setSelected] = useState<string[]>([]);
@@ -142,13 +194,14 @@ export function AdminCatalogTable({ rows, view, isOwner }: { rows: CatalogRow[];
       <table className="dbz-table">
         <thead><tr><th /><th>{t("Product")}</th><th>{t("Store")}</th><th>{t("Cost")}</th><th>{t("Price")}</th><th>{t("Profit")}</th><th>{t("Stock")}</th><th>{t("Status")}</th><th>{t("Actions")}</th></tr></thead>
         <tbody>{rows.map((row) => {
-          const preview = profitPreview(row.sellingPrice, row.discountPrice, row.cost);
+          const preview = profitPreview(row.sellingPrice, row.cost);
+          const off = discountPercent(row.originalPrice, row.sellingPrice);
           return <tr key={row.id}>
             <td><input className="dbz-check" type="checkbox" aria-label={`${t("Select")} ${row.name}`} checked={selected.includes(row.id)} onChange={() => setSelected((current) => current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id])} /></td>
             <td><div className="catalog-product">{row.image ? <img className="catalog-thumb" src={row.image} alt="" loading="lazy" /> : <span className="catalog-thumb" />}<span>{row.live ? <a href={`/products/${row.slug}`} target="_blank" rel="noreferrer">{row.name}</a> : <strong>{row.name}</strong>}<br /><small>{row.source === "dropbazar" ? t("DropBazar BD") : row.source === "cj" ? t("CJ Dropshipping") : t("Vendor product")}{row.priceLocked ? ` · ${t("price locked")}` : ""}</small></span></div></td>
             <td>{row.store ?? "—"}</td>
             <td>{taka(row.cost)}<br /><small>{t(row.costLabel)}</small></td>
-            <td className="catalog-price"><strong>{taka(row.price)}</strong>{row.discountPrice !== null ? <s>{taka(row.sellingPrice)}</s> : null}</td>
+            <td className="catalog-price"><strong>{taka(row.price)}</strong>{off > 0 ? <><s>{taka(row.originalPrice)}</s> <span className="catalog-discount">-{off}%</span></> : null}</td>
             <td style={{ color: preview.profit === null ? undefined : preview.profit >= 0 ? "#15803d" : "#dc2626", fontWeight: 700 }}>{preview.profit === null ? "—" : taka(preview.profit)}</td>
             <td>{row.stock}</td>
             <td>{statusBadge(row, t)}</td>
@@ -165,7 +218,7 @@ export function AdminCatalogTable({ rows, view, isOwner }: { rows: CatalogRow[];
     </div>
 
     <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} label={t("Edit product")}>
-      {editing ? <EditDialog row={editing} onClose={() => setEditing(null)} onSaved={(text) => { setEditing(null); setNote({ tone: "ok", text }); router.refresh(); }} /> : null}
+      {editing ? <EditDialog row={editing} stores={stores} isOwner={isOwner} onClose={() => setEditing(null)} onSaved={(text) => { setEditing(null); setNote({ tone: "ok", text }); router.refresh(); }} /> : null}
     </Dialog>
     <Dialog open={Boolean(confirming)} onClose={() => setConfirming(null)} label={t("Confirm")}>
       {confirming ? <div className="catalog-dialog-body">

@@ -29,6 +29,8 @@ const CJ_ALLOWED = [
   /^src\/lib\/dropbazar\//,
   /^src\/app\/admin\/cj\//,
   /^src\/app\/api\/admin\/cj\//,
+  // Admin → Products: product transfer checks which stores CJ orders are sent for (admin only).
+  /^src\/app\/admin\/catalog\//, /^src\/app\/api\/admin\/catalog\/route\.ts$/,
   /^src\/app\/api\/cj\/webhook\/route\.ts$/,
   /^src\/app\/api\/cron\/cj-sync\/route\.ts$/,
   /^src\/components\/Cj[A-Za-z]+\.tsx$/,
@@ -53,13 +55,12 @@ test("concealment: no customer-facing code reads CJ tables or relations", () => 
 
 test("concealment: customer pages never render CJ wording", () => {
   const customer = files.filter((file) => /^src\/(app|components)\//.test(file) && !/^src\/app\/(admin|api)\//.test(file) && !/^src\/components\/Cj/.test(file) && /\.tsx$/.test(file));
-  const offenders = customer.filter((file) => file !== "src/components/PortalNavigation.tsx" && /cjdropshipping|CJ Dropshipping|CJPacket/i.test(read(file)));
+  const offenders = customer.filter((file) => /cjdropshipping|CJ Dropshipping|CJPacket/i.test(read(file)));
   assert.deepEqual(offenders, []);
-  // The portal navigation names CJ only inside the admin link list (vendors use vendorRoutes).
+  // The admin menu (src/lib/admin-nav.ts) names CJ only as an admin page; the vendor menu never does.
+  assert.match(read("src/lib/admin-nav.ts"), /\{ href: "\/admin\/cj", label: "CJ Shipping"/);
   const nav = read("src/components/PortalNavigation.tsx");
-  const adminBlock = nav.slice(nav.indexOf("const adminRoutes"), nav.indexOf("]", nav.indexOf('["/admin/cj"')) + 1);
-  assert.match(adminBlock, /\["\/admin\/cj", "CJ Shipping"\]/);
-  assert.doesNotMatch(nav.slice(nav.indexOf("const vendorRoutes"), nav.indexOf("const adminRoutes")), /cj/i);
+  assert.doesNotMatch(nav.slice(nav.indexOf("const vendorRoutes"), nav.indexOf("];", nav.indexOf("const vendorRoutes"))), /cj/i);
 });
 
 test("admin CJ routes require the ADMIN role; mutations are CSRF/rate-limited", () => {

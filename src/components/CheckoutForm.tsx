@@ -17,6 +17,7 @@ import { PAYPAL_UNAVAILABLE_MESSAGE, usePayPalAvailability } from "@/components/
 import { MARKET_COUNTRY } from "@/lib/market";
 import { useI18n } from "@/components/I18nProvider";
 import { BD_PHONE_PLACEHOLDER, formatBdMobile } from "@/lib/phone";
+import { couponDiscount } from "@/lib/coupons";
 
 type CheckoutPaymentMethod = "STRIPE" | "PAYPAL" | "VENMO" | "PAYLATER" | "CASH_ON_DELIVERY";
 type WalletMethod = "PAYPAL" | "VENMO" | "PAYLATER";
@@ -92,7 +93,27 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
   const itemsKey = JSON.stringify(items.map(({ product, quantity, variant, shippingTier }) => [product.id, quantity, variant ?? "", shippingTier ?? ""]));
   const shippingCost = quote.status === "ready" ? quote.shipping : 0;
   const tax = quote.status === "ready" ? quote.tax : 0;
-  const total = subtotal + shippingCost + tax;
+  // Admin → Coupon: preview here; the server recalculates the discount when the order is placed.
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState<{ code: string; percent: number } | null>(null);
+  const [couponError, setCouponError] = useState("");
+  const [couponBusy, setCouponBusy] = useState(false);
+  const { discountAmount, finalTotal: total } = coupon ? couponDiscount(subtotal + shippingCost + tax, coupon.percent) : { discountAmount: 0, finalTotal: subtotal + shippingCost + tax };
+  async function applyCoupon() {
+    const code = couponInput.trim();
+    setCouponError("");
+    if (!code) { setCouponError("Enter a coupon code."); return; }
+    setCouponBusy(true);
+    try {
+      const response = await fetch("/api/checkout/coupon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+      const body = await response.json().catch(() => null) as { coupon?: { code: string; percent: number }; error?: string } | null;
+      if (!response.ok || !body?.coupon) { setCoupon(null); setCouponError(body?.error ?? "This coupon code is not valid."); return; }
+      setCoupon(body.coupon);
+      setCouponInput(body.coupon.code);
+    } catch {
+      setCouponError("We could not check the coupon. Please try again.");
+    } finally { setCouponBusy(false); }
+  }
   const paidShippingIds = quote.status === "loading" ? [] : quote.paid;
   const needsShippingAddress = paidShippingIds.length > 0;
   const blockedIds = new Set(quote.status === "error" ? quote.blocked : []);
@@ -193,6 +214,7 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
         postalCode: fields.get("postalCode"),
         orderNotes: fields.get("orderNotes"),
         paymentMethod,
+        ...(coupon ? { couponCode: coupon.code } : {}),
         ...(!signedIn && guestMode ? { guest: {
           name: fields.get("recipientName"),
           email: fields.get("guestEmail"),
@@ -215,6 +237,7 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
         : `We could not place the order (HTTP ${status}). Please try again.`;
     if (record.detail) console.error("Checkout error detail:", record.code, record.detail, record.stack);
     setErrorCode(typeof record.code === "string" ? record.code : "");
+    if (record.code === "INVALID_COUPON") { setCoupon(null); setCouponError(typeof record.error === "string" ? record.error : "This coupon code is not valid."); }
     return typeof record.detail === "string" ? `${message} — ${record.detail}` : message;
   }
 
@@ -411,6 +434,16 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
         </div>
         {(quote.status === "address" || quote.status === "error") && <p role="alert" className="form-error" style={{ marginTop: 0 }}>{t(quote.message)}</p>}
         {tax > 0 && <div className="summary-line"><span>{t("Tax")}</span><strong>{t.money(tax)}</strong></div>}
+        <div className="checkout-coupon">
+          <label htmlFor="couponCode">{t("Coupon Code")}</label>
+          <div className="checkout-coupon-row">
+            <input id="couponCode" value={couponInput} maxLength={40} autoComplete="off" onChange={(event) => { setCouponInput(event.target.value); setCouponError(""); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void applyCoupon(); } }} />
+            <button type="button" className="button-outline" onClick={() => void applyCoupon()} disabled={couponBusy}>{couponBusy ? t("Checking…") : t("Apply Coupon")}</button>
+          </div>
+          {couponError && <p role="alert" className="form-error" style={{ margin: "6px 0 0" }}>{t(couponError)}</p>}
+          {coupon && <p className="checkout-coupon-ok" role="status">{t("Coupon {code} applied: {percent}% off", { code: coupon.code, percent: t.digits(String(coupon.percent)) })} <button type="button" className="link-button" onClick={() => { setCoupon(null); setCouponInput(""); }}>{t("Remove")}</button></p>}
+        </div>
+        {coupon && <div className="summary-line checkout-discount-line"><span>{t("Coupon discount")} ({t.digits(String(coupon.percent))}%)</span><strong>−{t.money(discountAmount)}</strong></div>}
         <div className="summary-line summary-total"><span>{t("Order Total")}</span><strong>{quote.status === "ready" ? t.money(total) : "—"}</strong></div>
         <div className="notice">{paymentMethod === "STRIPE"
           ? t("Your order is held for up to one hour while you complete secure Stripe Checkout.")

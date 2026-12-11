@@ -1040,6 +1040,8 @@ model Order {
   guestCheckout              Boolean                     @default(false)
   /// Guest ticked "Create account after purchase": the confirmation email includes a set-password link.
   guestAccountRequested      Boolean                     @default(false)
+  /// Coupon code applied at checkout (Admin → Coupon). discount holds the amount taken off.
+  couponCode                 String?
   customerOrderEmailDelivery CustomerOrderEmailDelivery?
   deliveryDisputes           DeliveryDispute[]
   ledgerEntries              FinancialLedgerEntry[]
@@ -1654,6 +1656,18 @@ model FinancialLedgerEntry {
   @@index([caseId, createdAt])
   @@index([accountType, type, createdAt])
   @@index([orderItemId])
+}
+
+/// Admin → Orders & Customers → Coupon: exactly 5 slots (1-5). An empty slot has no row.
+/// codeKey = upper-case code, unique, used for case-insensitive matching at checkout.
+model Coupon {
+  slot        Int      @id
+  code        String
+  codeKey     String   @unique
+  percent     Decimal  @db.Decimal(5, 2)
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
 }
 
 model SiteSetting {

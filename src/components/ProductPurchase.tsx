@@ -1,5 +1,6 @@
 "use client";
 
+import { PriceTag } from "@/components/PriceTag";
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -60,7 +61,7 @@ export function ProductPurchase({ product, stock, status = "ACTIVE", shippingInc
   return <div className="product-purchase">
     {!shippingIncluded && !deliveryOptions.length && <p className="shipping-disclosure">{t("Shipping cost not included")}</p>}
     {deliveryOptions.length > 0 && <p className="product-price-label">{t("Product price")}</p>}
-    <h2 className="product-purchase-price">{t.money(selectedPrice)}</h2>
+    <PriceTag variant="detail" price={product.price} compareAt={product.compareAt} adjustment={selectedPrice - product.price} />
     {deliveryOptions.length > 0 && delivery && <section className="delivery-options" aria-labelledby="delivery-options-heading">
       <p className="delivery-cost-line"><span>{t("Shipping cost")}</span> <strong>{t.money(delivery.feeBdt)}</strong> <small>{t("per item")}</small></p>
       <fieldset>

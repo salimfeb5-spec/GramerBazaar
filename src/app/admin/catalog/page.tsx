@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { PortalNavigation } from "@/components/PortalNavigation";
-import { AdminCatalogTable, type CatalogRow } from "./AdminCatalog";
+import { AdminCatalogTable, type CatalogRow, type StoreOption } from "./AdminCatalog";
+import { cjFulfilledVendorIds } from "@/lib/cj/official-store";
 import { requireAdmin } from "@/lib/portal-access";
 import { isOwnerRole } from "@/lib/admin-roles";
 import { prisma } from "@/lib/prisma";
@@ -41,6 +42,7 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
       take: PAGE_SIZE,
       select: {
         id: true, name: true, slug: true, image: true, price: true, compareAt: true, vendorPrice: true, stock: true, status: true, isActive: true, isApproved: true, deletedAt: true,
+        vendorId: true,
         vendor: { select: { name: true, slug: true } },
         _count: { select: { productVariants: true } },
         dropbazarLink: { select: { costPrice: true, priceLocked: true } },
@@ -65,11 +67,21 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
     return {
       id: product.id, name: product.name, slug: product.slug, image: product.image, store: product.vendor?.name ?? null, storeSlug: product.vendor?.slug ?? null,
       source, cost, costLabel: source === "vendor" ? "Vendor price" : "Supplier cost",
-      sellingPrice: compareAt ?? price, discountPrice: compareAt !== null ? price : null, price, stock: product.stock, hasVariants: product._count.productVariants > 0,
+      storeId: product.vendorId,
+      sellingPrice: price, originalPrice: compareAt !== null && compareAt > price ? compareAt : null, price, stock: product.stock, hasVariants: product._count.productVariants > 0,
       status: product.deletedAt ? "DELETED" : product.status, live: !product.deletedAt && product.isApproved && product.isActive && product.status === "ACTIVE",
       priceLocked: Boolean(product.dropbazarLink?.priceLocked || product.cjLink?.priceLocked)
     };
   });
+
+  // Product transfer (Master Admin): every approved store; CJ products only to CJ-fulfilled stores.
+  const stores: StoreOption[] = isOwner ? await (async () => {
+    const [list, cjStores] = await Promise.all([
+      prisma.vendor.findMany({ where: { isApproved: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      cjFulfilledVendorIds(prisma)
+    ]);
+    return list.map((store) => ({ id: store.id, name: store.name, cj: cjStores.includes(store.id) }));
+  })() : [];
 
   const link = (changes: Record<string, string | number | null>) => {
     const next = new URLSearchParams();
@@ -103,7 +115,7 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
           </label>
           <button className="dbz-btn primary" type="submit">{t("Filter")}</button>
         </form>
-        <AdminCatalogTable key={`${view}|${q}|${source}|${page}`} rows={rows} view={view} isOwner={isOwner} />
+        <AdminCatalogTable key={`${view}|${q}|${source}|${page}`} rows={rows} view={view} isOwner={isOwner} stores={stores} />
         {pages > 1 ? <div className="dbz-pager">
           {page > 1 ? <Link className="dbz-btn primary" href={link({ page: page - 1 })}>{t("Previous Page")}</Link> : null}
           <span>{t("Page")} {t.num(page)} / {t.num(pages)} · {t.num(total)} {t("products")}</span>

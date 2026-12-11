@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, BadgeCheck, Star } from "lucide-react";
 import { ProductCard } from "@/components/ProductCard";
 import { HeroCarousel } from "@/components/HeroCarousel";
-import { TrustBadges } from "@/components/TrustBadges";
+import { DeliverySteps } from "@/components/DeliverySteps";
 import { VendorLogo } from "@/components/VendorLogo";
 import type { HomepageData } from "@/lib/catalog-server";
 import type { Product } from "@/lib/catalog";
@@ -37,7 +37,7 @@ export function Storefront({ rails: { featured: featuredProducts, bestSellers, n
   return (
     <>
       <HeroCarousel slides={heroSlides} />
-      <TrustBadges />
+      <DeliverySteps />
       <section className="section-wrap" id="categories">
         <div className="section-heading"><div><span className="eyebrow">{t("Shop by category")}</span><h2>{t("Popular categories")}</h2></div><Link className="section-link" href="/search">{t("All categories")} <ArrowRight size={14} /></Link></div>
         <div className="category-grid">{homepageCategories.map((category) => <Link className="category-tile" href={`/categories/${encodeURIComponent(category.slug)}`} key={category.slug}>
@@ -81,6 +81,6 @@ function ProductRail({ rail }: { rail: Rail }) {
   const { t } = useI18n();
   return <section className="section-wrap" id={rail.id}>
     <div className="section-heading"><div><span className="eyebrow">{t(rail.eyebrow)}</span><h2>{t(rail.title)}</h2><p>{t(rail.text)}</p></div><Link className="section-link" href={rail.href}>{t(rail.link)} <ArrowRight size={14} /></Link></div>
-    <div className="product-grid">{rail.products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+    <div className={rail.id === "featured" ? "product-grid product-grid-featured" : "product-grid"}>{rail.products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
   </section>;
 }
