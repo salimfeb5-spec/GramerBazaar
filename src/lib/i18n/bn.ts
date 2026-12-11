@@ -4187,4 +4187,18 @@ export const bn: Record<string, string> = {
   "Receive your products": "পণ্য হাতে পান",
   "Check the parcel at your door and pay.": "দরজায় পার্সেল দেখে নিয়ে মূল্য পরিশোধ করুন।",
   "Step {n}": "ধাপ {n}",
+  // Login page video (Admin → Homepage)
+  "Watch the video": "ভিডিওটি দেখুন",
+  "Learn about GramerBazaar": "গ্রামেরবাজার সম্পর্কে জানুন",
+  "Watch the video to easily understand how GramerBazaar works, how to shop and how to join as a seller.": "ভিডিওটি দেখে গ্রামেরবাজার কীভাবে কাজ করে, কীভাবে কেনাকাটা করবেন এবং কীভাবে বিক্রেতা হিসেবে যোগ দেবেন তা সহজে বুঝুন।",
+  "Homepage / Login Page Video URL": "হোমপেজ / লগইন পেজের ভিডিও URL",
+  "Paste any YouTube link (watch, youtu.be, shorts or embed). Leave it empty to hide the video.": "যেকোনো YouTube লিংক দিন (watch, youtu.be, shorts বা embed)। ভিডিও লুকাতে ঘরটি ফাঁকা রাখুন।",
+  "Saved. The login page now shows this video.": "সংরক্ষিত। লগইন পেজে এখন এই ভিডিওটি দেখাচ্ছে।",
+  "Saved. No video: the login form is shown on its own.": "সংরক্ষিত। কোনো ভিডিও নেই: লগইন ফর্ম একাই দেখানো হচ্ছে।",
+  "No video saved: the login form is shown on its own.": "কোনো ভিডিও সংরক্ষিত নেই: লগইন ফর্ম একাই দেখানো হচ্ছে।",
+  "Live on the login page": "লগইন পেজে চালু আছে",
+  "Open on YouTube": "YouTube-এ খুলুন",
+  "Only the Master Admin can change the login page video.": "শুধু মাস্টার অ্যাডমিন লগইন পেজের ভিডিও পরিবর্তন করতে পারেন।",
+  "The YouTube video shown on the login page, left of the sign-in form. Changes are live as soon as you save; leave it empty to hide the video.": "লগইন পেজে সাইন-ইন ফর্মের বাম পাশে দেখানো YouTube ভিডিও। সংরক্ষণ করলেই পরিবর্তন চালু হয়; ভিডিও লুকাতে ফাঁকা রাখুন।",
+  "That is not a YouTube video link. Paste a link like https://www.youtube.com/watch?v=… or https://youtu.be/…": "এটি YouTube ভিডিও লিংক নয়। https://www.youtube.com/watch?v=… বা https://youtu.be/… এর মতো লিংক দিন।",
 };

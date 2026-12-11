@@ -1945,3 +1945,26 @@ html[lang^="bn"] .button-primary, html[lang^="bn"] .button-outline, html[lang^="
 [data-theme="dark"] .delivery-steps { background: linear-gradient(180deg, #11201a, #0f1a15); border-color: #213a2c; }
 [data-theme="dark"] .delivery-step { background: #15241d; border-color: #24402f; }
 [data-theme="dark"] .delivery-trust li { background: #15241d; border-color: #24402f; color: #7fe0a2; }
+
+/* ===================== Login page: Admin video (left) + sign-in form (right) ===================== */
+.auth-split { max-width: 1240px; display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); gap: 36px; align-items: start; }
+.auth-split-media, .auth-split-form { min-width: 0; }
+.auth-split-form .form-card { width: 100%; max-width: 480px; margin: 0 0 0 auto; box-shadow: 0 18px 48px rgba(7, 27, 54, .1); }
+.login-video { padding: 26px; border: 1px solid #e6ecf2; border-radius: 20px; background: #fff; box-shadow: 0 18px 48px rgba(7, 27, 54, .08); }
+.login-video .eyebrow { color: #16833b; }
+.login-video h2 { margin: 6px 0 8px; font: 700 clamp(24px, 2.6vw, 32px)/1.25 var(--stack-heading); color: var(--ink); }
+.login-video p { margin: 0 0 18px; color: var(--muted); font-size: 15px; line-height: 1.6; }
+.login-video-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #0b1410; box-shadow: 0 14px 34px rgba(0, 0, 0, .2); }
+.login-video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+@media (max-width: 1024px) { .auth-split { gap: 24px; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); } .login-video { padding: 18px; } }
+@media (max-width: 860px) {
+  .auth-split { grid-template-columns: 1fr; gap: 20px; }
+  .auth-split-form .form-card { margin: 0 auto; max-width: 520px; }
+  .login-video { padding: 16px; border-radius: 16px; }
+  .login-video p { font-size: 14px; margin-bottom: 14px; }
+}
+[data-theme="dark"] .login-video { background: #15212d; border-color: #2a3a4a; }
+.home-video-preview { display: flex; align-items: center; gap: 12px; }
+.home-video-preview img { width: 160px; height: 90px; object-fit: cover; border-radius: 10px; }
+.home-video-preview span { display: grid; gap: 4px; font-weight: 600; color: #15803d; }
+.home-video-preview a { font-weight: 500; color: var(--primary-dark); }

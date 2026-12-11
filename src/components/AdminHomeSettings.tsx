@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2, Search, X } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
 import { Alert } from "@/components/AdminAlert";
+import { youtubeVideoId } from "@/lib/youtube";
 
 async function send<T>(url: string, method: "PUT" | "GET", body?: unknown): Promise<T> {
   const response = await fetch(url, method === "GET" ? { cache: "no-store" } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -16,32 +17,37 @@ async function send<T>(url: string, method: "PUT" | "GET", body?: unknown): Prom
 const Spinner = () => <Loader2 size={16} className="dbz-spin" aria-hidden />;
 type Note = { tone: "ok" | "bad"; text: string } | null;
 
-/** Home Page Settings: YouTube video below the login / register area. */
-export function HomeVideoSettings({ initialUrl, initialEnabled }: { initialUrl: string; initialEnabled: boolean }) {
+/** Home Page Settings: "Homepage / Login Page Video URL" (Master Admin). Shown left of the login form. */
+export function HomeVideoSettings({ initialUrl, canEdit }: { initialUrl: string; canEdit: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
   const [url, setUrl] = useState(initialUrl);
-  const [enabled, setEnabled] = useState(initialEnabled);
+  const [savedId, setSavedId] = useState<string | null>(youtubeVideoId(initialUrl));
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true); setNote(null);
     try {
-      await send("/api/admin/homepage/video", "PUT", { url: url.trim(), enabled });
-      setNote({ tone: "ok", text: enabled ? t("Saved. The video is now shown below the login and register forms.") : t("Saved. The video section is hidden.") });
+      const result = await send<{ videoId: string | null }>("/api/admin/homepage/video", "PUT", { url: url.trim() });
+      setSavedId(result.videoId);
+      setNote({ tone: "ok", text: result.videoId ? t("Saved. The login page now shows this video.") : t("Saved. No video: the login form is shown on its own.") });
       router.refresh();
     } catch (error) {
-      setNote({ tone: "bad", text: error instanceof Error ? error.message : t("Could not save.") });
+      setNote({ tone: "bad", text: error instanceof Error ? t(error.message) : t("Could not save.") });
     } finally { setBusy(false); }
   }
   return <form onSubmit={save} style={{ display: "grid", gap: 14 }}>
-    <label className="dbz-field">{t("YouTube Video URL")}
-      <input className="dbz-input" type="url" inputMode="url" placeholder="https://www.youtube.com/watch?v=…" value={url} onChange={(event) => setUrl(event.target.value)} maxLength={500} />
-      <small>{t("Paste any YouTube link (watch, youtu.be, shorts or embed). It is shown below the login / register area.")}</small>
+    <label className="dbz-field">{t("Homepage / Login Page Video URL")}
+      <input className="dbz-input" type="url" inputMode="url" placeholder="https://youtu.be/…" value={url} onChange={(event) => setUrl(event.target.value)} maxLength={500} readOnly={!canEdit} aria-readonly={!canEdit} />
+      <small>{t("Paste any YouTube link (watch, youtu.be, shorts or embed). Leave it empty to hide the video.")}</small>
     </label>
-    <label className="dbz-switch"><span><strong>{t("Enable video")}</strong><small>{t("Switch off to hide the whole video section.")}</small></span><input type="checkbox" role="switch" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /></label>
-    <div className="dbz-actions"><button className="dbz-btn primary" type="submit" disabled={busy}>{busy ? <Spinner /> : <Check size={16} aria-hidden />}{t("Save")}</button></div>
+    {savedId ? <div className="home-video-preview">
+      <img src={`https://i.ytimg.com/vi/${savedId}/mqdefault.jpg`} alt="" width={160} height={90} loading="lazy" />
+      <span>{t("Live on the login page")}<a href={`https://www.youtube.com/watch?v=${savedId}`} target="_blank" rel="noopener noreferrer">{t("Open on YouTube")}</a></span>
+    </div> : <small style={{ color: "var(--muted)" }}>{t("No video saved: the login form is shown on its own.")}</small>}
+    {canEdit ? <div className="dbz-actions"><button className="dbz-btn primary" type="submit" disabled={busy}>{busy ? <Spinner /> : <Check size={16} aria-hidden />}{t("Save")}</button></div>
+      : <Alert tone="warn">{t("Only the Master Admin can change the login page video.")}</Alert>}
     {note ? <Alert tone={note.tone}>{note.text}</Alert> : null}
   </form>;
 }

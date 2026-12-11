@@ -1,40 +1,16 @@
 /**
  * Admin → Homepage management → Home Page Settings (stored in SiteSetting, no code change needed).
- *   home.video.url       YouTube URL pasted by the admin
- *   home.video.enabled   "true" / "false"
+ *   home.video.url       "Homepage / Login Page Video URL" (Master Admin); shown left of the login form
+ *   home.video.enabled   kept in sync with the URL ("true" when a valid YouTube URL is saved)
  *   home.featuredSlots   JSON array of 15 product ids (or null) for the homepage Featured grid
  */
 import { prisma } from "@/lib/prisma";
+import { youtubeEmbedUrl, youtubeVideoId } from "@/lib/youtube";
+
+export { youtubeEmbedUrl, youtubeVideoId };
 
 export const FEATURED_SLOT_COUNT = 15;
 const KEYS = { videoUrl: "home.video.url", videoEnabled: "home.video.enabled", featuredSlots: "home.featuredSlots" } as const;
-
-/**
- * YouTube video id from any common URL form (watch, youtu.be, shorts, embed, live, m./music.),
- * or from a bare 11-character id. Anything else → null.
- */
-export function youtubeVideoId(input: string | null | undefined): string | null {
-  const value = (input ?? "").trim();
-  if (!value) return null;
-  if (/^[A-Za-z0-9_-]{11}$/.test(value)) return value;
-  let url: URL;
-  try { url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`); } catch { return null; }
-  const host = url.hostname.replace(/^(www|m|music)\./, "").toLowerCase();
-  let id: string | null = null;
-  if (host === "youtu.be") id = url.pathname.split("/")[1] ?? null;
-  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
-    if (url.pathname === "/watch") id = url.searchParams.get("v");
-    else {
-      const match = url.pathname.match(/^\/(?:embed|shorts|live|v)\/([^/?#]+)/);
-      id = match?.[1] ?? null;
-    }
-  }
-  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
-}
-
-export function youtubeEmbedUrl(id: string) {
-  return `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1`;
-}
 
 export function normaliseSlots(value: unknown): Array<string | null> {
   const list = Array.isArray(value) ? value : [];
@@ -59,10 +35,13 @@ export async function getHomeVideo() {
   const url = settings.get(KEYS.videoUrl) ?? "";
   const enabled = settings.get(KEYS.videoEnabled) === "true";
   const id = youtubeVideoId(url);
-  return { url, enabled, id, embedUrl: id ? youtubeEmbedUrl(id) : null, visible: Boolean(enabled && id) };
+  // Admin → Homepage → "Homepage / Login Page Video URL": the video shows whenever a valid YouTube URL is
+  // saved; an empty URL hides it. (enabled is kept in sync with the URL by saveHomeVideo.)
+  return { url, enabled, id, embedUrl: id ? youtubeEmbedUrl(id) : null, visible: Boolean(id) };
 }
 
 export async function saveHomeVideo(input: { url: string; enabled: boolean }) {
+  input = { url: input.url, enabled: Boolean(youtubeVideoId(input.url)) };
   await prisma.$transaction([
     prisma.siteSetting.upsert({ where: { key: KEYS.videoUrl }, create: { key: KEYS.videoUrl, value: input.url }, update: { value: input.url } }),
     prisma.siteSetting.upsert({ where: { key: KEYS.videoEnabled }, create: { key: KEYS.videoEnabled, value: String(input.enabled) }, update: { value: String(input.enabled) } })

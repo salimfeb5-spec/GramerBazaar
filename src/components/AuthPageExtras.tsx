@@ -12,8 +12,8 @@ const STEPS = [
   { icon: CircleDollarSign, title: "Cash on Delivery / Payment completed", text: "Pay cash on delivery, or the payment is already done online." }
 ] as const;
 
-/** Below the login / register form: how shopping and delivery works, then the admin-managed YouTube video. */
-export async function AuthPageExtras() {
+/** Below the login / register form: how shopping and delivery works, then (register page) the admin-managed YouTube video. The login page shows the video beside the form instead. */
+export async function AuthPageExtras({ showVideo = true }: { showVideo?: boolean } = {}) {
   const [t, video] = await Promise.all([getT(), getHomeVideo()]);
   return <div className="auth-extras">
     <section className="how-it-works" aria-labelledby="how-it-works-title">
@@ -33,7 +33,7 @@ export async function AuthPageExtras() {
         })}
       </ol>
     </section>
-    {video.visible && video.id ? <section className="auth-video" aria-labelledby="auth-video-title">
+    {showVideo && video.visible && video.id ? <section className="auth-video" aria-labelledby="auth-video-title">
       <h2 id="auth-video-title">{t("Watch: shopping on GramerBazaar")}</h2>
       <div className="auth-video-frame">
         <YouTubeFacade videoId={video.id!} title={t("GramerBazaar video")} playLabel={t("Play video")} />

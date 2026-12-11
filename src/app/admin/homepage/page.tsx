@@ -1,6 +1,7 @@
 import { AdminAction } from "@/components/AdminAction";
 import { PortalNavigation } from "@/components/PortalNavigation";
 import { requireAdmin } from "@/lib/portal-access";
+import { isOwnerRole } from "@/lib/admin-roles";
 import { prisma } from "@/lib/prisma";
 import { AdminHeroSlides } from "@/components/AdminHeroSlides";
 import { FeaturedSlots, HomeVideoSettings, type SlotProduct } from "@/components/AdminHomeSettings";
@@ -14,7 +15,8 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminHomepagePage() {
   const t = await getT();
-  await requireAdmin();
+  const session = await requireAdmin();
+  const isOwner = isOwnerRole(session.user.role);
   await ensureDefaultHeroSlides();
   const [vendors, categories, slides, video, slotIds] = await Promise.all([
     prisma.vendor.findMany({
@@ -50,8 +52,8 @@ export default async function AdminHomepagePage() {
     <PortalNavigation type="admin" />
     <div className="dbz" style={{ marginTop: 24 }}>
       <section className="dbz-card" id="home-settings" aria-labelledby="home-settings-title">
-        <div className="dbz-card-head"><div><h2 id="home-settings-title">{t("Home Page Settings")}</h2><p>{t("Video shown below the login / register area. Changes are live as soon as you save.")}</p></div></div>
-        <HomeVideoSettings initialUrl={video.url} initialEnabled={video.enabled} />
+        <div className="dbz-card-head"><div><h2 id="home-settings-title">{t("Home Page Settings")}</h2><p>{t("The YouTube video shown on the login page, left of the sign-in form. Changes are live as soon as you save; leave it empty to hide the video.")}</p></div></div>
+        <HomeVideoSettings initialUrl={video.url} canEdit={isOwner} />
       </section>
 
       <section className="dbz-card" id="featured-products" aria-labelledby="featured-title">

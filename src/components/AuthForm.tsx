@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { FormEvent, useState, useSyncExternalStore } from "react";
+import { FormEvent, useState, useSyncExternalStore, type ReactNode } from "react";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/types";
 import { useRouter } from "next/navigation";
@@ -27,7 +27,7 @@ const signInMessages: Record<string, string> = {
 
 const noSocial: SocialProviders = { google: false, facebook: false };
 
-export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER", social = noSocial }: { mode: "login" | "register"; redirectTo?: string; accountType?: "CUSTOMER" | "AFFILIATE"; social?: SocialProviders }) {
+export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER", social = noSocial, aside }: { mode: "login" | "register"; redirectTo?: string; accountType?: "CUSTOMER" | "AFFILIATE"; social?: SocialProviders; /** Login page: Admin-managed video, shown left of the form (stacked above it on mobile). */ aside?: ReactNode }) {
   const { t } = useI18n();
   const router = useRouter();
   const [error, setError] = useState("");
@@ -166,8 +166,7 @@ export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER", soc
     }
   }
 
-  return <main className="subpage" style={{ paddingTop: 32 }}>
-    <div className="form-card">
+  const card = <div className="form-card">
       <Image className="auth-logo" src="/assets/logo/gramerbazaar-logo-v2.png" alt="GramerBazaar — বাংলাদেশের বিশ্বস্ত অনলাইন বাজার" width={900} height={467} sizes="200px" priority />
       <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Your GramerBazaar account")}</span>
       <h1>{isRegister && accountType === "AFFILIATE" ? t("Create an affiliate account") : isRegister ? t("Join the GramerBazaar") : t("Welcome back")}</h1>
@@ -199,6 +198,11 @@ export function AuthForm({ mode, redirectTo = "/", accountType = "CUSTOMER", soc
         <Link style={{ color: "var(--primary-dark)", fontWeight: 700 }} href={isRegister ? "/login" : "/register"}>{isRegister ? t("Sign in") : t("Create an account")}</Link>
       </p>
       {!isRegister && <p style={{ textAlign: "center", fontSize: 11, margin: "10px 0 0" }}><Link style={{ color: "var(--primary-dark)", fontWeight: 700 }} href="/forgot-password">{t("Forgot password?")}</Link> · <Link style={{ color: "var(--primary-dark)", fontWeight: 700 }} href="/verify-email">{t("Resend verification")}</Link></p>}
-    </div>
+    </div>;
+  // With a video: two columns (video left, form right); without: the form stays centred as before.
+  if (aside) return <main className="subpage auth-split" style={{ paddingTop: 32 }}>
+    <section className="auth-split-media">{aside}</section>
+    <div className="auth-split-form">{card}</div>
   </main>;
+  return <main className="subpage" style={{ paddingTop: 32 }}>{card}</main>;
 }
