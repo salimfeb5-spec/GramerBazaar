@@ -5,18 +5,21 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, EyeOff, Loader2, Pencil, RotateCcw, Search, Store, Trash2, X } from "lucide-react";
 import { discountPercent } from "@/lib/pricing";
+import { categoryLabel } from "@/lib/i18n/categories";
+import { subcategoryLabel, type SubcategoryOption } from "@/lib/subcategories";
 import { useI18n } from "@/components/I18nProvider";
 import { Alert } from "@/components/AdminAlert";
 
 export type CatalogRow = {
   id: string; name: string; slug: string; image: string | null; store: string | null; storeSlug: string | null;
   source: "dropbazar" | "cj" | "vendor"; cost: number | null; costLabel: "Supplier cost" | "Vendor price";
-  storeId: string | null;
+  storeId: string | null; categoryId: string; subcategoryId: string | null;
   /** Selling Price = what customers pay (Product.price). Original Price = Product.compareAt (null = no discount). */
   sellingPrice: number; originalPrice: number | null; price: number; stock: number; hasVariants: boolean;
   status: string; live: boolean; priceLocked: boolean;
 };
 export type StoreOption = { id: string; name: string; cj: boolean };
+export type CategoryOption = { id: string; name: string; slug: string };
 type Action = "unpublish" | "delete" | "restore" | "purge";
 type Note = { tone: "ok" | "bad" | "warn"; text: React.ReactNode } | null;
 
@@ -82,8 +85,11 @@ function StorePicker({ stores, value, onChange, cjOnly }: { stores: StoreOption[
   </div>;
 }
 
-function EditDialog({ row, stores, isOwner, onClose, onSaved }: { row: CatalogRow; stores: StoreOption[]; isOwner: boolean; onClose: () => void; onSaved: (text: string) => void }) {
-  const { t } = useI18n();
+function EditDialog({ row, stores, isOwner, categories, subcategories, onClose, onSaved }: { row: CatalogRow; stores: StoreOption[]; isOwner: boolean; categories: CategoryOption[]; subcategories: SubcategoryOption[]; onClose: () => void; onSaved: (text: string) => void }) {
+  const { t, locale } = useI18n();
+  const [categoryId, setCategoryId] = useState(row.categoryId);
+  const [subcategoryId, setSubcategoryId] = useState(row.subcategoryId ?? "");
+  const subOptions = subcategories.filter((sub) => sub.categoryId === categoryId && (sub.isActive || sub.id === row.subcategoryId));
   const [name, setName] = useState(row.name);
   const [selling, setSelling] = useState(String(row.sellingPrice));
   const [original, setOriginal] = useState(row.originalPrice === null ? "" : String(row.originalPrice));
@@ -101,7 +107,7 @@ function EditDialog({ row, stores, isOwner, onClose, onSaved }: { row: CatalogRo
     event.preventDefault();
     setBusy(true); setError(null);
     try {
-      await post({ action: "edit", productId: row.id, name: name.trim(), sellingPrice: sellingValue, originalPrice: originalValue, ...(row.hasVariants ? {} : { stock: Number(stock) }) });
+      await post({ action: "edit", productId: row.id, name: name.trim(), sellingPrice: sellingValue, originalPrice: originalValue, categoryId, subcategoryId: subcategoryId || null, ...(row.hasVariants ? {} : { stock: Number(stock) }) });
       let moved = "";
       if (storeChanged && storeId) {
         const result = await post<{ storeName: string }>({ action: "move", productId: row.id, vendorId: storeId });
@@ -115,6 +121,10 @@ function EditDialog({ row, stores, isOwner, onClose, onSaved }: { row: CatalogRo
   return <form className="catalog-dialog-body" onSubmit={save}>
     <h2>{t("Edit product")}</h2>
     <label className="dbz-field">{t("Product name")}<input className="dbz-input" value={name} onChange={(event) => setName(event.target.value)} minLength={3} maxLength={120} required /></label>
+    <div className="dbz-fields">
+      <label className="dbz-field">{t("Main Category")}<select className="dbz-input" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSubcategoryId(""); }}>{categories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category.slug, category.name, locale)}</option>)}</select></label>
+      <label className="dbz-field">{t("Subcategory")}<select className="dbz-input" value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)} disabled={!subOptions.length}><option value="">{subOptions.length ? t("No subcategory") : t("No subcategories in this category")}</option>{subOptions.map((sub) => <option key={sub.id} value={sub.id}>{subcategoryLabel(sub, locale)}</option>)}</select></label>
+    </div>
     <div className="dbz-field">{t("Store Name")}
       {isOwner && stores.length ? <StorePicker stores={stores} value={storeId} onChange={setStoreId} cjOnly={row.source === "cj"} /> : <input className="dbz-input" value={row.store ?? "—"} readOnly aria-readonly="true" />}
       <small>{isOwner ? t("Moves only this product to the chosen store. Other products, the stores, orders, payouts and reviews do not change.") : t("Only the Master Admin can move a product to another store.")}</small>
@@ -149,7 +159,7 @@ function statusBadge(row: CatalogRow, t: (key: string) => string) {
   return <span className="dbz-badge">{t(row.status === "DRAFT" ? "Draft" : row.status === "SUSPENDED" ? "Suspended" : row.status === "SOLD" ? "Sold" : "Not live")}</span>;
 }
 
-export function AdminCatalogTable({ rows, view, isOwner, stores }: { rows: CatalogRow[]; view: string; isOwner: boolean; stores: StoreOption[] }) {
+export function AdminCatalogTable({ rows, view, isOwner, stores, categories, subcategories }: { rows: CatalogRow[]; view: string; isOwner: boolean; stores: StoreOption[]; categories: CategoryOption[]; subcategories: SubcategoryOption[] }) {
   const { t } = useI18n();
   const router = useRouter();
   const [selected, setSelected] = useState<string[]>([]);
@@ -218,7 +228,7 @@ export function AdminCatalogTable({ rows, view, isOwner, stores }: { rows: Catal
     </div>
 
     <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} label={t("Edit product")}>
-      {editing ? <EditDialog row={editing} stores={stores} isOwner={isOwner} onClose={() => setEditing(null)} onSaved={(text) => { setEditing(null); setNote({ tone: "ok", text }); router.refresh(); }} /> : null}
+      {editing ? <EditDialog row={editing} stores={stores} isOwner={isOwner} categories={categories} subcategories={subcategories} onClose={() => setEditing(null)} onSaved={(text) => { setEditing(null); setNote({ tone: "ok", text }); router.refresh(); }} /> : null}
     </Dialog>
     <Dialog open={Boolean(confirming)} onClose={() => setConfirming(null)} label={t("Confirm")}>
       {confirming ? <div className="catalog-dialog-body">

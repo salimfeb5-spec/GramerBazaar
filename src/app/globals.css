@@ -1968,3 +1968,29 @@ html[lang^="bn"] .button-primary, html[lang^="bn"] .button-outline, html[lang^="
 .home-video-preview img { width: 160px; height: 90px; object-fit: cover; border-radius: 10px; }
 .home-video-preview span { display: grid; gap: 4px; font-weight: 600; color: #15803d; }
 .home-video-preview a { font-weight: 500; color: var(--primary-dark); }
+
+/* ===================== Subcategories: storefront chips + Admin → Categories ===================== */
+.subcat-chips { display: flex; gap: 8px; margin: -10px 0 20px; padding: 10px; overflow-x: auto; scrollbar-width: none; border: 1px solid #e2ecf3; border-radius: 14px; background: #f7fbfd; }
+.subcat-chips::-webkit-scrollbar { display: none; }
+.subcat-chips button { flex: none; min-height: 38px; padding: 0 14px; border: 1px solid #d6e3ec; border-radius: 999px; background: #fff; color: var(--ink); font: 600 13px/1 var(--stack-body); cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s, color .15s; }
+.subcat-chips button:hover { border-color: #16833b; color: #0e6a2f; }
+.subcat-chips button.is-active { background: #16833b; border-color: #16833b; color: #fff; }
+@media (max-width: 600px) { .subcat-chips { margin: -12px -4px 16px; border-radius: 12px; } .subcat-chips button { min-height: 40px; } }
+[data-theme="dark"] .subcat-chips { background: #13202b; border-color: #2a3a4a; }
+[data-theme="dark"] .subcat-chips button { background: #182633; border-color: #2a3a4a; }
+[data-theme="dark"] .subcat-chips button.is-active { background: #16833b; border-color: #16833b; }
+.subcat-admin { display: grid; gap: 16px; margin-top: 20px; }
+.subcat-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.subcat-card-head h2 { margin: 0; font-size: 19px; }
+.subcat-card-head small { color: var(--muted); }
+.subcat-list ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.subcat-list li { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px; border: 1px solid #e6edf3; border-radius: 12px; }
+.subcat-list li.is-off { opacity: .6; background: #f7f8fa; }
+.subcat-count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.subcat-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.subcat-add { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) auto; gap: 8px; padding-top: 10px; border-top: 1px dashed #d6e3ec; }
+.subcat-empty { color: var(--muted); margin: 0 0 10px; }
+@media (max-width: 760px) {
+  .subcat-list li, .subcat-add { grid-template-columns: 1fr; }
+  .subcat-actions { justify-content: flex-start; }
+}

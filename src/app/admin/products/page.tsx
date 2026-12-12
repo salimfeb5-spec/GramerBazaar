@@ -1,3 +1,4 @@
+import { listSubcategories } from "@/lib/subcategories";
 import Image from "next/image";
 import { AdminProductReview } from "@/components/AdminProductReview";
 import { AdminProductEditForm, type AdminEditableProduct } from "@/components/AdminProductEditForm";
@@ -13,7 +14,7 @@ import { getT } from "@/lib/i18n/server";
 export default async function AdminProductsPage() {
   const t = await getT();
   await requireAdmin();
-  const [pendingProducts, reviewedProducts, categories] = await Promise.all([
+  const [pendingProducts, reviewedProducts, categories, subcategories] = await Promise.all([
     prisma.product.findMany({
       where: { vendorId: { not: null }, approvalStatus: "PENDING" },
       select: {
@@ -33,6 +34,7 @@ export default async function AdminProductsPage() {
         brand: true,
         tags: true,
         categoryId: true,
+        subcategoryId: true,
         itemLength: true,
         itemWidth: true,
         itemHeight: true,
@@ -77,7 +79,8 @@ export default async function AdminProductsPage() {
       orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }],
       take: 100
     }),
-    prisma.category.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } })
+    prisma.category.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    listSubcategories(prisma)
   ]);
   return <main className="subpage">
     <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Marketplace operations")}</span>
@@ -90,6 +93,7 @@ export default async function AdminProductsPage() {
           id: product.id,
           name: product.name,
           categoryId: product.categoryId,
+          subcategoryId: product.subcategoryId ?? "",
           description: sanitizeProductDescription(product.description),
           image: product.image,
           images: product.images,
@@ -141,7 +145,7 @@ export default async function AdminProductsPage() {
         </details>
         <details className="admin-product-edit">
           <summary className="button-outline">{t("Edit Product")}</summary>
-          <AdminProductEditForm product={editableProduct} categories={categories} />
+          <AdminProductEditForm product={editableProduct} categories={categories} subcategories={subcategories} />
         </details>
         <AdminProductReview productId={product.id} approvalStatus={product.approvalStatus} />
       </article>;

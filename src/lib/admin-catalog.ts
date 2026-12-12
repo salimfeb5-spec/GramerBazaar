@@ -6,6 +6,7 @@
  * Delete    = Unpublish + deletedAt (shown in Trash). Restore brings back the status the product had.
  * Permanent delete only from Trash, and never for products with order history.
  */
+import { resolveSubcategoryId, SubcategoryError } from "@/lib/subcategories";
 import { randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient, ProductStatus } from "@prisma/client";
 import { isModeratedProductStatus } from "@/lib/product-status";
@@ -105,15 +106,23 @@ export class CatalogPermissionError extends Error {
 }
 
 /** Admin price edit. Supplier-linked prices are locked so the supplier sync no longer overwrites them. */
-export async function updateCatalogProduct(db: PrismaClient, productId: string, input: { name?: string; stock?: number | null; sellingPrice: number; originalPrice: number | null }, actor: Actor) {
+export async function updateCatalogProduct(db: PrismaClient, productId: string, input: { name?: string; stock?: number | null; sellingPrice: number; originalPrice: number | null; categoryId?: string; subcategoryId?: string | null }, actor: Actor) {
   const fields = priceFields(input.sellingPrice, input.originalPrice);
-  const product = await db.product.findUnique({ where: { id: productId }, select: { id: true, productVariants: { select: { id: true } }, dropbazarLink: { select: { id: true } }, cjLink: { select: { id: true } } } });
+  const product = await db.product.findUnique({ where: { id: productId }, select: { id: true, categoryId: true, subcategoryId: true, productVariants: { select: { id: true } }, dropbazarLink: { select: { id: true } }, cjLink: { select: { id: true } } } });
   if (!product) throw new Error("That product could not be found.");
+  // Main category → subcategory (optional; only sent by the edit window when it shows the pickers).
+  let categoryFields: { categoryId?: string; subcategoryId?: string | null } = {};
+  if (input.categoryId !== undefined) {
+    const category = await db.category.findUnique({ where: { id: input.categoryId }, select: { id: true } });
+    if (!category) throw new SubcategoryError("Choose an available main category.");
+    categoryFields = { categoryId: category.id, subcategoryId: await resolveSubcategoryId(db, category.id, input.subcategoryId ?? null, product.subcategoryId) };
+  }
   await db.$transaction(async (tx) => {
     await tx.product.update({
       where: { id: productId },
       data: {
         ...fields,
+        ...categoryFields,
         // Supplier imports keep vendorPrice = price (no marketplace fee on them), as at import time.
         ...(product.dropbazarLink || product.cjLink ? { vendorPrice: fields.price } : {}),
         ...(input.name ? { name: input.name } : {}),

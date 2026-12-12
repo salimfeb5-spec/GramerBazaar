@@ -107,91 +107,91 @@ model DeliveryDisputeAudit {
 }
 
 model User {
-  id                         String                     @id @default(cuid())
-  name                       String?
-  email                      String?                    @unique
-  emailVerified              DateTime?
-  image                      String?
-  passwordHash               String?
-  role                       Role                       @default(CUSTOMER)
-  createdAt                  DateTime                   @default(now())
-  updatedAt                  DateTime                   @updatedAt
-  isActive                   Boolean                    @default(true)
-  stripeCustomerId           String?                    @unique
-  firstName                  String?
-  lastName                   String?
-  phone                      String?
-  about                      String?
-  imageData                  Bytes?
-  imageType                  String?
-  notificationSoundEnabled   Boolean                    @default(true)
-  themePreference            String                     @default("light")
+  id                                   String                     @id @default(cuid())
+  name                                 String?
+  email                                String?                    @unique
+  emailVerified                        DateTime?
+  image                                String?
+  passwordHash                         String?
+  role                                 Role                       @default(CUSTOMER)
+  createdAt                            DateTime                   @default(now())
+  updatedAt                            DateTime                   @updatedAt
+  isActive                             Boolean                    @default(true)
+  stripeCustomerId                     String?                    @unique
+  firstName                            String?
+  lastName                             String?
+  phone                                String?
+  about                                String?
+  imageData                            Bytes?
+  imageType                            String?
+  notificationSoundEnabled             Boolean                    @default(true)
+  themePreference                      String                     @default("light")
   /// Website and email language: "bn" (Bengali, default) or "en". Set by the language toggle when signed in.
-  languagePreference         String                     @default("bn")
-  registrationCountry        String?
-  registrationState          String?
-  registrationDistrict       String?
-  vipGrantedAt               DateTime?
-  marketingEmailsEnabled     Boolean                    @default(true)
+  languagePreference                   String                     @default("bn")
+  registrationCountry                  String?
+  registrationState                    String?
+  registrationDistrict                 String?
+  vipGrantedAt                         DateTime?
+  marketingEmailsEnabled               Boolean                    @default(true)
   /// "How was your purchase?" emails after delivery. Separate from marketing so guest buyers get them too.
-  reviewRequestEmailsEnabled Boolean                    @default(true)
-  lastLoginAt                DateTime?
+  reviewRequestEmailsEnabled           Boolean                    @default(true)
+  lastLoginAt                          DateTime?
   /// Set on accounts created in Sub-Admin Management (role SUB_ADMIN decides access).
-  isSubAdmin                 Boolean                    @default(false)
-  deletedAt                  DateTime?
-  deletedById                String?
-  passwordChangedAt          DateTime?
+  isSubAdmin                           Boolean                    @default(false)
+  deletedAt                            DateTime?
+  deletedById                          String?
+  passwordChangedAt                    DateTime?
   /// Guest checkout customer: created at checkout without a password or email verification.
   /// Cannot sign in until the customer sets a password from an emailed link (then false).
-  isGuest                    Boolean                    @default(false)
+  isGuest                              Boolean                    @default(false)
   /// Second, notification-only email (orders, shipping, delivery, refunds, returns, security alerts).
   /// Never a login. Active only after OTP verification.
   secondaryNotificationEmail           String?
   secondaryNotificationEmailVerifiedAt DateTime?
-  accounts                   Account[]
-  accountTokens              AccountToken[]
-  addresses                  Address[]
-  affiliateAttributions      AffiliateAttribution[]
-  affiliateClicks            AffiliateClickEvent[]
-  affiliateEarnings          AffiliateEarning[]
-  affiliateLinks             AffiliateLink[]
-  affiliatePayouts           AffiliatePayout[]
-  affiliatePayoutAccount     AffiliatePayoutAccount?
-  affiliateWallet            AffiliateWallet?
-  cartItems                  CartItem[]
-  deliveryDisputes           DeliveryDispute[]
-  deliveryDisputeAuditEvents DeliveryDisputeAudit[]     @relation("DeliveryDisputeAuditActor")
-  ledgerEntries              FinancialLedgerEntry[]
-  marketingCartRevisions     MarketingCartRevision[]
-  marketingCartState         MarketingCartState?
-  marketingEmails            MarketingEmail[]
-  marketingPreferenceEvents  MarketingPreferenceEvent[]
-  marketingQueueItems        MarketingQueueItem[]
-  notifications              Notification[]
-  orders                     Order[]
-  orderEmailActivities       OrderEmailActivity[]
-  adminEditedProducts        Product[]                  @relation("ProductAdminEditor")
-  returnCases                ReturnCase[]               @relation("ReturnCaseCustomer")
-  caseAuditEvents            ReturnCaseAudit[]          @relation("ReturnCaseAuditActor")
-  returnMessages             ReturnMessage[]
-  reviews                    Review[]
-  sessions                   Session[]
-  shipmentStatusAudits       ShipmentStatusAudit[]      @relation("ShipmentStatusAuditActor")
-  socialCampaigns            SocialCampaign[]
-  socialConnections          SocialConnection[]
-  socialPosts                SocialPost[]
-  socialApprovals            SocialPostApproval[]
-  socialPostEvents           SocialPostEvent[]
-  supportMessages            SupportMessage[]
-  supportTickets             SupportTicket[]
-  vendor                     Vendor?
-  wishlist                   WishlistItem[]
-  securityAuditEvents        SecurityAuditEvent[]
-  securityOtps               SecurityOtp[]
-  trustedDevices             TrustedDevice[]
-  userSessions               UserSession[]
-  webAuthnCredentials        WebAuthnCredential[]
-  reviewRequests             ReviewRequest[]
+  accounts                             Account[]
+  accountTokens                        AccountToken[]
+  addresses                            Address[]
+  affiliateAttributions                AffiliateAttribution[]
+  affiliateClicks                      AffiliateClickEvent[]
+  affiliateEarnings                    AffiliateEarning[]
+  affiliateLinks                       AffiliateLink[]
+  affiliatePayouts                     AffiliatePayout[]
+  affiliatePayoutAccount               AffiliatePayoutAccount?
+  affiliateWallet                      AffiliateWallet?
+  cartItems                            CartItem[]
+  deliveryDisputes                     DeliveryDispute[]
+  deliveryDisputeAuditEvents           DeliveryDisputeAudit[]     @relation("DeliveryDisputeAuditActor")
+  ledgerEntries                        FinancialLedgerEntry[]
+  marketingCartRevisions               MarketingCartRevision[]
+  marketingCartState                   MarketingCartState?
+  marketingEmails                      MarketingEmail[]
+  marketingPreferenceEvents            MarketingPreferenceEvent[]
+  marketingQueueItems                  MarketingQueueItem[]
+  notifications                        Notification[]
+  orders                               Order[]
+  orderEmailActivities                 OrderEmailActivity[]
+  adminEditedProducts                  Product[]                  @relation("ProductAdminEditor")
+  returnCases                          ReturnCase[]               @relation("ReturnCaseCustomer")
+  caseAuditEvents                      ReturnCaseAudit[]          @relation("ReturnCaseAuditActor")
+  returnMessages                       ReturnMessage[]
+  reviews                              Review[]
+  sessions                             Session[]
+  shipmentStatusAudits                 ShipmentStatusAudit[]      @relation("ShipmentStatusAuditActor")
+  socialCampaigns                      SocialCampaign[]
+  socialConnections                    SocialConnection[]
+  socialPosts                          SocialPost[]
+  socialApprovals                      SocialPostApproval[]
+  socialPostEvents                     SocialPostEvent[]
+  supportMessages                      SupportMessage[]
+  supportTickets                       SupportTicket[]
+  vendor                               Vendor?
+  wishlist                             WishlistItem[]
+  securityAuditEvents                  SecurityAuditEvent[]
+  securityOtps                         SecurityOtp[]
+  trustedDevices                       TrustedDevice[]
+  userSessions                         UserSession[]
+  webAuthnCredentials                  WebAuthnCredential[]
+  reviewRequests                       ReviewRequest[]
 }
 
 model AffiliatePayoutAccount {
@@ -699,6 +699,7 @@ model Session {
   userId       String
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
 }
 
@@ -742,129 +743,151 @@ model PageVisit {
 }
 
 model Vendor {
-  id                         String                     @id @default(cuid())
-  userId                     String                     @unique
-  name                       String
-  slug                       String                     @unique
-  description                String?
-  isApproved                 Boolean                    @default(false)
+  id                                   String                     @id @default(cuid())
+  userId                               String                     @unique
+  name                                 String
+  slug                                 String                     @unique
+  description                          String?
+  isApproved                           Boolean                    @default(false)
   /// Store owned and operated by GramerBazaar itself (e.g. GramerBazaar Official Store). Customer payments
   /// already land in the marketplace Stripe/PayPal accounts, so it needs no payout account, gets no
   /// vendor payouts, and offers every checkout method. Third-party vendors are always false.
-  isMarketplaceOwned         Boolean                    @default(false)
-  createdAt                  DateTime                   @default(now())
-  updatedAt                  DateTime                   @updatedAt
-  stripeAccountId            String?                    @unique
-  isFeatured                 Boolean                    @default(false)
-  country                    String                     @default("United States")
-  countryCode                String                     @default("BD")
-  city                       String?
-  state                      String?
-  addressLine                String?
-  stripeAccountStatus        String?
-  stripeChargesEnabled       Boolean                    @default(false)
-  stripePayoutsEnabled       Boolean                    @default(false)
-  stripeDetailsSubmitted     Boolean                    @default(false)
-  stripeStatusSyncedAt       DateTime?
-  addressLine2               String?
-  postalCode                 String?
-  district                   String?
-  affiliateProgramEnabled    Boolean                    @default(false)
-  affiliateCommissionPercent Decimal                    @default(0) @db.Decimal(5, 2)
+  isMarketplaceOwned                   Boolean                    @default(false)
+  createdAt                            DateTime                   @default(now())
+  updatedAt                            DateTime                   @updatedAt
+  stripeAccountId                      String?                    @unique
+  isFeatured                           Boolean                    @default(false)
+  country                              String                     @default("United States")
+  countryCode                          String                     @default("BD")
+  city                                 String?
+  state                                String?
+  addressLine                          String?
+  stripeAccountStatus                  String?
+  stripeChargesEnabled                 Boolean                    @default(false)
+  stripePayoutsEnabled                 Boolean                    @default(false)
+  stripeDetailsSubmitted               Boolean                    @default(false)
+  stripeStatusSyncedAt                 DateTime?
+  addressLine2                         String?
+  postalCode                           String?
+  district                             String?
+  affiliateProgramEnabled              Boolean                    @default(false)
+  affiliateCommissionPercent           Decimal                    @default(0) @db.Decimal(5, 2)
   /// Vendor payout accounts (PayPal / Venmo). Owned by Vendor only: these are where a seller is paid.
-  paypalEmail                String?
-  venmoUsername              String?
+  paypalEmail                          String?
+  venmoUsername                        String?
   /// Set when the vendor's PayPal account is verified (admin check, or a PayPal payout to it succeeded).
   /// Cleared when the PayPal email changes. PayPal / Venmo / Pay Later checkout is offered only for
   /// products whose vendor has a verified PayPal account.
-  paypalVerifiedAt           DateTime?
+  paypalVerifiedAt                     DateTime?
   /// Admin control: when true the vendor cannot see Earnings, payouts, Stripe or PayPal/Venmo payout
   /// settings (pages, navigation and APIs). Payouts themselves keep running. Changes are audit-logged.
-  hideEarningsTab            Boolean                    @default(false)
+  hideEarningsTab                      Boolean                    @default(false)
   /// Preferred payout method. Independent of how customers pay: GramerBazaar collects customer funds first.
-  payoutMethod               VendorPayoutMethod?
+  payoutMethod                         VendorPayoutMethod?
   /// Second, notification-only address for order emails (never used to sign in). Active only once
   /// verified with an email OTP (secondaryNotificationEmailVerifiedAt set).
   secondaryNotificationEmail           String?
   secondaryNotificationEmailVerifiedAt DateTime?
   /// Weekly "keep your store active" emails (Admin → Marketing → Vendor Engagement). The vendor can opt out.
-  engagementEmailsEnabled    Boolean                    @default(true)
-  lastEngagementEmailAt      DateTime?
-  engagementEmails           VendorEngagementEmail[]
-  affiliateLinks             AffiliateLink[]
-  ledgerEntries              FinancialLedgerEntry[]
-  orderEmailActivities       OrderEmailActivity[]
-  orderItems                 OrderItem[]
-  products                   Product[]
-  returnCases                ReturnCase[]
-  shipments                  Shipment[]
-  socialLinks                SocialLink[]
-  stripeBankPayouts          StripeBankPayout[]
-  user                       User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  orderEmailDeliveries       VendorOrderEmailDelivery[]
-  payouts                    VendorPayout[]
-  shippingAllocations        VendorShippingAllocation[]
-  earnings                   VendorEarning[]
-  commissionRecords          CommissionRecord[]
-  payoutLogs                 PayoutLog[]
-  wallet                     VendorWallet?
+  engagementEmailsEnabled              Boolean                    @default(true)
+  lastEngagementEmailAt                DateTime?
+  engagementEmails                     VendorEngagementEmail[]
+  affiliateLinks                       AffiliateLink[]
+  ledgerEntries                        FinancialLedgerEntry[]
+  orderEmailActivities                 OrderEmailActivity[]
+  orderItems                           OrderItem[]
+  products                             Product[]
+  returnCases                          ReturnCase[]
+  shipments                            Shipment[]
+  socialLinks                          SocialLink[]
+  stripeBankPayouts                    StripeBankPayout[]
+  user                                 User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderEmailDeliveries                 VendorOrderEmailDelivery[]
+  payouts                              VendorPayout[]
+  shippingAllocations                  VendorShippingAllocation[]
+  earnings                             VendorEarning[]
+  commissionRecords                    CommissionRecord[]
+  payoutLogs                           PayoutLog[]
+  wallet                               VendorWallet?
 }
 
 model Category {
+  id            String        @id @default(cuid())
+  name          String        @unique
+  slug          String        @unique
+  image         String?
+  createdAt     DateTime      @default(now())
+  isFeatured    Boolean       @default(false)
+  products      Product[]
+  subcategories Subcategory[]
+}
+
+/// Subcategory of a main Category (Admin → Categories). name = English, nameBn = Bengali.
+/// Products may have none (subcategoryId is optional), so existing products are unchanged.
+model Subcategory {
   id         String    @id @default(cuid())
-  name       String    @unique
-  slug       String    @unique
-  image      String?
+  categoryId String
+  name       String
+  nameBn     String?
+  slug       String
+  isActive   Boolean   @default(true)
+  sortOrder  Int       @default(0)
   createdAt  DateTime  @default(now())
-  isFeatured Boolean   @default(false)
+  updatedAt  DateTime  @updatedAt
+  category   Category  @relation(fields: [categoryId], references: [id])
   products   Product[]
+
+  @@unique([categoryId, slug])
+  @@index([categoryId, isActive, sortOrder])
 }
 
 model Product {
-  id                    String                @id @default(cuid())
+  id                    String                  @id @default(cuid())
   name                  String
-  slug                  String                @unique
+  slug                  String                  @unique
   description           String
-  price                 Decimal               @db.Decimal(12, 2)
-  compareAt             Decimal?              @db.Decimal(12, 2)
-  currency              String                @default("BDT")
+  price                 Decimal                 @db.Decimal(12, 2)
+  compareAt             Decimal?                @db.Decimal(12, 2)
+  currency              String                  @default("BDT")
   image                 String
-  images                String[]              @default([])
-  stock                 Int                   @default(0)
-  isActive              Boolean               @default(true)
-  isFeatured            Boolean               @default(false)
+  images                String[]                @default([])
+  stock                 Int                     @default(0)
+  isActive              Boolean                 @default(true)
+  isFeatured            Boolean                 @default(false)
   categoryId            String
+  /// Optional subcategory (must belong to categoryId; cleared when the category changes).
+  subcategoryId         String?
   vendorId              String?
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
-  isApproved            Boolean               @default(true)
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  isApproved            Boolean                 @default(true)
   video                 String?
-  variants              String[]              @default([])
-  sku                   String?               @unique
-  shippingWeight        Decimal?              @db.Decimal(10, 3)
-  shippingLength        Decimal?              @db.Decimal(10, 2)
-  shippingWidth         Decimal?              @db.Decimal(10, 2)
-  shippingHeight        Decimal?              @db.Decimal(10, 2)
-  vendorCost            Decimal?              @db.Decimal(12, 2)
-  wholesaleCost         Decimal?              @db.Decimal(12, 2)
-  stockAlertLevel       Int                   @default(5)
-  barcode               String?               @unique
-  status                ProductStatus         @default(ACTIVE)
-  vendorPrice           Decimal?              @db.Decimal(12, 2)
-  itemLength            Decimal?              @db.Decimal(10, 2)
-  itemWidth             Decimal?              @db.Decimal(10, 2)
-  itemHeight            Decimal?              @db.Decimal(10, 2)
-  approvalStatus        ProductApprovalStatus @default(APPROVED)
+  variants              String[]                @default([])
+  sku                   String?                 @unique
+  shippingWeight        Decimal?                @db.Decimal(10, 3)
+  shippingLength        Decimal?                @db.Decimal(10, 2)
+  shippingWidth         Decimal?                @db.Decimal(10, 2)
+  shippingHeight        Decimal?                @db.Decimal(10, 2)
+  vendorCost            Decimal?                @db.Decimal(12, 2)
+  wholesaleCost         Decimal?                @db.Decimal(12, 2)
+  stockAlertLevel       Int                     @default(5)
+  barcode               String?                 @unique
+  status                ProductStatus           @default(ACTIVE)
+  vendorPrice           Decimal?                @db.Decimal(12, 2)
+  itemLength            Decimal?                @db.Decimal(10, 2)
+  itemWidth             Decimal?                @db.Decimal(10, 2)
+  itemHeight            Decimal?                @db.Decimal(10, 2)
+  approvalStatus        ProductApprovalStatus   @default(APPROVED)
   rejectionReason       String?
   reviewedAt            DateTime?
-  contactInfoMatches    String[]              @default([])
-  adultContentMatches   String[]              @default([])
-  imageModerationStatus String                @default("NOT_REVIEWED")
+  contactInfoMatches    String[]                @default([])
+  adultContentMatches   String[]                @default([])
+  imageModerationStatus String                  @default("NOT_REVIEWED")
   brand                 String?
-  tags                  String[]              @default([])
+  tags                  String[]                @default([])
   adminModifiedAt       DateTime?
   adminModifiedById     String?
-  shippingIncluded      Boolean               @default(true)
+  shippingIncluded      Boolean                 @default(true)
   gender                String?
   ageGroup              String?
   hiddenAt              DateTime?
@@ -874,19 +897,20 @@ model Product {
   /// Admin "Delete" (soft delete): product is in the admin Trash, hidden everywhere, restorable.
   deletedAt             DateTime?
   deletedById           String?
-  weightUnit            String?               @default("g")
-  lengthUnit            String?               @default("cm")
-  widthUnit             String?               @default("cm")
-  heightUnit            String?               @default("cm")
+  weightUnit            String?                 @default("g")
+  lengthUnit            String?                 @default("cm")
+  widthUnit             String?                 @default("cm")
+  heightUnit            String?                 @default("cm")
   /// Optional promotional label shown top-right on product cards and the product page. Display only:
   /// never changes price, inventory or approval, and a vendor can change it without re-approval.
   promoBadge            ProductPromoBadge?
   affiliateLinks        AffiliateLink[]
   cartItems             CartItem[]
   orderItems            OrderItem[]
-  adminModifiedBy       User?                 @relation("ProductAdminEditor", fields: [adminModifiedById], references: [id])
-  category              Category              @relation(fields: [categoryId], references: [id])
-  vendor                Vendor?               @relation(fields: [vendorId], references: [id])
+  adminModifiedBy       User?                   @relation("ProductAdminEditor", fields: [adminModifiedById], references: [id])
+  category              Category                @relation(fields: [categoryId], references: [id])
+  subcategory           Subcategory?            @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  vendor                Vendor?                 @relation(fields: [vendorId], references: [id])
   media                 ProductMedia[]
   productVariants       ProductVariant[]
   reviews               Review[]
@@ -903,6 +927,7 @@ model Product {
   dropbazarLink         DropbazarProductLink?
 
   @@index([categoryId, isActive])
+  @@index([subcategoryId])
   @@index([name])
   @@index([status, isApproved, isActive])
   @@index([vendorId])
@@ -916,20 +941,20 @@ model ProductSkuSequence {
 }
 
 model ProductVariant {
-  id              String      @id @default(cuid())
+  id              String         @id @default(cuid())
   productId       String
-  size            String      @default("")
-  color           String      @default("")
-  stock           Int         @default(0)
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
-  attributes      Json        @default("{}")
+  size            String         @default("")
+  color           String         @default("")
+  stock           Int            @default(0)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  attributes      Json           @default("{}")
   sku             String?
-  priceAdjustment Decimal?    @db.Decimal(12, 2)
+  priceAdjustment Decimal?       @db.Decimal(12, 2)
   cartItems       CartItem[]
   orderItems      OrderItem[]
   cjVariantLink   CjVariantLink?
-  product         Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product         Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([productId, sku])
   @@index([productId, stock])
@@ -1104,30 +1129,30 @@ model VendorShippingAllocation {
 }
 
 model OrderItem {
-  id                   String                 @id @default(cuid())
+  id                   String                      @id @default(cuid())
   orderId              String
   productId            String
   productName          String
-  unitPrice            Decimal                @db.Decimal(12, 2)
+  unitPrice            Decimal                     @db.Decimal(12, 2)
   quantity             Int
   vendorId             String?
-  marketplaceFee       Decimal                @default(0) @db.Decimal(12, 2)
-  vendorEarnings       Decimal                @default(0) @db.Decimal(12, 2)
+  marketplaceFee       Decimal                     @default(0) @db.Decimal(12, 2)
+  vendorEarnings       Decimal                     @default(0) @db.Decimal(12, 2)
   productVariantId     String?
   /// International delivery option the customer chose (products with delivery options only).
   shippingTier         ShippingTier?
   /// Admin-only carrier/method name used to fulfil that option. Never shown to customers.
   shippingMethod       String?
   /// Delivery fee charged for this line (BDT, already included in Order.shipping).
-  shippingCost         Decimal?               @db.Decimal(12, 2)
+  shippingCost         Decimal?                    @db.Decimal(12, 2)
   affiliateAttribution AffiliateAttribution?
   affiliateEarning     AffiliateEarning?
   ledgerEntries        FinancialLedgerEntry[]
   reversalAllocations  PaymentReversalAllocation[]
-  order                Order                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product              Product                @relation(fields: [productId], references: [id])
-  productVariant       ProductVariant?        @relation(fields: [productVariantId], references: [id])
-  vendor               Vendor?                @relation(fields: [vendorId], references: [id])
+  order                Order                       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product              Product                     @relation(fields: [productId], references: [id])
+  productVariant       ProductVariant?             @relation(fields: [productVariantId], references: [id])
+  vendor               Vendor?                     @relation(fields: [vendorId], references: [id])
   returnCases          ReturnCase[]
   socialConversion     SocialConversion?
 
@@ -1390,43 +1415,43 @@ model ShipmentStatusAudit {
 }
 
 model VendorPayout {
-  id               String                @id @default(cuid())
-  vendorId         String
-  orderId          String
-  amount           Decimal               @db.Decimal(12, 2)
-  currency         String                @default("BDT")
-  stripeTransferId String?               @unique
-  idempotencyKey   String?               @unique
-  status           String                @default("PENDING")
-  createdAt        DateTime              @default(now())
-  attemptCount     Int                   @default(0)
-  lastAttemptAt    DateTime?
-  failureReason    String?
-  transferStatus   String                @default("NOT_STARTED")
+  id                   String                @id @default(cuid())
+  vendorId             String
+  orderId              String
+  amount               Decimal               @db.Decimal(12, 2)
+  currency             String                @default("BDT")
+  stripeTransferId     String?               @unique
+  idempotencyKey       String?               @unique
+  status               String                @default("PENDING")
+  createdAt            DateTime              @default(now())
+  attemptCount         Int                   @default(0)
+  lastAttemptAt        DateTime?
+  failureReason        String?
+  transferStatus       String                @default("NOT_STARTED")
   /// Where the vendor is paid (vendor's configured payout method at creation/release time).
-  payoutMethod        VendorPayoutMethod @default(STRIPE)
+  payoutMethod         VendorPayoutMethod    @default(STRIPE)
   /// The rail that moves the money: STRIPE_CONNECT (automated), MANUAL (admin sends from PayPal/Venmo),
   /// PAYPAL_PAYOUTS (reserved for automated PayPal/Venmo payouts via the PayPal Payouts API).
-  payoutProvider      PayoutProvider     @default(STRIPE_CONNECT)
+  payoutProvider       PayoutProvider        @default(STRIPE_CONNECT)
   /// Stripe account id, PayPal email or @Venmo username the payout goes to.
-  payoutDestination   String?
+  payoutDestination    String?
   /// Provider transaction id: Stripe transfer id, PayPal payout item id or the manual PayPal/Venmo transaction id.
-  payoutTransactionId String?            @unique
+  payoutTransactionId  String?               @unique
   /// Provider batch id (PayPal Payouts API batch), reserved for automated PayPal/Venmo payouts.
-  payoutBatchId       String?
-  paidManuallyAt      DateTime?
+  payoutBatchId        String?
+  paidManuallyAt       DateTime?
   paidManuallyByUserId String?
   /// When the payout was released to the vendor (Stripe transfer or recorded manual payout) and by whom
   /// (null = automatic release).
-  releasedAt          DateTime?
-  releasedByUserId    String?
+  releasedAt           DateTime?
+  releasedByUserId     String?
   /// Shipping the customer paid for this vendor's items, included in `amount` (vendor buys the label).
-  shippingAmount      Decimal            @default(0) @db.Decimal(12, 2)
-  order            Order                 @relation(fields: [orderId], references: [id])
-  vendor           Vendor                @relation(fields: [vendorId], references: [id])
-  attempts         VendorPayoutAttempt[]
-  earning          VendorEarning?
-  logs             PayoutLog[]
+  shippingAmount       Decimal               @default(0) @db.Decimal(12, 2)
+  order                Order                 @relation(fields: [orderId], references: [id])
+  vendor               Vendor                @relation(fields: [vendorId], references: [id])
+  attempts             VendorPayoutAttempt[]
+  earning              VendorEarning?
+  logs                 PayoutLog[]
 
   @@unique([vendorId, orderId])
   @@index([vendorId, createdAt])
@@ -1466,16 +1491,16 @@ model VendorEarning {
 
 /// Marketplace commission kept by GramerBazaar, one row per vendor per paid order.
 model CommissionRecord {
-  id             String   @id @default(cuid())
-  orderId        String
-  vendorId       String
-  rate           Decimal  @db.Decimal(5, 2)
-  baseAmount     Decimal  @db.Decimal(12, 2)
-  amount         Decimal  @db.Decimal(12, 2)
-  currency       String   @default("BDT")
-  createdAt      DateTime @default(now())
-  order          Order    @relation(fields: [orderId], references: [id])
-  vendor         Vendor   @relation(fields: [vendorId], references: [id])
+  id         String   @id @default(cuid())
+  orderId    String
+  vendorId   String
+  rate       Decimal  @db.Decimal(5, 2)
+  baseAmount Decimal  @db.Decimal(12, 2)
+  amount     Decimal  @db.Decimal(12, 2)
+  currency   String   @default("BDT")
+  createdAt  DateTime @default(now())
+  order      Order    @relation(fields: [orderId], references: [id])
+  vendor     Vendor   @relation(fields: [vendorId], references: [id])
 
   @@unique([orderId, vendorId])
   @@index([createdAt])
@@ -1605,26 +1630,26 @@ model ReturnCaseAudit {
 }
 
 model StripeRefundRecord {
-  id                       String     @id @default(cuid())
+  id                       String          @id @default(cuid())
   caseId                   String
   /// Provider refund id (Stripe refund id, or PayPal refund id when refundProvider is PAYPAL/VENMO).
-  stripeRefundId           String?    @unique
+  stripeRefundId           String?         @unique
   /// Provider payment reference (Stripe PaymentIntent id, or PayPal capture id when refundProvider is PAYPAL/VENMO).
   stripePaymentIntentId    String
   refundProvider           PaymentProvider @default(STRIPE)
-  amount                   Decimal    @db.Decimal(12, 2)
-  vendorReversalAmount     Decimal    @default(0) @db.Decimal(12, 2)
-  commissionReversed       Decimal    @default(0) @db.Decimal(12, 2)
+  amount                   Decimal         @db.Decimal(12, 2)
+  vendorReversalAmount     Decimal         @default(0) @db.Decimal(12, 2)
+  commissionReversed       Decimal         @default(0) @db.Decimal(12, 2)
   status                   String
-  transferReversalStatus   String     @default("NOT_REQUIRED")
-  transferReversalAttempts Int        @default(0)
-  stripeTransferReversalId String?    @unique
-  idempotencyKey           String     @unique
+  transferReversalStatus   String          @default("NOT_REQUIRED")
+  transferReversalAttempts Int             @default(0)
+  stripeTransferReversalId String?         @unique
+  idempotencyKey           String          @unique
   failureReason            String?
-  createdAt                DateTime   @default(now())
-  updatedAt                DateTime   @updatedAt
-  affiliateReversalAmount  Decimal    @default(0) @db.Decimal(12, 2)
-  case                     ReturnCase @relation(fields: [caseId], references: [id])
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+  affiliateReversalAmount  Decimal         @default(0) @db.Decimal(12, 2)
+  case                     ReturnCase      @relation(fields: [caseId], references: [id])
 
   @@index([caseId, status])
 }
@@ -1754,31 +1779,31 @@ model PayPalDispute {
 /// workflows: a lost dispute, a chargeback reversal, or a refund issued in PayPal directly.
 /// One row per provider event (idempotencyKey); settlement is applied exactly once.
 model PaymentReversal {
-  id               String                      @id @default(cuid())
-  orderId          String
-  provider         PaymentProvider
+  id                String                      @id @default(cuid())
+  orderId           String
+  provider          PaymentProvider
   /// DISPUTE_LOST | CAPTURE_REVERSED | PROVIDER_REFUND
-  source           String
+  source            String
   /// paypal-dispute:<id> | paypal-reversal:<id> | paypal-refund:<id>
-  idempotencyKey   String                      @unique
+  idempotencyKey    String                      @unique
   providerReference String
-  paypalDisputeId  String?
-  requestedAmount  Decimal                     @db.Decimal(12, 2)
+  paypalDisputeId   String?
+  requestedAmount   Decimal                     @db.Decimal(12, 2)
   /// Amount actually reversed (capped at what was still unrefunded).
-  amount           Decimal                     @default(0) @db.Decimal(12, 2)
-  vendorAmount     Decimal                     @default(0) @db.Decimal(12, 2)
-  commissionAmount Decimal                     @default(0) @db.Decimal(12, 2)
-  affiliateAmount  Decimal                     @default(0) @db.Decimal(12, 2)
-  shippingAmount   Decimal                     @default(0) @db.Decimal(12, 2)
-  currency         String                      @default("BDT")
+  amount            Decimal                     @default(0) @db.Decimal(12, 2)
+  vendorAmount      Decimal                     @default(0) @db.Decimal(12, 2)
+  commissionAmount  Decimal                     @default(0) @db.Decimal(12, 2)
+  affiliateAmount   Decimal                     @default(0) @db.Decimal(12, 2)
+  shippingAmount    Decimal                     @default(0) @db.Decimal(12, 2)
+  currency          String                      @default("BDT")
   /// PENDING | SETTLED | NOTHING_TO_REVERSE
-  status           String                      @default("PENDING")
-  createdAt        DateTime                    @default(now())
-  settledAt        DateTime?
-  order            Order                       @relation(fields: [orderId], references: [id])
-  dispute          PayPalDispute?              @relation(fields: [paypalDisputeId], references: [id])
-  allocations      PaymentReversalAllocation[]
-  auditEvents      PaymentAuditEvent[]
+  status            String                      @default("PENDING")
+  createdAt         DateTime                    @default(now())
+  settledAt         DateTime?
+  order             Order                       @relation(fields: [orderId], references: [id])
+  dispute           PayPalDispute?              @relation(fields: [paypalDisputeId], references: [id])
+  allocations       PaymentReversalAllocation[]
+  auditEvents       PaymentAuditEvent[]
 
   @@index([orderId, status])
   @@index([status, createdAt])
@@ -2233,19 +2258,19 @@ model SecurityOtp {
 /// Devices allowed into the payout area after an OTP (cookie token hash). Invalid when the account
 /// email or password changes after it was trusted (passwordFingerprint = sha256 of the password hash).
 model TrustedDevice {
-  id                     String    @id @default(cuid())
-  userId                 String
-  purpose                String    @default("PAYOUT_ACCESS")
-  tokenHash              String    @unique
-  label                  String?
-  ip                     String?
-  emailAtTrust           String
-  passwordFingerprint    String?
-  createdAt              DateTime  @default(now())
-  lastUsedAt             DateTime  @default(now())
-  expiresAt              DateTime
-  revokedAt              DateTime?
-  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                  String    @id @default(cuid())
+  userId              String
+  purpose             String    @default("PAYOUT_ACCESS")
+  tokenHash           String    @unique
+  label               String?
+  ip                  String?
+  emailAtTrust        String
+  passwordFingerprint String?
+  createdAt           DateTime  @default(now())
+  lastUsedAt          DateTime  @default(now())
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose])
 }
@@ -2379,7 +2404,7 @@ model PushSubscription {
 
 /// Admin marketing campaigns (email and/or push) on a schedule.
 model MarketingCampaign {
-  id          String                @id @default(cuid())
+  id          String                 @id @default(cuid())
   name        String
   channel     String
   audience    String
@@ -2388,30 +2413,30 @@ model MarketingCampaign {
   body        String
   ctaLabel    String?
   ctaUrl      String?
-  enabled     Boolean               @default(true)
+  enabled     Boolean                @default(true)
   nextRunAt   DateTime?
   lastRunAt   DateTime?
   createdById String?
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
   runs        MarketingCampaignRun[]
 
   @@index([enabled, nextRunAt])
 }
 
 model MarketingCampaignRun {
-  id          String            @id @default(cuid())
-  campaignId  String
-  runKey      String
-  status      String            @default("RUNNING")
-  cursor      String?
-  emailsSent  Int               @default(0)
-  pushSent    Int               @default(0)
-  skipped     Int               @default(0)
-  failed      Int               @default(0)
-  startedAt   DateTime          @default(now())
-  finishedAt  DateTime?
-  campaign    MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  id         String            @id @default(cuid())
+  campaignId String
+  runKey     String
+  status     String            @default("RUNNING")
+  cursor     String?
+  emailsSent Int               @default(0)
+  pushSent   Int               @default(0)
+  skipped    Int               @default(0)
+  failed     Int               @default(0)
+  startedAt  DateTime          @default(now())
+  finishedAt DateTime?
+  campaign   MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   @@unique([campaignId, runKey])
 }
@@ -2535,51 +2560,51 @@ model CjConnection {
 
 /// One GramerBazaar product ↔ one CJ product.
 model CjProductLink {
-  id                String          @id @default(cuid())
-  productId         String          @unique
-  cjPid             String          @unique
-  cjProductSku      String?         @unique
+  id                  String          @id @default(cuid())
+  productId           String          @unique
+  cjPid               String          @unique
+  cjProductSku        String?         @unique
   /// Warehouse country the product is fulfilled from ("US" in Phase 1).
-  warehouseCountry  String
-  warehouseInfo     Json?
-  cjProductCost     Decimal         @db.Decimal(12, 2)
+  warehouseCountry    String
+  warehouseInfo       Json?
+  cjProductCost       Decimal         @db.Decimal(12, 2)
   /// Supplier cost converted to Taka (cjProductCost × exchangeRateUsed, rounded up).
-  cjProductCostBdt  Decimal?        @db.Decimal(12, 2)
-  estShippingCost   Decimal         @db.Decimal(12, 2)
-  logisticName      String?
-  deliveryDaysMin   Int?
-  deliveryDaysMax   Int?
-  markupPercentUsed Decimal         @db.Decimal(5, 2)
+  cjProductCostBdt    Decimal?        @db.Decimal(12, 2)
+  estShippingCost     Decimal         @db.Decimal(12, 2)
+  logisticName        String?
+  deliveryDaysMin     Int?
+  deliveryDaysMax     Int?
+  markupPercentUsed   Decimal         @db.Decimal(5, 2)
   /// Admin edited the price manually: product sync does not overwrite it.
-  priceLocked       Boolean         @default(false)
-  lastSyncedAt      DateTime?
+  priceLocked         Boolean         @default(false)
+  lastSyncedAt        DateTime?
   /// OK | CHANGED | OUT_OF_STOCK | REMOVED_ON_CJ | ERROR
-  syncStatus        String          @default("OK")
-  importedById      String?
-  importedAt        DateTime        @default(now())
+  syncStatus          String          @default("OK")
+  importedById        String?
+  importedAt          DateTime        @default(now())
   /// Admin-only product source marker. Customers never see it.
-  source            String          @default("CJ_DROPSHIPPING")
-  cjCategoryId      String?
-  cjCategoryName    String?
-  productWeightGrams Int?
-  packingWeightGrams Int?
+  source              String          @default("CJ_DROPSHIPPING")
+  cjCategoryId        String?
+  cjCategoryName      String?
+  productWeightGrams  Int?
+  packingWeightGrams  Int?
   /// Sum of stock at the source warehouse (warehouseCountry) across imported variants at the last sync.
   /// (Column name kept from the USA-only phase.)
-  usStockTotal      Int             @default(0)
+  usStockTotal        Int             @default(0)
   /// Selling price in USD before conversion; Product.price holds the BDT price.
-  sellingPriceUsd   Decimal?        @db.Decimal(12, 2)
+  sellingPriceUsd     Decimal?        @db.Decimal(12, 2)
   /// USD → BDT rate used for the current BDT prices.
-  exchangeRateUsed  Decimal?        @db.Decimal(10, 4)
+  exchangeRateUsed    Decimal?        @db.Decimal(10, 4)
   /// Admin-only source video URL (first available product video). Customers get it via /api/products/:id/media/:mediaId.
-  videoUrl          String?
+  videoUrl            String?
   /// True when the supplier offers at least one delivery method to Bangladesh.
-  bdShippingAvailable Boolean       @default(false)
-  lastSyncError     String?
+  bdShippingAvailable Boolean         @default(false)
+  lastSyncError       String?
   /// Set when the emergency "pause CJ sales" switch hid this product; cleared on resume.
-  salesPaused       Boolean         @default(false)
-  updatedAt         DateTime        @updatedAt
-  product           Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
-  variants          CjVariantLink[]
+  salesPaused         Boolean         @default(false)
+  updatedAt           DateTime        @updatedAt
+  product             Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variants            CjVariantLink[]
 
   @@index([syncStatus])
 }
@@ -2734,29 +2759,28 @@ model CjWebhookEvent {
   error       String?
 }
 
-
 // ---- DropBazar BD (local Bangladeshi dropshipping supplier) --------------------------------------
 
 /// Singleton (id "default"): settings for the DropBazar BD integration. The API token lives in the
 /// DROPBAZAR_API_TOKEN environment variable and the webhook signing secret in DROPBAZAR_WEBHOOK_SECRET.
 model DropbazarSettings {
-  id                      String    @id @default("default")
-  enabled                 Boolean   @default(true)
+  id                    String    @id @default("default")
+  enabled               Boolean   @default(true)
   /// Selling price: the supplier's suggested price when it is above cost, otherwise cost × (1 + markup%).
-  markupPercent           Int       @default(25)
+  markupPercent         Int       @default(25)
   /// Supplier category ids whose new products are imported automatically by the scheduled sync.
-  autoImportCategoryIds   Int[]     @default([])
+  autoImportCategoryIds Int[]     @default([])
   /// New products imported per scheduled run (keeps runs short and storage in check).
-  autoImportPerRun        Int       @default(20)
+  autoImportPerRun      Int       @default(20)
   /// Forward cash-on-delivery orders automatically (otherwise an admin sends them from the DropBazar page).
-  autoForwardOrders       Boolean   @default(true)
+  autoForwardOrders     Boolean   @default(true)
   /// Store that receives imported products (manual and automatic) unless another store is chosen at import time.
-  defaultVendorId         String?
-  lastCatalogSyncAt       DateTime?
-  lastOrderSyncAt         DateTime?
-  lastWebhookAt           DateTime?
-  lastError               String?
-  updatedAt               DateTime  @updatedAt
+  defaultVendorId       String?
+  lastCatalogSyncAt     DateTime?
+  lastOrderSyncAt       DateTime?
+  lastWebhookAt         DateTime?
+  lastError             String?
+  updatedAt             DateTime  @updatedAt
 }
 
 model DropbazarProductLink {
@@ -2806,26 +2830,26 @@ enum DropbazarOrderStatus {
 }
 
 model DropbazarOrder {
-  id               String               @id @default(cuid())
-  orderId          String               @unique
-  status           DropbazarOrderStatus @default(QUEUED)
-  supplierOrderId  Int?                 @unique
-  supplierNumber   String?
-  supplierStatus   String?
-  orderProcess     String?
-  paymentStatus    String?
-  codAmount        Int?
-  courierName      String?
-  trackingCode     String?
-  consignmentId    String?
-  attempts         Int                  @default(0)
-  attentionReason  String?
-  lastError        String?
-  sentAt           DateTime?
-  lastSyncedAt     DateTime?
-  createdAt        DateTime             @default(now())
-  updatedAt        DateTime             @updatedAt
-  order            Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id              String               @id @default(cuid())
+  orderId         String               @unique
+  status          DropbazarOrderStatus @default(QUEUED)
+  supplierOrderId Int?                 @unique
+  supplierNumber  String?
+  supplierStatus  String?
+  orderProcess    String?
+  paymentStatus   String?
+  codAmount       Int?
+  courierName     String?
+  trackingCode    String?
+  consignmentId   String?
+  attempts        Int                  @default(0)
+  attentionReason String?
+  lastError       String?
+  sentAt          DateTime?
+  lastSyncedAt    DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  order           Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([status])
 }

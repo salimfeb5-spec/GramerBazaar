@@ -6,6 +6,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { useI18n } from "@/components/I18nProvider";
+import { categoryNameLabel } from "@/lib/i18n/categories";
+import { subcategoryLabel, type SubcategoryOption } from "@/lib/subcategories";
 
 type CategoryOption = { id: string; name: string };
 type ProductVariantDraft = { attributes: Record<string, string>; stock: string; sku: string; priceAdjustment: string };
@@ -13,6 +15,7 @@ export type AdminEditableProduct = {
   id: string;
   name: string;
   categoryId: string;
+  subcategoryId: string;
   description: string;
   image: string;
   images: string[];
@@ -33,8 +36,12 @@ export type AdminEditableProduct = {
   variants: ProductVariantDraft[];
 };
 
-export function AdminProductEditForm({ product, categories }: { product: AdminEditableProduct; categories: CategoryOption[] }) {
-  const { t } = useI18n();
+export function AdminProductEditForm({ product, categories, subcategories = [] }: { product: AdminEditableProduct; categories: CategoryOption[]; subcategories?: SubcategoryOption[] }) {
+  const { t, locale } = useI18n();
+  // Step 1: main category → Step 2: its subcategories only.
+  const [categoryId, setCategoryId] = useState(product.categoryId);
+  const [subcategoryId, setSubcategoryId] = useState(product.subcategoryId);
+  const subOptions = subcategories.filter((sub) => sub.categoryId === categoryId && (sub.isActive || sub.id === product.subcategoryId));
   const router = useRouter();
   const [variants, setVariants] = useState(product.variants);
   const variantAxes = [...new Set(variants.flatMap((variant) => Object.keys(variant.attributes)))];
@@ -73,7 +80,8 @@ export function AdminProductEditForm({ product, categories }: { product: AdminEd
     <h3>{t("Edit product before approval")}</h3>
     <div className="admin-edit-grid">
       <label>{t("Product name")}<input name="name" required minLength={3} maxLength={120} defaultValue={product.name} /></label>
-      <label>{t("Category")}<select name="categoryId" defaultValue={product.categoryId} required>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+      <label>{t("Main Category")}<select name="categoryId" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setSubcategoryId(""); }} required>{categories.map((category) => <option key={category.id} value={category.id}>{categoryNameLabel(category.name, locale)}</option>)}</select></label>
+      <label>{t("Subcategory")}<select name="subcategoryId" value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)} disabled={!subOptions.length}><option value="">{subOptions.length ? t("No subcategory") : t("No subcategories in this category")}</option>{subOptions.map((sub) => <option key={sub.id} value={sub.id}>{subcategoryLabel(sub, locale)}</option>)}</select></label>
       <RichTextEditor name="description" label={t("Description")} required className="admin-edit-full" initialHtml={product.description} maxTextLength={10000} />
       <label>{t("Price")}<input name="price" type="number" min="0.01" step="0.01" required defaultValue={product.price} /></label>
       <label>{t("Original Price (Compare Price)")}<input name="compareAt" type="number" min="0.01" step="0.01" defaultValue={product.compareAt} /></label>

@@ -1,3 +1,4 @@
+import { resolveSubcategoryId, SubcategoryError } from "@/lib/subcategories";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -28,6 +29,7 @@ const updateSchema = z.object({
 const adminEditSchema = z.object({
   name: z.string().trim().min(3).max(120),
   categoryId: z.string().min(1),
+  subcategoryId: z.string().max(80).optional(),
   description: productDescriptionSchema,
   price: z.number().positive().max(10000000),
   compareAt: z.number().positive().max(10000000).nullable(),
@@ -91,6 +93,7 @@ async function saveProductEdits(request: Request, productId: string, adminId: st
   const parsed = adminEditSchema.safeParse({
     name: formData.get("name"),
     categoryId: formData.get("categoryId"),
+    subcategoryId: typeof formData.get("subcategoryId") === "string" ? formData.get("subcategoryId") : undefined,
     description: formData.get("description"),
     price: Number(formData.get("price")),
     compareAt: optionalNumber("compareAt"),
@@ -114,6 +117,15 @@ async function saveProductEdits(request: Request, productId: string, adminId: st
   }
   const category = await prisma.category.findUnique({ where: { id: parsed.data.categoryId }, select: { id: true } });
   if (!category) return NextResponse.json({ error: "Choose an available category." }, { status: 400 });
+  // Step 2: subcategory of the chosen main category (optional).
+  let subcategoryId: string | null;
+  try {
+    const current = await prisma.product.findUnique({ where: { id: productId }, select: { subcategoryId: true } });
+    subcategoryId = await resolveSubcategoryId(prisma, category.id, parsed.data.subcategoryId || null, current?.subcategoryId ?? null);
+  } catch (error) {
+    if (error instanceof SubcategoryError) return NextResponse.json({ error: error.message }, { status: 400 });
+    throw error;
+  }
 
   try {
     const existing = await prisma.product.findFirst({
@@ -220,6 +232,7 @@ async function saveProductEdits(request: Request, productId: string, adminId: st
           name: parsed.data.name,
           slug,
           categoryId: parsed.data.categoryId,
+          subcategoryId,
           description: parsed.data.description,
           price: parsed.data.price,
           compareAt: parsed.data.compareAt,

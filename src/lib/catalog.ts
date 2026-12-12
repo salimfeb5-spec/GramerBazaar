@@ -11,6 +11,8 @@ export type Product = {
   price: number;
   /** Original Price (Product.compareAt): shown struck through with a discount badge when higher than price. */
   compareAt?: number | null;
+  /** Subcategory slug (only when the product has an active subcategory of its own category). */
+  subcategory?: string | null;
   rating: number;
   reviewCount: number;
   image: string;

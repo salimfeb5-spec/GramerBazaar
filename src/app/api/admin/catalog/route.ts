@@ -6,6 +6,7 @@ import { isAdminRole, isOwnerRole } from "@/lib/admin-roles";
 import { prisma } from "@/lib/prisma";
 import { applyCatalogAction, catalogActionAllowed, CatalogPermissionError, moveProductToStore, StoreTransferError, updateCatalogProduct } from "@/lib/admin-catalog";
 import { cjFulfilledVendorIds } from "@/lib/cj/official-store";
+import { SubcategoryError } from "@/lib/subcategories";
 import { removeFromFeaturedSlots } from "@/lib/home-settings";
 
 const ids = z.array(z.string().min(1).max(60)).min(1).max(200).refine((list) => new Set(list).size === list.length, "Selected products must be unique.");
@@ -17,7 +18,9 @@ const schema = z.discriminatedUnion("action", [
     name: z.string().trim().min(3).max(120).optional(),
     stock: z.number().int().min(0).max(100000).nullable().optional(),
     sellingPrice: z.number().positive().max(10_000_000),
-    originalPrice: z.number().positive().max(10_000_000).nullable()
+    originalPrice: z.number().positive().max(10_000_000).nullable(),
+    categoryId: z.string().min(1).max(60).optional(),
+    subcategoryId: z.string().min(1).max(80).nullable().optional()
   }).strict(),
   z.object({ action: z.literal("move"), productId: z.string().min(1).max(60), vendorId: z.string().min(1).max(60) }).strict()
 ]);
@@ -40,8 +43,8 @@ export async function POST(request: Request) {
   const actor = { id: session.user.id, name: admin?.name ?? admin?.email ?? "Admin", isOwner };
   try {
     if (parsed.data.action === "edit") {
-      const { productId, name, stock, sellingPrice, originalPrice } = parsed.data;
-      const fields = await updateCatalogProduct(prisma, productId, { name, stock, sellingPrice, originalPrice }, actor);
+      const { productId, name, stock, sellingPrice, originalPrice, categoryId, subcategoryId } = parsed.data;
+      const fields = await updateCatalogProduct(prisma, productId, { name, stock, sellingPrice, originalPrice, categoryId, subcategoryId }, actor);
       return NextResponse.json({ saved: true, price: fields.price, compareAt: fields.compareAt });
     }
     if (parsed.data.action === "move") {
@@ -52,6 +55,7 @@ export async function POST(request: Request) {
     if (parsed.data.action !== "restore") await removeFromFeaturedSlots(parsed.data.productIds);
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof SubcategoryError) return NextResponse.json({ error: error.message }, { status: 400 });
     if (error instanceof StoreTransferError) return NextResponse.json({ error: error.message }, { status: 400 });
     if (error instanceof CatalogPermissionError) return NextResponse.json({ error: error.message }, { status: 403 });
     const message = error instanceof Error ? error.message : "Unexpected error.";

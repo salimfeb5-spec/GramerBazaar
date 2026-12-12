@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/JsonLd";
 import { SearchCatalog } from "@/components/SearchCatalog";
 import { categories as demoCategories, productPath } from "@/lib/catalog";
-import { getCatalogProducts } from "@/lib/catalog-server";
+import { getCatalogProducts, getStorefrontSubcategories } from "@/lib/catalog-server";
 import { prisma } from "@/lib/prisma";
 import { absoluteUrl, breadcrumbLd, pageMetadata, siteName, snippet } from "@/lib/seo";
 import { getT } from "@/lib/i18n/server";
@@ -12,7 +12,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n/translate";
 import { categoryLabel } from "@/lib/i18n/categories";
 
-type CategoryRouteProps = { params: Promise<{ slug: string }> };
+type CategoryRouteProps = { params: Promise<{ slug: string }>; searchParams?: Promise<{ sub?: string }> };
 
 async function findCategory(slug: string) {
   if (process.env.DATABASE_URL) {
@@ -43,14 +43,14 @@ export async function generateMetadata(props: CategoryRouteProps): Promise<Metad
   return localizeMetadata(await baseGenerateMetadata(props), t, locale);
 }
 
-export default async function CategoryPage({ params }: CategoryRouteProps) {
+export default async function CategoryPage({ params, searchParams }: CategoryRouteProps) {
   const t = await getT();
   const locale = await getLocale();
   const { slug } = await params;
   const category = await findCategory(slug);
   if (!category) notFound();
   const label = categoryLabel(category.slug, category.name, locale);
-  const products = await getCatalogProducts();
+  const [products, subcategories, query] = await Promise.all([getCatalogProducts(), getStorefrontSubcategories(), searchParams ?? Promise.resolve({} as { sub?: string })]);
   const inCategory = products.filter((product) => product.category === category.name);
   const path = `/categories/${category.slug}`;
   const schema = {
@@ -70,7 +70,7 @@ export default async function CategoryPage({ params }: CategoryRouteProps) {
     <h1>{label}</h1>
     <p className="subpage-lead">{locale === "bn" ? `${label} — ${t("from trusted sellers across Bangladesh.")}` : <>{t("Browse")}{" "}{category.name.toLowerCase()}{" "}{t("from trusted sellers across Bangladesh.")}</>}</p>
     <div style={{ marginTop: 25 }}>
-      <SearchCatalog initialCategory={category.slug} products={products} />
+      <SearchCatalog key={query.sub ?? ""} initialCategory={category.slug} initialSubcategory={query.sub ?? ""} subcategories={subcategories} products={products} />
     </div>
   </main>;
 }

@@ -87,6 +87,8 @@ export async function getCatalogProducts(): Promise<Product[]> {
       vendorId: true,
       vendor: { select: { name: true, slug: true, isApproved: true, user: { select: { imageType: true, updatedAt: true } } } },
       category: { select: { name: true } },
+      categoryId: true,
+      subcategory: { select: { slug: true, categoryId: true, isActive: true } },
       reviews: { where: { status: "APPROVED" }, select: { rating: true } }
     },
     orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }]
@@ -111,6 +113,7 @@ export async function getCatalogProducts(): Promise<Product[]> {
     category: product.category.name,
     price: Number(product.price),
     compareAt: product.compareAt === null ? null : Number(product.compareAt),
+    subcategory: product.subcategory && product.subcategory.isActive && product.subcategory.categoryId === product.categoryId ? product.subcategory.slug : null,
     rating: product.reviews.length
       ? product.reviews.reduce((sum, review) => sum + review.rating, 0) / product.reviews.length
       : 0,
@@ -213,4 +216,16 @@ export async function getHomepageData(): Promise<HomepageData> {
       ? heroSlideRecords.map((slide) => ({ ...slide, image: heroSlideImageUrl(slide.id, slide.image) }))
       : demoHeroSlides
   };
+}
+
+/** Customer-facing subcategory chips: active subcategories with their main category's name. */
+export type StorefrontSubcategory = { slug: string; name: string; nameBn: string | null; category: string };
+export async function getStorefrontSubcategories(): Promise<StorefrontSubcategory[]> {
+  if (!process.env.DATABASE_URL) return [];
+  const rows = await prisma.subcategory.findMany({
+    where: { isActive: true },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: { slug: true, name: true, nameBn: true, category: { select: { name: true } } }
+  });
+  return rows.map((row) => ({ slug: row.slug, name: row.name, nameBn: row.nameBn, category: row.category.name }));
 }

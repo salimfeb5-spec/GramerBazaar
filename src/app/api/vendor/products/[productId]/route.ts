@@ -1,3 +1,4 @@
+import { clearMismatchedSubcategory } from "@/lib/subcategories";
 import { NextResponse } from "next/server";
 import { VENDOR_SETTABLE_PRODUCT_STATUSES, isModeratedProductStatus, productStatusLabels } from "@/lib/product-status";
 import { vendorShippingAddressMissingFields } from "@/lib/vendor-shipping-address";
@@ -302,6 +303,8 @@ async function updateProductDetails(request: Request, productId: string, vendorI
           imageModerationStatus: "NOT_REVIEWED"
         }
       });
+      // A subcategory set by an admin stays only while the product is in that subcategory's main category.
+      await clearMismatchedSubcategory(transaction, productId, parsed.data.categoryId);
       await transaction.productVariant.deleteMany({ where: { productId } });
       if (parsed.data.variants.length) {
         await transaction.productVariant.createMany({

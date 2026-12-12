@@ -7,7 +7,7 @@ import { OWNER_ONLY_ADMIN_ROUTES } from "@/lib/admin-roles";
 export type AdminNavIcon =
   | "overview" | "analytics" | "ai" | "orders" | "returns" | "disputes" | "health" | "coupon" | "support"
   | "users" | "vendors" | "affiliates" | "affiliatePayouts" | "payouts" | "settings" | "subAdmins"
-  | "products" | "approvals" | "shipping" | "cj" | "dropbazar" | "merchant"
+  | "products" | "categories" | "approvals" | "shipping" | "cj" | "dropbazar" | "merchant"
   | "homepage" | "marketing" | "social" | "reviews" | "audit" | "security" | "password";
 
 export type AdminNavItem = { href: string; label: string; icon: AdminNavIcon };
@@ -38,6 +38,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   ] },
   { id: "products", label: "Products & Fulfillment", items: [
     { href: "/admin/catalog", label: "Products", icon: "products" },
+    { href: "/admin/categories", label: "Categories", icon: "categories" },
     { href: "/admin/products", label: "Product approvals", icon: "approvals" },
     { href: "/admin/shipping-readiness", label: "Shipping Readiness", icon: "shipping" },
     { href: "/admin/cj", label: "CJ Shipping", icon: "cj" },

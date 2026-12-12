@@ -1,5 +1,5 @@
 import { SearchCatalog } from "@/components/SearchCatalog";
-import { getCatalogProducts } from "@/lib/catalog-server";
+import { getCatalogProducts, getStorefrontSubcategories } from "@/lib/catalog-server";
 import type { Metadata } from "next";
 import { pageMetadata, siteName } from "@/lib/seo";
 import { getT } from "@/lib/i18n/server";
@@ -22,19 +22,21 @@ export async function generateMetadata(props: SearchProps): Promise<Metadata> {
   return localizeMetadata(await baseGenerateMetadata(props), createTranslator(locale), locale);
 }
 
-export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string }> }) {
+export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; sub?: string }> }) {
   const t = await getT();
   const query = await searchParams;
-  const products = await getCatalogProducts();
+  const [products, subcategories] = await Promise.all([getCatalogProducts(), getStorefrontSubcategories()]);
   return <main className="subpage">
     <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Find your next favorite")}</span>
     <h1>{t("Explore the Bazaar")}</h1>
     <p className="subpage-lead">{t("Search thoughtfully chosen finds from makers, small shops, and local businesses.")}</p>
     <div style={{ marginTop: 25 }}>
       <SearchCatalog
-        key={`${query.category ?? ""}:${query.q ?? ""}`}
+        key={`${query.category ?? ""}:${query.q ?? ""}:${query.sub ?? ""}`}
         initialQuery={query.q ?? ""}
         initialCategory={query.category ?? ""}
+        initialSubcategory={query.sub ?? ""}
+        subcategories={subcategories}
         products={products}
       />
     </div>
