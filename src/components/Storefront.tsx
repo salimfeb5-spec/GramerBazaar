@@ -42,7 +42,7 @@ export function Storefront({ rails: { featured: featuredProducts, bestSellers, n
         <div className="section-heading"><div><span className="eyebrow">{t("Shop by category")}</span><h2>{t("Popular categories")}</h2></div><Link className="section-link" href="/search">{t("All categories")} <ArrowRight size={14} /></Link></div>
         <div className="category-grid">{homepageCategories.map((category) => <Link className="category-tile" href={`/categories/${encodeURIComponent(category.slug)}`} key={category.slug}>
           <span className="category-media">{categoryImages[category.slug] ? <Image src={categoryImages[category.slug]} alt="" fill sizes="(max-width: 600px) 46vw, 18vw" /> : null}<span className="category-icon" aria-hidden="true">{category.icon}</span></span>
-          <strong>{categoryLabel(category.slug, category.name, locale)}</strong><span className="category-count">{/^\d+ finds$/.test(category.count) ? t("{count} finds", { count: category.count.split(" ")[0] }) : t(category.count)}</span>
+          <strong>{categoryLabel(category.slug, category.name, locale, category.nameBn)}</strong><span className="category-count">{/^\d+ finds$/.test(category.count) ? t("{count} finds", { count: category.count.split(" ")[0] }) : t(category.count)}</span>
         </Link>)}</div>
       </section>
       {rails.slice(0, 1).map((rail) => <ProductRail key={rail.id} rail={rail} />)}
@@ -81,6 +81,6 @@ function ProductRail({ rail }: { rail: Rail }) {
   const { t } = useI18n();
   return <section className="section-wrap" id={rail.id}>
     <div className="section-heading"><div><span className="eyebrow">{t(rail.eyebrow)}</span><h2>{t(rail.title)}</h2><p>{t(rail.text)}</p></div><Link className="section-link" href={rail.href}>{t(rail.link)} <ArrowRight size={14} /></Link></div>
-    <div className={rail.id === "featured" ? "product-grid product-grid-featured" : "product-grid"}>{rail.products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+    <div className={rail.id === "featured" || rail.id === "new-arrivals" ? "product-grid product-grid-featured" : "product-grid"}>{rail.products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
   </section>;
 }

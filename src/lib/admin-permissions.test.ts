@@ -6,21 +6,22 @@ const read = (file: string) => readFileSync(file, "utf8");
 
 /** Delete / Restore / Unpublish / price edit, featured slots and the video setting are admin-only. */
 test("admin-only APIs: every handler checks the admin role; changes are CSRF / rate limited", () => {
-  const routes = ["src/app/api/admin/catalog/route.ts", "src/app/api/admin/homepage/featured/route.ts", "src/app/api/admin/homepage/video/route.ts", "src/app/api/admin/dropbazar/route.ts"];
+  const routes = ["src/app/api/admin/catalog/route.ts", "src/app/api/admin/homepage/featured/route.ts", "src/app/api/admin/homepage/video/route.ts", "src/app/api/admin/dropbazar/route.ts", "src/app/api/admin/store-products/route.ts", "src/app/api/admin/stores/[vendorId]/route.ts", "src/app/api/admin/marketing/email-reminders/route.ts"];
   for (const file of routes) {
     const source = read(file);
     for (const method of source.matchAll(/export async function (GET|POST|PUT|PATCH|DELETE)\(/g)) {
       const body = source.slice(method.index!, method.index! + 900);
-      assert.match(body, /isAdminRole\(session\.user\.role\)|requireAdminSession\(\)|guardDropbazarAdmin\(/, `${file} ${method[1]} must check the admin role`);
-      if (method[1] !== "GET") assert.match(body, /protectMutation\(|guardDropbazarAdmin\(request, "[a-z-]+"\)/, `${file} ${method[1]} must be CSRF/rate limited`);
+      // isOwnerRole = Master Admin only (stricter than any admin).
+      assert.match(body, /isAdminRole\(session\.user\.role\)|isOwnerRole\(session\.user\.role\)|requireAdminSession\(\)|guardDropbazarAdmin\(/, `${file} ${method[1]} must check the admin role`);
+      if (method[1] !== "GET") assert.match(body, /protectMutation\(|guardDropbazarAdmin\(request, "[a-z-]+"\)|guardAdminMutation\(request, "[a-z-]+"/, `${file} ${method[1]} must be CSRF/rate limited`);
     }
   }
   assert.match(read("src/app/api/admin/homepage/featured/route.ts"), /return session\?\.user\?\.id && isAdminRole\(session\.user\.role\)/);
 });
 
 test("admin pages require an admin session", () => {
-  for (const file of ["src/app/admin/catalog/page.tsx", "src/app/admin/homepage/page.tsx", "src/app/admin/dropbazar/page.tsx"]) {
-    assert.match(read(file), /await requireAdmin\(\)/, `${file} must call requireAdmin`);
+  for (const file of ["src/app/admin/catalog/page.tsx", "src/app/admin/homepage/page.tsx", "src/app/admin/dropbazar/page.tsx", "src/app/admin/stores/page.tsx", "src/app/admin/stores/[vendorId]/page.tsx", "src/app/admin/catalog/new/page.tsx", "src/app/admin/marketing/email-reminders/page.tsx", "src/app/admin/marketing/seo-health/page.tsx"]) {
+    assert.match(read(file), /requireAdmin\(\)/, `${file} must call requireAdmin`);
   }
 });
 

@@ -1,3 +1,4 @@
+import { dimensionRows, productDimensions } from "@/lib/product-dimensions";
 import Image from "next/image";
 import { TrackEvent } from "@/components/TrackEvent";
 import Link from "next/link";
@@ -136,6 +137,7 @@ export default async function ProductPage({ params }: ProductRouteProps) {
     compareAt: product.compareAt === null ? null : Number(product.compareAt),
     rating: average,
     reviewCount: product.reviews.length,
+    dimensions: productDimensions(product),
     image: productImageUrl(product.id, product.image),
     variants: product.variants,
     variantInventory: product.productVariants.map((variant) => ({
@@ -208,6 +210,14 @@ export default async function ProductPage({ params }: ProductRouteProps) {
       {/* Sanitized server-side by productDescriptionHtml (allowlisted tags, text-align only, no links/scripts). */}
       <div className="product-description" dangerouslySetInnerHTML={{ __html: descriptionHtml }} />
     </section>}
+    {(() => {
+      // Product size and package size are shown separately (package/weight help customers judge delivery).
+      const rows = dimensionRows(product);
+      return rows.length ? <section className="product-dimensions" aria-labelledby="product-dimensions-heading">
+        <h2 id="product-dimensions-heading">{t("Size & shipping details")}</h2>
+        <dl>{rows.map((row) => <div key={row.label}><dt>{t(row.label)}</dt><dd>{t.digits(row.value)}</dd></div>)}</dl>
+      </section> : null;
+    })()}
     {product.sku && <p>{t("SKU:")}{" "}{product.sku}</p>}
     <h2 style={{ marginTop: 45 }}>{t("Customer reviews")}</h2>
     {!product.reviews.length ? <p className="subpage-lead">{t("No reviews yet.")}</p> : <div style={{ display: "grid", gap: 12, margin: "15px 0 25px" }}>{product.reviews.map((review) => <article className="portal-card" key={review.id}><div className="rating"><Star size={12} fill="currentColor" /> {t.num(review.rating)}/5 · {review.user.name ?? t("Customer")}</div><h3>{review.title}</h3><p>{review.body}</p><ReviewMedia media={review.media.map((item) => ({ id: item.id, mediaType: item.mediaType, url: reviewMediaUrl(item) }))} /></article>)}</div>}

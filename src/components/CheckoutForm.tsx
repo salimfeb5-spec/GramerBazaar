@@ -402,7 +402,7 @@ export function CheckoutForm({ paymentCancelled = false, initialAddress, paypal 
           const unitPrice = item.product.price + (option?.priceAdjustment ?? 0);
           return <div className="summary-line" key={`${item.product.id}:${item.variant ?? ""}`} style={{ alignItems: "flex-start" }}>
             <span style={{ display: "grid", gap: "0.25rem" }}>
-              <span>{item.product.name} × {t.num(item.quantity)}</span>
+              <span>{item.product.name} × {t.num(item.quantity)}{item.product.dimensions && <small className="item-dimensions">{t("Product size")}: {t.digits(item.product.dimensions)}</small>}</span>
               {freeShippingIds.has(item.product.id) && !item.product.deliveryOptions?.length && <ShippingIncludedBadge label={t("Free Shipping")} />}
               {(() => {
                 const options = item.product.deliveryOptions ?? [];

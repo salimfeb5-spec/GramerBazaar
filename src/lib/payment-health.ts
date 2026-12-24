@@ -6,7 +6,7 @@ import { cronHealth } from "@/lib/cron-health";
 import { findSchemaDrift } from "@/lib/schema-drift";
 import { isMarketingEmailConfigured } from "@/lib/marketing-resend";
 import { isPushConfigured } from "@/lib/push";
-import { isEmailDeliveryConfigured } from "@/lib/account-email";
+import { emailTransport, isEmailDeliveryConfigured } from "@/lib/account-email";
 import { getAuthSecret } from "@/lib/auth-secret";
 import { autocompleteAddress, isAddressLookupConfigured } from "@/lib/address-lookup";
 import { Prisma } from "@prisma/client";
@@ -108,7 +108,7 @@ export async function runPaymentHealthChecks(): Promise<HealthCheck[]> {
   }
   // Account security: email OTP (payout access, secondary emails) and biometric sign-in.
   add("Site", "Security code emails", isEmailDeliveryConfigured() && getAuthSecret() ? "ok" : "fail",
-    isEmailDeliveryConfigured() && getAuthSecret() ? "SMTP and AUTH_SECRET set — payout-area OTP and notification-email codes can be sent." : "SMTP_* or AUTH_SECRET missing — vendors cannot receive the code to open Earnings / payout settings.");
+    isEmailDeliveryConfigured() && getAuthSecret() ? `Email (${emailTransport() === "resend" ? "Resend" : "SMTP"}) and AUTH_SECRET set — password reset, order emails and security codes can be sent.` : "No email transport (RESEND_API_KEY + MARKETING_EMAIL_FROM, or SMTP_*) or AUTH_SECRET missing — password reset, order emails and security codes cannot be sent.");
 
   // Marketing (first-party analytics, cart recovery, campaigns, push). All optional for checkout.
   add("Marketing", "Marketing email", isMarketingEmailConfigured() ? "ok" : "warn",

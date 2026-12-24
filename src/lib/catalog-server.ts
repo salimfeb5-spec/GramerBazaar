@@ -16,6 +16,8 @@ export type HomepageRails = { featured: Product[]; bestSellers: Product[]; newAr
 const RAIL_SIZE = 8;
 /** Homepage Featured products: 15 cards on desktop (3 rows of 5). */
 export const FEATURED_RAIL_SIZE = 15;
+/** Homepage New Arrivals: the 15 newest products (5 × 3 on desktop). */
+export const NEW_ARRIVALS_SIZE = 15;
 const bangladeshiPattern = /bangladesh|rajshahi|dhaka|sylhet|panjabi|jamdani|nakshi|tangail|hilsa|jute|desi/i;
 
 export function homepageRails(products: Product[], featuredSlots: Array<string | null> = []): HomepageRails {
@@ -32,7 +34,8 @@ export function homepageRails(products: Product[], featuredSlots: Array<string |
   return {
     featured,
     bestSellers: products.filter((product) => (product.sold ?? 0) > 0).sort((a, b) => (b.sold ?? 0) - (a.sold ?? 0)).slice(0, RAIL_SIZE),
-    newArrivals: products.filter((product) => product.createdAt).sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")).slice(0, RAIL_SIZE),
+    // 15 newest products (5 × 3 on desktop), separate from Featured.
+    newArrivals: products.filter((product) => product.createdAt && product.status !== "SOLD").sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")).slice(0, NEW_ARRIVALS_SIZE),
     bangladeshi: products.filter((product) => bangladeshiPattern.test(`${product.name} ${product.description}`)).slice(0, RAIL_SIZE),
     recommended: products.filter((product) => product.reviewCount > 0).sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount).slice(0, RAIL_SIZE)
   };
@@ -40,7 +43,7 @@ export function homepageRails(products: Product[], featuredSlots: Array<string |
 
 export type HomepageData = {
   rails: HomepageRails;
-  categories: { name: string; slug: string; icon: string; count: string }[];
+  categories: { name: string; slug: string; icon: string; count: string; nameBn?: string | null }[];
   vendors: { name: string; slug: string; logo?: string; description: string; productCount: number; rating: number; reviewCount: number; yearsActive: number }[];
   reviews: { id: string; rating: number; title: string; body: string; customer: string; product: string; productSlug: string; store: string | null; storeSlug: string | null }[];
   heroSlides: HeroSlideData[];
@@ -154,9 +157,8 @@ export async function getHomepageData(): Promise<HomepageData> {
 
   const [categoryRecords, vendorRecords, reviewRecords, heroSlideRecords] = await Promise.all([
     prisma.category.findMany({
-      select: { name: true, slug: true, _count: { select: { products: { where: { isApproved: true, OR: [{ status: "ACTIVE", isActive: true, stock: { gt: 0 } }, { status: "SOLD", isActive: true }] } } } } },
-      orderBy: [{ isFeatured: "desc" }, { name: "asc" }],
-      take: 6
+      select: { name: true, slug: true, nameBn: true, _count: { select: { products: { where: { isApproved: true, OR: [{ status: "ACTIVE", isActive: true, stock: { gt: 0 } }, { status: "SOLD", isActive: true }] } } } } },
+      orderBy: [{ isFeatured: "desc" }, { name: "asc" }]
     }),
     prisma.vendor.findMany({
       where: { isApproved: true },
@@ -183,9 +185,11 @@ export async function getHomepageData(): Promise<HomepageData> {
 
   return {
     rails: homepageRails(products, featuredSlots),
-    categories: categoryRecords.map((category) => ({
+    // Popular categories: featured first, then A-Z; Miscellaneous always last.
+    categories: [...categoryRecords.filter((category) => category.slug !== "miscellaneous").slice(0, 8), ...categoryRecords.filter((category) => category.slug === "miscellaneous")].map((category) => ({
       name: category.name,
       slug: category.slug,
+      nameBn: category.nameBn,
       icon: iconBySlug.get(category.slug) ?? "✳",
       count: `${category._count.products} finds`
     })),
@@ -228,4 +232,11 @@ export async function getStorefrontSubcategories(): Promise<StorefrontSubcategor
     select: { slug: true, name: true, nameBn: true, category: { select: { name: true } } }
   });
   return rows.map((row) => ({ slug: row.slug, name: row.name, nameBn: row.nameBn, category: row.category.name }));
+}
+
+/** Main categories for storefront navigation chips: A-Z, Miscellaneous last. */
+export async function getStorefrontCategories(): Promise<{ name: string; slug: string; nameBn: string | null }[] | undefined> {
+  if (!process.env.DATABASE_URL) return undefined;
+  const rows = await prisma.category.findMany({ select: { name: true, slug: true, nameBn: true }, orderBy: { name: "asc" } });
+  return [...rows.filter((row) => row.slug !== "miscellaneous"), ...rows.filter((row) => row.slug === "miscellaneous")];
 }

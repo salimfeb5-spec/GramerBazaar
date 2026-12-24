@@ -45,6 +45,11 @@ export const CRON_JOBS = {
     label: "Weekly vendor engagement emails",
     covers: "weekly \"keep your store active\" emails to vendors",
     critical: false
+  },
+  "email-reminders": {
+    label: "Email reminders (every 3 days)",
+    covers: "customer \"new products\" and vendor \"start selling\" reminders, sent hourly in batches until everyone due is reached",
+    critical: false
   }
 } as const;
 

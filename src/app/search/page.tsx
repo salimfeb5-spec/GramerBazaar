@@ -1,5 +1,5 @@
 import { SearchCatalog } from "@/components/SearchCatalog";
-import { getCatalogProducts, getStorefrontSubcategories } from "@/lib/catalog-server";
+import { getCatalogProducts, getStorefrontCategories, getStorefrontSubcategories } from "@/lib/catalog-server";
 import type { Metadata } from "next";
 import { pageMetadata, siteName } from "@/lib/seo";
 import { getT } from "@/lib/i18n/server";
@@ -25,7 +25,7 @@ export async function generateMetadata(props: SearchProps): Promise<Metadata> {
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string; sub?: string }> }) {
   const t = await getT();
   const query = await searchParams;
-  const [products, subcategories] = await Promise.all([getCatalogProducts(), getStorefrontSubcategories()]);
+  const [products, subcategories, categoryList] = await Promise.all([getCatalogProducts(), getStorefrontSubcategories(), getStorefrontCategories()]);
   return <main className="subpage">
     <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Find your next favorite")}</span>
     <h1>{t("Explore the Bazaar")}</h1>
@@ -37,6 +37,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         initialCategory={query.category ?? ""}
         initialSubcategory={query.sub ?? ""}
         subcategories={subcategories}
+        categories={categoryList}
         products={products}
       />
     </div>

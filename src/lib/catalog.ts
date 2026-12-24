@@ -18,6 +18,8 @@ export type Product = {
   image: string;
   stock?: number;
   shippingIncluded?: boolean;
+  /** Product (item) size, e.g. "20 × 10 × 5 cm" — shown in the cart and at checkout. Package size stays separate. */
+  dimensions?: string | null;
   images?: string[];
   variants?: string[];
   variantInventory?: ProductVariant[];
@@ -58,7 +60,9 @@ export const categories = [
   { name: "Beauty & Care", slug: "beauty-care", icon: "✿", count: "1,520+" },
   { name: "Food & Grocery", slug: "food-grocery", icon: "❋", count: "740+" },
   { name: "Artisan Finds", slug: "artisan-finds", icon: "✳", count: "620+" },
-  { name: "Books", slug: "books", icon: "▤", count: "Coming soon" }
+  { name: "Books", slug: "books", icon: "▤", count: "Coming soon" },
+  /** Always last (homepage Popular categories, search chips). */
+  { name: "Miscellaneous", slug: "miscellaneous", icon: "✦", count: "Coming soon" }
 ];
 
 export const products: Product[] = [

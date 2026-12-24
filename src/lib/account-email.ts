@@ -2,40 +2,81 @@ import nodemailer from "nodemailer";
 import { EMAIL_LOGO_URL } from "@/lib/email-layout";
 import { emailFont, emailLang, emailTranslator } from "@/lib/i18n/email";
 
-export function isEmailDeliveryConfigured() {
+/**
+ * Email delivery for account, order and staff email. Two transports, chosen by environment variables:
+ *   1. Resend (preferred): RESEND_API_KEY + a sender (SMTP_FROM, else MARKETING_EMAIL_FROM).
+ *   2. SMTP fallback: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM.
+ * Marketing email (reminders) uses Resend through marketing-resend.ts with the same two variables.
+ */
+function smtpConfigured() {
   const port = Number(process.env.SMTP_PORT);
-  return Boolean(
-    process.env.SMTP_HOST &&
-    Number.isInteger(port) &&
-    port > 0 &&
-    port <= 65535 &&
-    process.env.SMTP_USER &&
-    process.env.SMTP_PASSWORD &&
-    process.env.SMTP_FROM &&
-    process.env.NEXTAUTH_URL
-  );
+  return Boolean(process.env.SMTP_HOST && Number.isInteger(port) && port > 0 && port <= 65535 && process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.SMTP_FROM);
 }
 
-function getTransport() {
-  const host = process.env.SMTP_HOST;
-  const port = Number(process.env.SMTP_PORT);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASSWORD;
-  if (!host || !Number.isInteger(port) || port <= 0 || port > 65535 || !user || !pass) {
-    throw new Error("Email delivery is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASSWORD.");
-  }
+/** Sender for account/order/staff email: SMTP_FROM if set, otherwise the verified Resend sender (MARKETING_EMAIL_FROM). */
+export function transactionalFrom() {
+  return process.env.SMTP_FROM?.trim() || (process.env.RESEND_API_KEY ? process.env.MARKETING_EMAIL_FROM?.trim() : "") || "";
+}
 
+/** Which transport account email uses right now ("none" = not configured). */
+export function emailTransport(): "resend" | "smtp" | "none" {
+  if (process.env.RESEND_API_KEY && transactionalFrom()) return "resend";
+  if (smtpConfigured()) return "smtp";
+  return "none";
+}
+
+export function isEmailDeliveryConfigured() {
+  return emailTransport() !== "none" && Boolean(process.env.NEXTAUTH_URL);
+}
+
+type MailOptions = { from: string; to: string | string[]; subject: string; text: string; html: string; replyTo?: string; headers?: Record<string, string>; idempotencyKey?: string };
+
+const RESEND_ENDPOINT = "https://api.resend.com/emails";
+
+/** Sends one email through Resend's HTTP API. Never logs or returns the API key. */
+async function sendWithResend(options: MailOptions): Promise<{ messageId: string }> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) throw new Error("Email delivery is not configured. Set RESEND_API_KEY.");
+  let response: Response;
+  try {
+    response = await fetch(RESEND_ENDPOINT, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey.slice(0, 256) } : {}) },
+      body: JSON.stringify({
+        from: options.from, to: Array.isArray(options.to) ? options.to : [options.to], subject: options.subject, text: options.text, html: options.html,
+        ...(options.replyTo ? { reply_to: options.replyTo } : {}),
+        ...(options.headers ? { headers: options.headers } : {})
+      }),
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch {
+    throw new Error("Resend could not be reached; the email will be retried.");
+  }
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null) as { message?: string } | null;
+    throw new Error(`Resend did not accept the email (HTTP ${response.status}${detail?.message ? `: ${String(detail.message).slice(0, 160)}` : ""}).`);
+  }
+  const body = await response.json().catch(() => null) as { id?: string } | null;
+  return { messageId: body?.id ? String(body.id) : `resend-${Date.now()}` };
+}
+
+/** The transport used by every email helper in this file (same sendMail shape as nodemailer). */
+function getTransport() {
+  const kind = emailTransport();
+  if (kind === "resend") return { sendMail: (options: MailOptions) => sendWithResend(options) };
+  if (kind === "none") throw new Error("Email delivery is not configured. Set RESEND_API_KEY and MARKETING_EMAIL_FROM (or SMTP_*).");
+  const port = Number(process.env.SMTP_PORT);
   return nodemailer.createTransport({
-    host,
+    host: process.env.SMTP_HOST,
     port,
     secure: process.env.SMTP_SECURE === "true" || port === 465,
-    auth: { user, pass }
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD }
   });
 }
 
 export async function sendAccountEmail(to: string, subject: string, actionUrl: string, action: string) {
-  const from = process.env.SMTP_FROM;
-  if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
+  const from = transactionalFrom();
+  if (!from) throw new Error("Email delivery is not configured. Set MARKETING_EMAIL_FROM (or SMTP_FROM).");
   const t = await emailTranslator(to);
   await getTransport().sendMail({
     from,
@@ -46,18 +87,19 @@ export async function sendAccountEmail(to: string, subject: string, actionUrl: s
   });
 }
 
-/** Generic email through SMTP (marketing fallback when Resend is not configured). Returns the message id. */
-export async function sendSmtpEmail(input: { to: string; subject: string; html: string; text: string; headers?: Record<string, string> }) {
-  const from = process.env.MARKETING_EMAIL_FROM || process.env.SMTP_FROM;
-  if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
-  const info = await getTransport().sendMail({ from, to: input.to, subject: input.subject, html: input.html, text: input.text, headers: input.headers });
+/** Generic email through the configured transport (Resend or SMTP). Returns the message id. */
+export async function sendSmtpEmail(input: { to: string; subject: string; html: string; text: string; headers?: Record<string, string>; transactional?: boolean; idempotencyKey?: string }) {
+  // Transactional mail (staff order notifications) uses the account sender; marketing prefers the marketing sender.
+  const from = input.transactional ? transactionalFrom() : process.env.MARKETING_EMAIL_FROM || process.env.SMTP_FROM;
+  if (!from) throw new Error("Email delivery is not configured. Set MARKETING_EMAIL_FROM (or SMTP_FROM).");
+  const info = await getTransport().sendMail({ from, to: input.to, subject: input.subject, html: input.html, text: input.text, headers: input.headers, idempotencyKey: input.idempotencyKey });
   return typeof info.messageId === "string" && info.messageId ? info.messageId : `smtp-${Date.now()}`;
 }
 
 /** 6-digit security code email (payout access / notification email confirmation). */
 export async function sendSecurityCodeEmail(to: string, code: string, purpose: string, minutes: number) {
-  const from = process.env.SMTP_FROM;
-  if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
+  const from = transactionalFrom();
+  if (!from) throw new Error("Email delivery is not configured. Set MARKETING_EMAIL_FROM (or SMTP_FROM).");
   const t = await emailTranslator(to);
   const usage = t("Use it to {purpose}. It expires in {minutes} minutes and can be used once.", { purpose: t(purpose), minutes });
   const warning = t("Never share this code. GramerBazaar staff will never ask for it. If you did not request it, change your password.");
@@ -73,8 +115,8 @@ export async function sendSecurityCodeEmail(to: string, code: string, purpose: s
 
 /** Security alert (new passkey, new trusted device, notification email change). */
 export async function sendSecurityAlertEmail(to: string, subject: string, message: string) {
-  const from = process.env.SMTP_FROM;
-  if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
+  const from = transactionalFrom();
+  if (!from) throw new Error("Email delivery is not configured. Set MARKETING_EMAIL_FROM (or SMTP_FROM).");
   const t = await emailTranslator(to);
   const advice = t("If this was not you, change your password and remove unknown devices in Settings → Security.");
   await getTransport().sendMail({
@@ -93,9 +135,9 @@ export async function sendVendorOrderEmail(
   items: Array<{ productName: string; quantity: number }>,
   paid = false
 ) {
-  const from = process.env.SMTP_FROM;
+  const from = transactionalFrom();
   const baseUrl = process.env.NEXTAUTH_URL;
-  if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
+  if (!from) throw new Error("Email delivery is not configured. Set MARKETING_EMAIL_FROM (or SMTP_FROM).");
   if (!baseUrl) throw new Error("NEXTAUTH_URL must be configured to send order emails.");
   const t = await emailTranslator(to);
   const lines = items.map(({ productName, quantity }) => `${productName} — ${t("Quantity")}: ${t.num(quantity)}`);
@@ -134,8 +176,8 @@ export async function sendVendorOrderEmail(
 
 /** Vendor order event (paid, shipped, delivered, refund / return request). */
 export async function sendVendorEventEmail(input: { to: string; subject: string; intro: string; orderNumber: string; detail?: string; actionUrl: string | null; actionLabel?: string }) {
-  const from = process.env.SMTP_FROM;
-  if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
+  const from = transactionalFrom();
+  if (!from) throw new Error("Email delivery is not configured. Set MARKETING_EMAIL_FROM (or SMTP_FROM).");
   const t = await emailTranslator(input.to);
   const escape = (value: string) => value.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
   const intro = t(input.intro);
@@ -163,9 +205,9 @@ export async function sendCustomerOrderConfirmationEmail(input: {
   orderPath?: string;
   isGuest?: boolean;
 }) {
-  const from = process.env.SMTP_FROM;
+  const from = transactionalFrom();
   const baseUrl = process.env.NEXTAUTH_URL;
-  if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
+  if (!from) throw new Error("Email delivery is not configured. Set MARKETING_EMAIL_FROM (or SMTP_FROM).");
   if (!baseUrl) throw new Error("NEXTAUTH_URL must be configured to send order emails.");
   const t = await emailTranslator(input.to);
 
@@ -276,8 +318,8 @@ async function sendBrandedEmail(input: {
   button?: { label: string; href: string };
   replyTo?: string;
 }) {
-  const from = process.env.SMTP_FROM;
-  if (!from) throw new Error("Email delivery is not configured. Set SMTP_FROM.");
+  const from = transactionalFrom();
+  if (!from) throw new Error("Email delivery is not configured. Set MARKETING_EMAIL_FROM (or SMTP_FROM).");
   const t = await emailTranslator(input.to);
   const heading = t(input.heading);
   const intro = t(input.intro);

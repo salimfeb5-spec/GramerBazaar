@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Providers } from "@/components/Providers";
+import { SellFloatingButton } from "@/components/SellFloatingButton";
 import { Assistant } from "@/components/Assistant";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -24,6 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   return localizeMetadata({
   metadataBase: new URL(siteUrl()),
+  // Google Search Console ownership tag (optional; Admin → Marketing → SEO Health reports whether it is set).
+  ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {}),
   title: {
     default: homeTitle,
     template: `%s | ${siteName}`
@@ -90,7 +93,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.dataset.theme=localStorage.getItem('gramerbazaar-theme')==='dark'?'dark':'light'}catch(e){console.error('Could not restore theme',e)}" }} />
         <JsonLd data={siteSchema} />
-        <I18nProvider initialLocale={locale}><Providers><Header />{children}<Assistant /><Footer /><MobileNav /></Providers></I18nProvider>
+        <I18nProvider initialLocale={locale}><Providers><Header />{children}<Assistant /><SellFloatingButton /><Footer /><MobileNav /></Providers></I18nProvider>
       </body>
     </html>
   );

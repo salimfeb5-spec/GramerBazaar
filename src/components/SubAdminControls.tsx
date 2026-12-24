@@ -112,6 +112,7 @@ export function SubAdminActions({ userId, isActive, name, email = "", storeName 
         ? <button type="button" className="button-outline" disabled={busy} onClick={() => run({ action: "suspend" }, `Suspend ${name}? They are signed out and cannot sign in until reactivated.`)}>{t("Suspend")}</button>
         : <button type="button" className="button-outline" disabled={busy} onClick={() => run({ action: "reactivate" })}>{t("Reactivate")}</button>}
       <button type="button" className="button-outline" disabled={busy} onClick={() => setEditOpen((open) => !open)} aria-expanded={editOpen}>{t("Edit")}</button>
+      <button type="button" className="button-outline" disabled={busy || !isActive} onClick={() => run({ action: "send_reset_email" }, `Send ${name} a password reset link by email?`)}>{t("Send reset email")}</button>
       <button type="button" className="button-outline" disabled={busy} onClick={() => setResetOpen((open) => !open)} aria-expanded={resetOpen}>{t("Reset password")}</button>
       <button type="button" className="button-outline subadmin-danger" disabled={busy} onClick={() => run({ action: "delete" }, `Delete ${name}? Their sign-in is blocked permanently and the slot is freed. The store listing is kept.`)}>{t("Delete")}</button>
     </div>

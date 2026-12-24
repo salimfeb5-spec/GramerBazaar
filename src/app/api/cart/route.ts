@@ -1,3 +1,4 @@
+import { productDimensions } from "@/lib/product-dimensions";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -47,6 +48,7 @@ async function getCartItems(userId: string) {
       description: productDescriptionText(product.description),
       category: product.category.name,
       price: Number(product.price),
+      dimensions: productDimensions(product),
       rating: product.reviews.length ? product.reviews.reduce((sum, review) => sum + review.rating, 0) / product.reviews.length : 0,
       reviewCount: product.reviews.length,
       image: productImageUrl(product.id, product.image),

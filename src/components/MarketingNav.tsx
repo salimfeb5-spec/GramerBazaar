@@ -13,6 +13,8 @@ const sections = [
   ["/admin/marketing/google-merchant", "Google Merchant"],
   ["/admin/marketing/social-auto-post", "Social Auto Post"],
   ["/admin/marketing/vendor-engagement", "Vendor Engagement"],
+  ["/admin/marketing/email-reminders", "Email Reminders"],
+  ["/admin/marketing/seo-health", "SEO Health"],
   ["/admin/marketing/review-requests", "Review Requests"]
 ] as const;
 

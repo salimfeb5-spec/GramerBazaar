@@ -12,6 +12,7 @@ import { getCommissionRate } from "@/lib/commission";
 import { getStripe } from "@/lib/stripe";
 import { processCustomerOrderEmailDeliveries } from "@/lib/customer-order-emails";
 import { processVendorOrderEmailDeliveries } from "@/lib/vendor-order-emails";
+import { notifyStaffOfOrder } from "@/lib/staff-order-notifications";
 import { billingAddressSchema } from "@/lib/billing-address";
 import { checkoutMarketingCartRevision, lockMarketingCart } from "@/lib/marketing-cart-revisions";
 import { cookies } from "next/headers";
@@ -431,6 +432,11 @@ export async function POST(request: Request) {
         await processVendorOrderEmailDeliveries(checkout.created.id);
       } catch (error) {
         console.error("Vendor new-order emails could not be processed immediately; the delivery job will retry.", error);
+      }
+      try {
+        await notifyStaffOfOrder(checkout.created.id);
+      } catch (error) {
+        console.error("Staff order notification could not be processed immediately; the order cron will retry.", error);
       }
       return NextResponse.json({ order: { ...checkout.created, total: Number(checkout.created.total) }, ...(isGuestOrder ? { orderUrl: `${customerOrderPath(checkout.created.id, true)}&placed=1` } : {}) }, { status: 201 });
     }

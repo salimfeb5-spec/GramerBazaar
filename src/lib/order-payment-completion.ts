@@ -12,6 +12,7 @@ import { lockMarketingCart, recoverMarketingCartRevision } from "@/lib/marketing
 import { recordPaidOrderLedger } from "@/lib/return-workflow";
 import { processCustomerOrderEmailDeliveries } from "@/lib/customer-order-emails";
 import { processVendorOrderEmailDeliveries } from "@/lib/vendor-order-emails";
+import { notifyStaffOfOrder } from "@/lib/staff-order-notifications";
 import { resolvePayoutRoute } from "@/lib/payout-routing";
 import { isPayPalMethod } from "@/lib/payment-methods";
 import { recordOrderEarnings } from "@/lib/payout-management";
@@ -140,6 +141,11 @@ export async function completeExternalPaidOrder(payment: ExternalPayment) {
     await recordOrderConversion(transition.orderId);
   } catch (error) {
     console.error("Vendor order emails are queued for retry.", { orderId: transition.orderId, error });
+  }
+  try {
+    await notifyStaffOfOrder(transition.orderId);
+  } catch (error) {
+    console.error("Staff order notification is queued for retry.", { orderId: transition.orderId, error });
   }
   await recordPaidOrderLedger(transition.orderId, payment.transactionId);
   await allocateVendorPayouts(transition.orderId, transition.orderNumber);

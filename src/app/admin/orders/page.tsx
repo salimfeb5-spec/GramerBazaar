@@ -1,3 +1,5 @@
+import { dimensionSummary } from "@/lib/product-dimensions";
+import Link from "next/link";
 import { AdminOrderAction } from "@/components/AdminOrderAction";
 import { paymentMethodLabel, paymentProviderName, paymentStatusLabel, paymentTransactionReference } from "@/lib/payment-methods";
 import { payoutMethodLabels, payoutProviderLabels, resolvePayoutRoute } from "@/lib/payout-routing";
@@ -13,15 +15,19 @@ import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/currency";
 import { getT } from "@/lib/i18n/server";
 
-export default async function AdminOrdersPage() {
+export default async function AdminOrdersPage({ searchParams }: { searchParams?: Promise<{ store?: string }> }) {
   const t = await getT();
+  // Admin → Stores → Manage store → "Orders": orders containing that store's items.
+  const storeFilter = String((await searchParams)?.store ?? "").trim().slice(0, 60);
+  const storeName = storeFilter ? (await prisma.vendor.findUnique({ where: { id: storeFilter }, select: { name: true } }))?.name ?? null : null;
   const session = await requireAdmin();
   // Approving a vendor payout is Payout Management: Master Admin only (the API enforces it too).
   const master = isOwnerRole(session.user.role);
   const orders = await prisma.order.findMany({
+    where: storeFilter ? { items: { some: { vendorId: storeFilter } } } : undefined,
     include: {
       user: { select: { name: true, email: true, isGuest: true } },
-      items: { include: { product: { select: { sku: true } }, vendor: { select: { name: true } } } },
+      items: { include: { product: { select: { sku: true, itemLength: true, itemWidth: true, itemHeight: true, shippingLength: true, shippingWidth: true, shippingHeight: true, shippingWeight: true, lengthUnit: true, weightUnit: true } }, vendor: { select: { name: true } } } },
       billingAddress: true,
       shipments: {
         include: {
@@ -65,6 +71,7 @@ export default async function AdminOrdersPage() {
     <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Marketplace operations")}</span>
     <h1>{t("Orders")}</h1>
     <PortalNavigation type="admin" />
+    {storeFilter ? <p style={{ marginTop: 12 }}>{t("Store")}: <strong>{storeName ?? storeFilter}</strong> · <Link href="/admin/orders">{t("Show all stores")}</Link></p> : null}
     <section className="portal-card" aria-label={t("Shipment monitoring")}>
       <h2>{t("Shipment monitoring")}</h2>
       <p>{t("Pending shipments:")}{" "}{t.num(shipmentCounts.pending)}{" "}{t("· In transit:")}{" "}{t.num(shipmentCounts.inTransit)}{" "}{t("· Delivered:")}{" "}{t.num(shipmentCounts.delivered)}</p>
@@ -127,6 +134,7 @@ export default async function AdminOrdersPage() {
         {order.orderNotes && <p>{t("Order notes:")}{" "}{order.orderNotes}</p>}
         <p>{t.date(order.createdAt, { year: "numeric", month: "numeric", day: "numeric" })}{" "}{t("· Subtotal")}{" "}{t.money(Number(order.subtotal))}{" "}{t("· Shipping")}{" "}{Number(order.shipping) > 0 ? t.money(Number(order.shipping)) : t("Free")}{Number(order.tax) > 0 ? ` · Tax ${t.money(Number(order.tax))}` : ""}{Number(order.discount) > 0 ? ` · ${t("Coupon")} ${order.couponCode ?? ""} −${t.money(Number(order.discount))}` : ""} · <strong>{t("Total")}{" "}{t.money(Number(order.total))}</strong></p>
         <p>{order.items.map((item) => `${item.productName} × ${item.quantity}${item.product.sku ? ` (SKU: ${item.product.sku})` : ""}`).join(" · ")}</p>
+        {order.items.some((item) => dimensionSummary(item.product)) && <ul className="item-dimensions" style={{ margin: "4px 0 0", paddingLeft: 16 }}>{order.items.filter((item) => dimensionSummary(item.product)).map((item) => <li key={item.id}>{item.productName}: {t.digits(dimensionSummary(item.product, t))}</li>)}</ul>}
         <p>{t("Order status:")}{" "}<strong className="order-shipment-badge">{t.status(order.status, order.status.replaceAll("_", " "))}</strong> · {paymentStatusLabel(order)}</p>
         <p>{t("Payment method:")}{" "}{paymentMethodLabel(order.paymentMethod)}{" "}{t("· Provider:")}{" "}{paymentProviderName(order.paymentProvider) ?? "—"}{" "}{t("· Transaction ID:")}{" "}{paymentTransactionReference(order) ?? "—"}{order.paypalOrderId ? ` · PayPal order ${order.paypalOrderId}` : ""}</p>
         {order.payouts.map((payout) => {

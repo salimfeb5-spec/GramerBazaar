@@ -1896,8 +1896,8 @@ html[lang^="bn"] .button-primary, html[lang^="bn"] .button-outline, html[lang^="
 .product-grid-featured .product-card { display: flex; flex-direction: column; }
 .product-grid-featured .product-card-link { flex: 1; }
 .product-grid-featured .product-card-shipping { margin-bottom: 0; }
-@media (max-width: 1180px) { .product-grid-featured { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 900px) { .product-grid-featured { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Featured + New Arrivals: 5 columns desktop, 3 tablet, 2 mobile */
+@media (max-width: 1100px) { .product-grid-featured { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   .product-grid-featured { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .product-grid-featured .product-image { height: 150px; }
@@ -1993,4 +1993,27 @@ html[lang^="bn"] .button-primary, html[lang^="bn"] .button-outline, html[lang^="
 @media (max-width: 760px) {
   .subcat-list li, .subcat-add { grid-template-columns: 1fr; }
   .subcat-actions { justify-content: flex-start; }
+}
+.category-name-editor { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) auto; gap: 8px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #e6edf3; }
+.category-name-editor input[readonly] { background: #f4f7fa; color: var(--muted); }
+.category-name-editor .dbz-alert, .category-name-editor > div:last-child { grid-column: 1 / -1; }
+@media (max-width: 760px) { .category-name-editor { grid-template-columns: 1fr; } }
+
+/* Mobile floating "Sell Products" button: bottom-left, above the bottom navigation; the AI button stays bottom-right. */
+.floating-sell { display: none; }
+@media (max-width: 900px) {
+  .floating-sell { position: fixed; left: 14px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 25; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 11px 14px; border-radius: 999px; background: #0f6b46; color: #fff; font-size: 12px; font-weight: 700; box-shadow: 0 10px 26px rgba(15, 107, 70, .35); text-decoration: none; }
+  .floating-sell:hover, .floating-sell:focus-visible { background: #0b5638; color: #fff; }
+}
+
+.product-dimensions { margin: 28px 0 8px; }
+.product-dimensions h2 { font-size: 18px; margin: 0 0 10px; }
+.product-dimensions dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 0; }
+.product-dimensions dl > div { border: 1px solid #e2eaf0; border-radius: 10px; padding: 10px 12px; background: #fff; }
+.product-dimensions dt { color: var(--muted); font-size: 11px; }
+.product-dimensions dd { margin: 4px 0 0; font-weight: 700; font-size: 14px; }
+.item-dimensions { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+/* Very small phones: keep the Sell (left) and AI (right) buttons from touching. */
+@media (max-width: 370px) {
+  .floating-assistant { max-width: calc(100vw - 150px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }

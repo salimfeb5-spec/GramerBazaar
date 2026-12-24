@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { autoReleasePayouts, processDeliveryAndPayouts, syncPendingPayPalPayouts } from "@/lib/order-payout-workflow";
 import { processCustomerOrderEmailDeliveries } from "@/lib/customer-order-emails";
 import { processVendorOrderEmailDeliveries } from "@/lib/vendor-order-emails";
+import { processStaffOrderNotifications } from "@/lib/staff-order-notifications";
 import { syncStaleEasyPostTrackers } from "@/lib/easypost-workflow";
 import { grantEligibleVipCustomers } from "@/lib/vip-customers";
 import { processAffiliateApprovals } from "@/lib/affiliate-eligibility";
@@ -31,12 +32,13 @@ async function run(request: Request) {
   }
   const startedAt = Date.now();
   try {
-    const [result, vendorEmails, customerEmails, easypost, vipGranted] = await Promise.all([
+    const [result, vendorEmails, customerEmails, easypost, vipGranted, staffEmails] = await Promise.all([
       processDeliveryAndPayouts(),
       processVendorOrderEmailDeliveries(),
       processCustomerOrderEmailDeliveries(),
       syncStaleEasyPostTrackers(),
-      grantEligibleVipCustomers()
+      grantEligibleVipCustomers(),
+      processStaffOrderNotifications().catch((error: unknown) => ({ sent: 0, failed: 0, error: error instanceof Error ? error.message : "Staff order emails failed." }))
     ]);
     // Auto release (admin setting, OFF by default) runs after payouts were promoted to READY above.
     let autoRelease: Awaited<ReturnType<typeof autoReleasePayouts>> | { error: string };
@@ -76,7 +78,7 @@ async function run(request: Request) {
       }
     }
     await recordCronRun("process-order-holds", startedAt);
-    return NextResponse.json({ processed: true, ...result, vendorEmails, customerEmails, easypost, vipGranted, autoRelease, paypalReconciliation, affiliateApprovals, affiliatePayouts });
+    return NextResponse.json({ processed: true, ...result, vendorEmails, staffEmails, customerEmails, easypost, vipGranted, autoRelease, paypalReconciliation, affiliateApprovals, affiliatePayouts });
   } catch (error) {
     console.error("Order-hold and payout job failed.", error);
     await recordCronRun("process-order-holds", startedAt, error);

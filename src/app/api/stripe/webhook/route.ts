@@ -8,6 +8,7 @@ import { notifyAdmins, notifyReturnParties, recordPaidOrderLedger, settleSuccess
 import { settleDeliveryDisputeRefund } from "@/lib/delivery-dispute-workflow";
 import { processCustomerOrderEmailDeliveries } from "@/lib/customer-order-emails";
 import { processVendorOrderEmailDeliveries } from "@/lib/vendor-order-emails";
+import { notifyStaffOfOrder } from "@/lib/staff-order-notifications";
 import { syncConnectedVendorAccount } from "@/lib/stripe-connect";
 import { syncAffiliateStripeAccount } from "@/lib/affiliate-stripe-connect";
 import { handleAffiliateTransferEvent } from "@/lib/affiliate-payout";
@@ -219,6 +220,11 @@ async function completePaidOrder(session: Stripe.Checkout.Session) {
     console.error("Customer order confirmation email is queued for retry.", { orderId: transition.orderId, failed: customerEmailResult.failed });
   }
   const emailResult = await processVendorOrderEmailDeliveries(transition.orderId);
+  try {
+    await notifyStaffOfOrder(transition.orderId);
+  } catch (error) {
+    console.error("Staff order notification is queued for retry.", { orderId: transition.orderId, error });
+  }
   await recordOrderConversion(transition.orderId);
   if (emailResult.failed) throw new Error(`${emailResult.failed} vendor order email(s) could not be delivered.`);
 

@@ -33,6 +33,10 @@
       "schedule": "0 14 * * *"
     },
     {
+      "path": "/api/cron/email-reminders",
+      "schedule": "23 * * * *"
+    },
+    {
       "path": "/api/cron/cj-sync",
       "schedule": "30 7 * * *"
     },

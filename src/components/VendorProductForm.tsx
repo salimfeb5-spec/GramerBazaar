@@ -10,6 +10,7 @@ import { RichTextEditor, descriptionTextLength } from "@/components/RichTextEdit
 import { PromoBadgePicker } from "@/components/PromoBadgePicker";
 import { formatCurrency } from "@/lib/currency";
 import { useI18n } from "@/components/I18nProvider";
+import { subcategoryLabel, type SubcategoryOption } from "@/lib/subcategories";
 
 type CategoryOption = { id: string; name: string };
 type ProductVariantDraft = { attributes: Record<string, string>; stock: string; sku: string; priceAdjustment: string };
@@ -188,8 +189,11 @@ async function prepareImage(draft: ProductImageDraft, enhance = false): Promise<
   return new File([blob], `${draft.file.name.replace(/\.[^.]+$/, "")}${extension}`, { type });
 }
 
-export function VendorProductForm({ categories, commissionRate, product, shippingAddressProblems = [] }: { categories: CategoryOption[]; commissionRate: number; product?: EditableProduct; shippingAddressProblems?: string[] }) {
-  const { t } = useI18n();
+/** Admin → Add Product: the same form, creating the product in any existing store. */
+export type AdminProductFormMode = { stores: { id: string; name: string; addressMissing?: string[] }[]; defaultStoreId?: string; subcategories: SubcategoryOption[]; publishNow: boolean };
+
+export function VendorProductForm({ categories, commissionRate, product, shippingAddressProblems = [], admin }: { categories: CategoryOption[]; commissionRate: number; product?: EditableProduct; shippingAddressProblems?: string[]; admin?: AdminProductFormMode }) {
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [images, setImages] = useState<ProductImageDraft[]>(() => product?.images.map((image, index) => ({
     id: image.id ?? `existing-${index}`,
@@ -223,6 +227,12 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
   const [variants, setVariants] = useState<ProductVariantDraft[]>(initialVariants);
   const [inventoryType, setInventoryType] = useState<"simple" | "variants">(initialVariants.length > 0 ? "variants" : "simple");
   const [categoryId, setCategoryId] = useState(product?.categoryId ?? "");
+  const [subcategoryId, setSubcategoryId] = useState("");
+  const [storeId, setStoreId] = useState(admin?.defaultStoreId ?? "");
+  const selectedStore = admin?.stores.find((store) => store.id === storeId);
+  // Admin mode: the chosen store's ship-from address, not the signed-in user's.
+  const addressProblems = admin ? selectedStore?.addressMissing ?? [] : shippingAddressProblems;
+  const adminSubcategories = admin ? admin.subcategories.filter((sub) => sub.categoryId === categoryId && sub.isActive) : [];
   const [shippingIncluded, setShippingIncluded] = useState(product?.shippingIncluded ?? true);
   const showApparelFields = isApparelCategory(categories.find((category) => category.id === categoryId)?.name);
   // Simple Product mode never sends variants, even if rows were typed before switching modes.
@@ -458,8 +468,10 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
     const formData = new FormData(form);
     const nextErrors: Record<string, string> = {};
     if (!String(formData.get("categoryId") ?? "").trim()) nextErrors.categoryId = "Category required.";
-    if (!shippingIncluded && shippingAddressProblems.length) {
-      nextErrors.shippingAddress = `Shipping rates cannot be calculated until your shipping address is completed. Missing: ${shippingAddressProblems.join(", ")}.`;
+    if (!shippingIncluded && addressProblems.length) {
+      nextErrors.shippingAddress = admin
+        ? t("The store \"{store}\" has no complete shipping address, so delivery cost cannot be calculated. Missing: {missing}. Add it in Admin → Stores → Manage store → Store details, or tick \"Shipping Cost Included\".", { store: selectedStore?.name ?? "", missing: addressProblems.map((field) => t(field)).join(", ") })
+        : `Shipping rates cannot be calculated until your shipping address is completed. Missing: ${shippingAddressProblems.join(", ")}.`;
     }
     if (!shippingIncluded) {
       const packageValues = ["shippingLength", "shippingWidth", "shippingHeight", "shippingWeight"].map((name) => Number(String(formData.get(name) ?? "").trim()));
@@ -556,7 +568,8 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
       formData.set("heightUnit", packageUnit);
       const rawStock = String(formData.get("stock") ?? "").trim();
       formData.set("stock", String(variantData.length ? variantData.reduce((total, variant) => total + variant.stock, 0) : rawStock || 0));
-      const response = await fetch(product ? `/api/vendor/products/${product.id}` : "/api/vendor/products", { method: product ? "PATCH" : "POST", body: formData });
+      const endpoint = admin ? "/api/admin/store-products" : product ? `/api/vendor/products/${product.id}` : "/api/vendor/products";
+      const response = await fetch(endpoint, { method: product && !admin ? "PATCH" : "POST", body: formData });
       const body = await responseJson(response);
       if (!response.ok) throw new Error(responseMessage(body, `We could not save the product (HTTP ${response.status}).`));
       form.reset();
@@ -572,7 +585,8 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
       setRemoveExistingVideo(false);
       setVideoProgress(null);
       setVideoError("");
-      setMessage(product ? "Changes submitted for admin approval." : "Product submitted for review.");
+      setSubcategoryId("");
+      setMessage(admin ? (admin.publishNow ? "Product published in the selected store." : "Product saved and waiting for approval.") : product ? "Changes submitted for admin approval." : "Product submitted for review.");
       if (product) {
         router.push("/vendor/products");
         // Drop cached pages so reopening the editor loads the values just saved.
@@ -588,7 +602,9 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
   return <form className="vendor-product-form" noValidate onSubmit={submit}>
     <h2>{product ? t("Edit product") : t("Add a product")}</h2>
     <div className="field-grid">
-      <label>{t("Category")}<select name="categoryId" required defaultValue={product?.categoryId ?? ""} aria-invalid={Boolean(fieldErrors.categoryId)} aria-describedby={fieldErrors.categoryId ? "categoryId-error" : undefined} onChange={(event) => { setCategoryId(event.currentTarget.value); clearFieldError("categoryId"); }}><option value="" disabled>{t("Select a category")}</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>{fieldErrors.categoryId && <span id="categoryId-error" className="field-error-message">{fieldErrors.categoryId}</span>}</label>
+      {admin ? <label className="field-grid-full">{t("Store")}<select name="vendorId" required value={storeId} onChange={(event) => { setStoreId(event.currentTarget.value); clearFieldError("shippingAddress"); }}><option value="" disabled>{t("Select a store")}</option>{admin.stores.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}</select><small>{admin.publishNow ? t("Master Admin: the product is published straight away.") : t("Sub-Admin: the product is saved and waits for approval.")}</small></label> : null}
+      <label>{t("Category")}<select name="categoryId" required defaultValue={product?.categoryId ?? ""} aria-invalid={Boolean(fieldErrors.categoryId)} aria-describedby={fieldErrors.categoryId ? "categoryId-error" : undefined} onChange={(event) => { setCategoryId(event.currentTarget.value); setSubcategoryId(""); clearFieldError("categoryId"); }}><option value="" disabled>{t("Select a category")}</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>{fieldErrors.categoryId && <span id="categoryId-error" className="field-error-message">{fieldErrors.categoryId}</span>}</label>
+      {admin ? <label>{t("Subcategory")}<select name="subcategoryId" value={subcategoryId} onChange={(event) => setSubcategoryId(event.currentTarget.value)} disabled={!adminSubcategories.length}><option value="">{adminSubcategories.length ? t("No subcategory") : t("No subcategories in this category")}</option>{adminSubcategories.map((sub) => <option key={sub.id} value={sub.id}>{subcategoryLabel(sub, locale)}</option>)}</select></label> : null}
       <label>{t("Product name")}<input name="name" required minLength={3} maxLength={120} defaultValue={product?.name ?? ""} aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? "name-error" : undefined} onChange={() => clearFieldError("name")} />{fieldErrors.name && <span id="name-error" className="field-error-message">{fieldErrors.name}</span>}</label>
       {showApparelFields ? <>
         <label>{t("Gender")}<select name="gender" defaultValue={product?.gender ?? ""}><option value="">{t("Not applicable / use category default")}</option>{["male", "female", "unisex"].map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
@@ -644,19 +660,21 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
           )}
         </div>
       )}
-      {!shippingIncluded && shippingAddressProblems.length > 0 && (
+      {!shippingIncluded && addressProblems.length > 0 && (
         <div
           role="alert"
           id="shippingAddress-error"
           className="field-grid-full"
           style={{ padding: "0.75rem 1rem", borderRadius: "0.6rem", border: "2px solid #b42318", background: "#fef3f2", color: "#7a271a" }}
         >
-          <strong>{t("⚠ Shipping rates cannot be calculated until your shipping address is completed.")}</strong>
+          <strong>{admin ? t("⚠ This store has no complete shipping address, so delivery cost cannot be calculated.") : t("⚠ Shipping rates cannot be calculated until your shipping address is completed.")}</strong>
           <p style={{ margin: "0.4rem 0 0.1rem", fontWeight: 600 }}>{t("Missing:")}</p>
           <ul style={{ margin: "0 0 0.5rem", paddingLeft: "1.2rem" }}>
-            {shippingAddressProblems.map((problem) => <li key={problem}>{problem}</li>)}
+            {addressProblems.map((problem) => <li key={problem}>{t(problem)}</li>)}
           </ul>
-          <a className="button-outline" href="/vendor/profile#shipping-address">{t("Update Shipping Address")}</a>
+          {admin
+            ? <a className="button-outline" href={`/admin/stores/${encodeURIComponent(storeId)}`} target="_blank" rel="noreferrer">{t("Add the store address")}</a>
+            : <a className="button-outline" href="/vendor/profile#shipping-address">{t("Update Shipping Address")}</a>}
           <p style={{ margin: "0.5rem 0 0" }}>{t("You can still save this product with \"Shipping Cost Included\" ticked.")}</p>
         </div>
       )}
@@ -821,7 +839,7 @@ export function VendorProductForm({ categories, commissionRate, product, shippin
         <input ref={cameraRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" capture="environment" onChange={(event) => { addImages(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ""; }} />
       </div>
       <p>{t("At least 1 image is required. Product images (")}{t.num(images.length)}/7)</p>
-      <label className="product-video-field">{t("Product video (MP4, max 10 MB)")}<input type="file" accept="video/mp4,.mp4" disabled={busy || videoUploading} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void uploadVideo(file); event.currentTarget.value = ""; }} /></label>
+      {!admin && <label className="product-video-field">{t("Product video (MP4, max 10 MB)")}<input type="file" accept="video/mp4,.mp4" disabled={busy || videoUploading} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void uploadVideo(file); event.currentTarget.value = ""; }} /></label>}
       {videoUploading && <div className="product-video-progress" role="status"><progress max="100" value={videoProgress ?? 0} /> {videoProgress === 100 ? t("Waiting for video upload confirmation…") : `Video upload: ${videoProgress ?? 0}%`}</div>}
       {videoError && <p role="alert" className="field-error-message">{videoError}</p>}
       {videoPreview && <div className="product-video-preview">

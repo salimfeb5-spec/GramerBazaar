@@ -170,6 +170,8 @@ model User {
   notifications                        Notification[]
   orders                               Order[]
   orderEmailActivities                 OrderEmailActivity[]
+  staffOrderNotifications              StaffOrderNotification[]
+  emailReminderLogs                    EmailReminderLog[]
   adminEditedProducts                  Product[]                  @relation("ProductAdminEditor")
   returnCases                          ReturnCase[]               @relation("ReturnCaseCustomer")
   caseAuditEvents                      ReturnCaseAudit[]          @relation("ReturnCaseAuditActor")
@@ -818,6 +820,8 @@ model Category {
   image         String?
   createdAt     DateTime      @default(now())
   isFeatured    Boolean       @default(false)
+  /// Bengali display name saved in Admin → Categories (standard categories also have built-in Bengali names).
+  nameBn        String?
   products      Product[]
   subcategories Subcategory[]
 }
@@ -1080,6 +1084,7 @@ model Order {
   shipments                  Shipment[]
   stripeDisputes             StripeChargeDispute[]
   vendorOrderEmailDeliveries VendorOrderEmailDelivery[]
+  staffOrderNotifications    StaffOrderNotification[]
   payouts                    VendorPayout[]
   vendorShippingAllocations  VendorShippingAllocation[]
   vendorEarnings             VendorEarning[]
@@ -1276,6 +1281,47 @@ model VendorOrderEmailDelivery {
   @@unique([orderId, vendorId])
   @@index([status, updatedAt])
   @@index([vendorId])
+}
+
+/// Staff order notifications (src/lib/staff-order-notifications.ts): one row per confirmed order and
+/// Master Admin / active Sub-Admin, so the dashboard notification and email are never duplicated.
+model StaffOrderNotification {
+  id        String    @id @default(cuid())
+  orderId   String
+  userId    String
+  status    String    @default("PENDING")
+  attempts  Int       @default(0)
+  lastError String?
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, userId])
+  @@index([status, updatedAt])
+  @@index([userId])
+}
+
+/// Email reminders every 3 days (src/lib/email-reminders.ts): one row per person, audience and 3-day cycle,
+/// so nobody gets two in a cycle. Logs every attempt (SENT / FAILED / SKIPPED / DRY_RUN).
+model EmailReminderLog {
+  id        String    @id @default(cuid())
+  audience  String
+  userId    String
+  cycleKey  String
+  recipient String
+  status    String    @default("PENDING")
+  attempts  Int       @default(0)
+  error     String?
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([audience, userId, cycleKey])
+  @@index([audience, status, sentAt])
+  @@index([userId])
 }
 
 model CustomerOrderEmailDelivery {

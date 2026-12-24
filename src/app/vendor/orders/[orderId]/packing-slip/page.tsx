@@ -1,3 +1,4 @@
+import { dimensionSummary } from "@/lib/product-dimensions";
 import Link from "next/link";
 import Image from "next/image";
 import { PackingSlipActions } from "@/components/PackingSlipActions";
@@ -27,7 +28,7 @@ export default async function VendorPackingSlipPage({ params }: { params: Promis
       postalCode: true,
       country: true,
       paymentMethod: true,
-      items: { where: { vendorId: vendor.id }, orderBy: { productName: "asc" } }
+      items: { where: { vendorId: vendor.id }, orderBy: { productName: "asc" }, include: { product: { select: { itemLength: true, itemWidth: true, itemHeight: true, shippingLength: true, shippingWidth: true, shippingHeight: true, shippingWeight: true, lengthUnit: true, weightUnit: true } } } }
     }
   });
   if (!order) return <main className="subpage"><h1>{t("Order not found")}</h1><p>{t("This order is not part of your shop.")}</p><Link href="/vendor/orders">{t("Back to orders")}</Link></main>;
@@ -42,7 +43,7 @@ export default async function VendorPackingSlipPage({ params }: { params: Promis
         <section><h2>{t("Vendor")}</h2><p>{vendor.name}</p><p>{vendor.addressLine}</p><p>{[vendor.city, vendor.district, vendor.state, vendor.country].filter(Boolean).join(", ")}</p></section>
         <section><h2>{t("Ship to")}</h2><p>{order.recipientName}</p><p>{order.addressLine}{order.addressLine2 ? `, ${order.addressLine2}` : ""}</p><p>{[order.city, order.district, order.state, order.postalCode, order.country].filter(Boolean).join(", ")}</p></section>
       </div>
-      <section className="packing-slip-items"><h2>{t("Purchased products")}</h2>{order.items.map((item) => <div className="packing-slip-item" key={item.id}><span>{item.productName}</span><span>{t("Qty")}{" "}{t.num(item.quantity)}</span><span>{t.money(Number(item.unitPrice))}</span></div>)}</section>
+      <section className="packing-slip-items"><h2>{t("Purchased products")}</h2>{order.items.map((item) => <div className="packing-slip-item" key={item.id}><span>{item.productName}{dimensionSummary(item.product, t) && <small className="item-dimensions">{t.digits(dimensionSummary(item.product, t))}</small>}</span><span>{t("Qty")}{" "}{t.num(item.quantity)}</span><span>{t.money(Number(item.unitPrice))}</span></div>)}</section>
       <div className="packing-slip-columns">
         <section><h2>{t("Tracking placeholder")}</h2><p>{t("Carrier: ____________________")}</p><p>{t("Tracking: ____________________")}</p></section>
       </div>

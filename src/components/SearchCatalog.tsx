@@ -2,20 +2,24 @@
 
 import { useMemo, useState } from "react";
 import { ProductCard } from "@/components/ProductCard";
-import { categories, type Product } from "@/lib/catalog";
+import { categories as standardCategories, type Product } from "@/lib/catalog";
 import { useI18n } from "@/components/I18nProvider";
-import { categoryNameLabel } from "@/lib/i18n/categories";
+import { categoryLabel } from "@/lib/i18n/categories";
 import { subcategoryLabel } from "@/lib/subcategories";
 
 /** Active subcategory chip data (see getStorefrontSubcategories). */
 export type CatalogSubcategory = { slug: string; name: string; nameBn: string | null; category: string };
 
-export function SearchCatalog({ initialQuery = "", initialCategory = "", initialSubcategory = "", subcategories = [], products }: { initialQuery?: string; initialCategory?: string; initialSubcategory?: string; subcategories?: CatalogSubcategory[]; products: Product[] }) {
+/** Main categories for the chips (from the database; the standard list when there is none). */
+export type CatalogCategory = { name: string; slug: string; nameBn?: string | null };
+
+export function SearchCatalog({ initialQuery = "", initialCategory = "", initialSubcategory = "", subcategories = [], categories = standardCategories, products }: { initialQuery?: string; initialCategory?: string; initialSubcategory?: string; subcategories?: CatalogSubcategory[]; categories?: CatalogCategory[]; products: Product[] }) {
   const { t, locale } = useI18n();
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(() => categories.find((item) => item.slug === initialCategory)?.name ?? "All");
   const [subcategory, setSubcategory] = useState(() => subcategories.some((item) => item.slug === initialSubcategory && item.category === (categories.find((c) => c.slug === initialCategory)?.name ?? "")) ? initialSubcategory : "");
   // Subcategories of the selected main category (shown as a second row of chips).
+  const labelOf = (name: string) => { const item = categories.find((entry) => entry.name === name); return item ? categoryLabel(item.slug, item.name, locale, item.nameBn) : name; };
   const subChips = category === "All" ? [] : subcategories.filter((item) => item.category === category);
 
   const visible = useMemo(() => {
@@ -44,11 +48,11 @@ export function SearchCatalog({ initialQuery = "", initialCategory = "", initial
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "15px 0 23px" }}>
         {["All", ...categories.map((item) => item.name)].map((item) => (
-          <button key={item} className={category === item ? "button-primary" : "button-light"} style={{ padding: "9px 13px", fontSize: 10 }} onClick={() => { setCategory(item); chooseSubcategory(""); }}>{item === "All" ? t("All") : categoryNameLabel(item, locale)}</button>
+          <button key={item} className={category === item ? "button-primary" : "button-light"} style={{ padding: "9px 13px", fontSize: 10 }} onClick={() => { setCategory(item); chooseSubcategory(""); }}>{item === "All" ? t("All") : labelOf(item)}</button>
         ))}
       </div>
       {subChips.length ? <nav className="subcat-chips" aria-label={t("Subcategories")}>
-        <button type="button" className={!subcategory ? "is-active" : undefined} aria-pressed={!subcategory} onClick={() => chooseSubcategory("")}>{t("All")} {categoryNameLabel(category, locale)}</button>
+        <button type="button" className={!subcategory ? "is-active" : undefined} aria-pressed={!subcategory} onClick={() => chooseSubcategory("")}>{t("All")} {labelOf(category)}</button>
         {subChips.map((item) => <button type="button" key={item.slug} className={subcategory === item.slug ? "is-active" : undefined} aria-pressed={subcategory === item.slug} onClick={() => chooseSubcategory(item.slug)}>{subcategoryLabel(item, locale)}</button>)}
       </nav> : null}
       <p className="subpage-lead" style={{ marginBottom: 17 }}>{t.num(visible.length)}{" "}{t("finds to explore")}</p>

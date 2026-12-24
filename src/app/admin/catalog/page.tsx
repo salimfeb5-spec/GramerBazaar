@@ -15,7 +15,7 @@ const PAGE_SIZE = 50;
 const VIEWS = ["all", "live", "unpublished", "trash"] as const;
 type View = (typeof VIEWS)[number];
 
-export default async function AdminCatalogPage({ searchParams }: { searchParams: Promise<{ view?: string; q?: string; source?: string; page?: string }> }) {
+export default async function AdminCatalogPage({ searchParams }: { searchParams: Promise<{ view?: string; q?: string; source?: string; page?: string; store?: string }> }) {
   const t = await getT();
   const session = await requireAdmin();
   // Trash (delete / restore / permanent delete) is Master Admin only.
@@ -26,9 +26,12 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
   const q = (params.q ?? "").trim().slice(0, 100);
   const source = ["dropbazar", "cj", "vendor"].includes(params.source ?? "") ? params.source! : "";
   const page = Math.max(1, Number(params.page) || 1);
+  // Admin → Stores → Manage store → "Products": one store's products.
+  const storeFilter = (params.store ?? "").trim().slice(0, 60);
 
   const where: Prisma.ProductWhereInput = {
     ...(view === "trash" ? { deletedAt: { not: null } } : { deletedAt: null }),
+    ...(storeFilter ? { vendorId: storeFilter } : {}),
     ...(view === "live" ? { isApproved: true, isActive: true, status: "ACTIVE" } : {}),
     ...(view === "unpublished" ? { status: { in: ["HIDDEN", "SUSPENDED", "DRAFT"] } } : {}),
     ...(source === "dropbazar" ? { dropbazarLink: { isNot: null } } : source === "cj" ? { cjLink: { isNot: null } } : source === "vendor" ? { dropbazarLink: { is: null }, cjLink: { is: null } } : {}),
@@ -92,7 +95,7 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
 
   const link = (changes: Record<string, string | number | null>) => {
     const next = new URLSearchParams();
-    const merged = { view, q, source, page: String(page), ...changes };
+    const merged = { view, q, source, store: storeFilter, page: String(page), ...changes };
     for (const [key, value] of Object.entries(merged)) if (value && !(key === "view" && value === "all") && !(key === "page" && String(value) === "1")) next.set(key, String(value));
     const text = next.toString();
     return `/admin/catalog${text ? `?${text}` : ""}`;
@@ -104,6 +107,10 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
     <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Marketplace operations")}</span>
     <h1>{t("Products")}</h1>
     <PortalNavigation type="admin" />
+    <p style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginTop: 12 }}>
+      <Link className="button-primary" href={storeFilter ? `/admin/catalog/new?store=${encodeURIComponent(storeFilter)}` : "/admin/catalog/new"}>{t("+ Add Product")}</Link>
+      {storeFilter ? <span>{t("Showing one store only.")} <Link href={link({ store: null, page: 1 })}>{t("Show all stores")}</Link></span> : null}
+    </p>
     <div className="dbz" style={{ marginTop: 20 }}>
       <section className="dbz-card">
         <nav className="catalog-tabs" aria-label={t("Product views")}>
@@ -111,6 +118,7 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
         </nav>
         <form className="dbz-toolbar" method="get" action="/admin/catalog">
           {view !== "all" ? <input type="hidden" name="view" value={view} /> : null}
+          {storeFilter ? <input type="hidden" name="store" value={storeFilter} /> : null}
           <label className="dbz-field">{t("Search")}<input className="dbz-input" name="q" defaultValue={q} placeholder={t("Product, SKU or store")} maxLength={100} /></label>
           <label className="dbz-field">{t("Source")}
             <select className="dbz-select" name="source" defaultValue={source}>

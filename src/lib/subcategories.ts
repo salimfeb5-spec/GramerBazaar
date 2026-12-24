@@ -121,3 +121,47 @@ export async function resolveSubcategoryId(db: Pick<PrismaClient, "subcategory">
 export async function clearMismatchedSubcategory(db: Pick<PrismaClient, "product">, productId: string, categoryId: string) {
   await db.product.updateMany({ where: { id: productId, subcategoryId: { not: null }, NOT: { subcategory: { categoryId } } }, data: { subcategoryId: null } });
 }
+
+/* ---------------- Main categories (Admin → Categories) ---------------- */
+
+/** The marketplace's standard main categories: their English names are fixed (product cards, links and
+ *  Bengali labels depend on them); admins can still change their Bengali display name. */
+export const STANDARD_CATEGORY_SLUGS = ["home-living", "fashion", "electronics", "beauty-care", "food-grocery", "artisan-finds", "books", "miscellaneous", "general"];
+
+/** URL slug for a new main category. */
+export function categorySlug(name: string) {
+  return subcategorySlug(name);
+}
+
+export async function createCategory(db: Pick<PrismaClient, "category">, input: { name: string; nameBn?: string | null }) {
+  const name = cleanName(input.name);
+  const nameBn = cleanName(input.nameBn) || null;
+  if (name.length < 2 || name.length > SUBCATEGORY_NAME_MAX) throw new SubcategoryError("Enter an English name of 2 to 60 characters.");
+  if (nameBn && nameBn.length > SUBCATEGORY_NAME_MAX) throw new SubcategoryError("The Bengali name can be at most 60 characters.");
+  const slug = categorySlug(name);
+  if (!slug) throw new SubcategoryError("Use letters or numbers in the English name.");
+  const clash = await db.category.findFirst({ where: { OR: [{ slug }, { name: { equals: name, mode: "insensitive" } }] }, select: { name: true } });
+  if (clash) throw new SubcategoryError(`"${clash.name}" already exists.`);
+  return db.category.create({ data: { name, nameBn, slug } });
+}
+
+/** Rename a main category (custom categories only) and/or change its Bengali name. The URL slug stays. */
+export async function updateCategory(db: Pick<PrismaClient, "category">, id: string, input: { name?: string; nameBn?: string | null }) {
+  const current = await db.category.findUnique({ where: { id } });
+  if (!current) throw new SubcategoryError("That main category could not be found.");
+  const data: { name?: string; nameBn?: string | null } = {};
+  if (input.name !== undefined && cleanName(input.name) !== current.name) {
+    if (STANDARD_CATEGORY_SLUGS.includes(current.slug)) throw new SubcategoryError("The English name of a standard category cannot be changed. You can change its Bengali name.");
+    const name = cleanName(input.name);
+    if (name.length < 2 || name.length > SUBCATEGORY_NAME_MAX) throw new SubcategoryError("Enter an English name of 2 to 60 characters.");
+    const clash = await db.category.findFirst({ where: { id: { not: id }, name: { equals: name, mode: "insensitive" } }, select: { name: true } });
+    if (clash) throw new SubcategoryError(`"${clash.name}" already exists.`);
+    data.name = name;
+  }
+  if (input.nameBn !== undefined) {
+    const nameBn = cleanName(input.nameBn);
+    if (nameBn.length > SUBCATEGORY_NAME_MAX) throw new SubcategoryError("The Bengali name can be at most 60 characters.");
+    data.nameBn = nameBn || null;
+  }
+  return Object.keys(data).length ? db.category.update({ where: { id }, data }) : current;
+}

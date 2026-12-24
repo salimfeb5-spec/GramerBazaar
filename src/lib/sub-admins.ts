@@ -4,6 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MAX_SUB_ADMINS } from "@/lib/admin-roles";
 import { MARKET_COUNTRY, MARKET_COUNTRY_NAME } from "@/lib/market";
+import { accountActionUrl, isEmailDeliveryConfigured, sendAccountEmail } from "@/lib/account-email";
+import { createAccountToken } from "@/lib/account-tokens";
 
 // Sub-Admin Management (Master Admin only).
 // A Sub-Admin is an admin account (role SUB_ADMIN). Its Store Name becomes a public store listing
@@ -26,6 +28,8 @@ export const subAdminActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("suspend") }),
   z.object({ action: z.literal("reactivate") }),
   z.object({ action: z.literal("reset_password"), password: passwordSchema }),
+  // Emails the Sub-Admin a one-time reset link (30 minutes). The Master Admin never sees or sets the password.
+  z.object({ action: z.literal("send_reset_email") }),
   z.object({ action: z.literal("delete") })
 ]);
 
@@ -62,10 +66,11 @@ export async function createSubAdmin(actorId: string, input: z.infer<typeof crea
 }
 
 export async function applySubAdminAction(actorId: string, userId: string, input: z.infer<typeof subAdminActionSchema>) {
-  const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: true, deletedAt: true, vendor: { select: { id: true } } } });
+  const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, role: true, deletedAt: true, isActive: true, vendor: { select: { id: true } } } });
   // Only Sub-Admin accounts; the Master Admin is never changed here.
   if (!target || target.role !== "SUB_ADMIN") return { ok: false as const, status: 404, error: "Sub-Admin not found." };
   if (target.deletedAt) return { ok: false as const, status: 409, error: "This Sub-Admin was deleted." };
+  if (input.action === "send_reset_email") return sendSubAdminResetEmail(actorId, target);
   const newPasswordHash = input.action === "reset_password" ? await hash(input.password, 12) : null;
   const now = new Date();
   const base = { actorId, targetId: userId, targetEmail: target.email };
@@ -104,4 +109,21 @@ export async function applySubAdminAction(actorId: string, userId: string, input
         return { ok: true as const, message: "Sub-Admin deleted. Sign-in is blocked." };
     }
   });
+}
+
+/** Secure reset for a Sub-Admin: a one-time link to their own email. No password is shown, set or stored by the Master Admin. */
+async function sendSubAdminResetEmail(actorId: string, target: { id: string; email: string | null; isActive: boolean }) {
+  if (!target.email) return { ok: false as const, status: 409, error: "This Sub-Admin has no email address." };
+  if (!target.isActive) return { ok: false as const, status: 409, error: "Reactivate this Sub-Admin before sending a reset email." };
+  if (!isEmailDeliveryConfigured()) return { ok: false as const, status: 503, error: "Email delivery is not configured." };
+  const token = await createAccountToken(target.id, "PASSWORD_RESET");
+  try {
+    await sendAccountEmail(target.email, "Reset your GramerBazaar password", accountActionUrl("/reset-password", token), "The GramerBazaar Master Admin sent you a link to set a new password for your Sub-Admin account.");
+  } catch (error) {
+    await prisma.accountToken.deleteMany({ where: { userId: target.id, purpose: "PASSWORD_RESET" } });
+    console.error("Sub-Admin reset email failed.", error instanceof Error ? error.message : "unknown error");
+    return { ok: false as const, status: 502, error: "The reset email could not be sent. Try again later." };
+  }
+  await audit(prisma, { actorId, targetId: target.id, targetEmail: target.email, action: "sub_admin_reset_email_sent" });
+  return { ok: true as const, message: "Reset link sent to the Sub-Admin's email. It expires in 30 minutes." };
 }

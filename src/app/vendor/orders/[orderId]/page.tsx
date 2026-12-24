@@ -1,3 +1,4 @@
+import { dimensionSummary } from "@/lib/product-dimensions";
 import Link from "next/link";
 import { paymentMethodLabel, paymentStatusLabel } from "@/lib/payment-methods";
 import { PortalNavigation } from "@/components/PortalNavigation";
@@ -42,7 +43,7 @@ export default async function VendorOrderDetailsPage({ params }: { params: Promi
         select: {
           id: true,
           productName: true,
-          product: { select: { sku: true } },
+          product: { select: { sku: true, itemLength: true, itemWidth: true, itemHeight: true, shippingLength: true, shippingWidth: true, shippingHeight: true, shippingWeight: true, lengthUnit: true, weightUnit: true } },
           unitPrice: true,
           quantity: true,
           productVariant: { select: { size: true, color: true } }
@@ -111,6 +112,7 @@ export default async function VendorOrderDetailsPage({ params }: { params: Promi
       {order.items.map((item) => <article className="vendor-order-detail-item" key={item.id}>
         <div><strong>{item.productName}</strong>
           {item.product.sku && <p>{t("SKU:")}{" "}{item.product.sku}</p>}
+          {dimensionSummary(item.product, t) && <p className="item-dimensions">{t.digits(dimensionSummary(item.product, t))}</p>}
           <p>{t("Quantity:")}{" "}{t.num(item.quantity)}</p>
           {item.productVariant && <p>{t("Color:")}{" "}{item.productVariant.color}{" "}{t("· Size:")}{" "}{item.productVariant.size}</p>}
           {!item.productVariant && <p>{t("Product options: None selected")}</p>}

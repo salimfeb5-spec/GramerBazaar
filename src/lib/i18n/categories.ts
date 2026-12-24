@@ -8,12 +8,14 @@ const BENGALI_CATEGORY_NAMES: Record<string, string> = {
   "beauty-care": "সৌন্দর্য ও যত্ন",
   "food-grocery": "খাবার ও মুদি",
   "artisan-finds": "হস্তশিল্প",
-  books: "বই"
+  books: "বই",
+  miscellaneous: "বিবিধ"
 };
 
 /** Category name in the visitor's language; unknown categories keep the name saved by the admin. */
-export function categoryLabel(slug: string, name: string, locale: Locale) {
-  return locale === "bn" ? BENGALI_CATEGORY_NAMES[slug] ?? name : name;
+/** nameBn: the Bengali name an admin saved for a category (Admin → Categories), used when there is one. */
+export function categoryLabel(slug: string, name: string, locale: Locale, nameBn?: string | null) {
+  return locale === "bn" ? nameBn?.trim() || BENGALI_CATEGORY_NAMES[slug] || name : name;
 }
 
 const BENGALI_BY_ENGLISH_NAME: Record<string, string> = {
@@ -23,7 +25,8 @@ const BENGALI_BY_ENGLISH_NAME: Record<string, string> = {
   "Beauty & Care": BENGALI_CATEGORY_NAMES["beauty-care"],
   "Food & Grocery": BENGALI_CATEGORY_NAMES["food-grocery"],
   "Artisan Finds": BENGALI_CATEGORY_NAMES["artisan-finds"],
-  Books: BENGALI_CATEGORY_NAMES.books
+  Books: BENGALI_CATEGORY_NAMES.books,
+  Miscellaneous: BENGALI_CATEGORY_NAMES.miscellaneous
 };
 
 /** Same as categoryLabel when only the (English) category name is known, e.g. on product cards. */
