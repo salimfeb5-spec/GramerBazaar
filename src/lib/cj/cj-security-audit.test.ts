@@ -27,6 +27,8 @@ const CJ_ALLOWED = [
   /^src\/lib\/cj\//,
   // DropBazar BD reuses the CJ shipment/tracking helpers (machine code, never customer-facing).
   /^src\/lib\/dropbazar\//,
+  // Dropshipping.com.bd reuses the same shipment/tracking helpers (admin route, cron and its own module).
+  /^src\/lib\/dropshipping-bd\//, /^src\/app\/api\/admin\/dropshipping-bd\//, /^src\/app\/api\/cron\/dropshipping-bd-sync\//,
   /^src\/app\/admin\/cj\//,
   /^src\/app\/api\/admin\/cj\//,
   // Admin → Products: product transfer checks which stores CJ orders are sent for (admin only).

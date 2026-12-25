@@ -846,52 +846,52 @@ model Subcategory {
 }
 
 model Product {
-  id                    String                  @id @default(cuid())
+  id                    String                     @id @default(cuid())
   name                  String
-  slug                  String                  @unique
+  slug                  String                     @unique
   description           String
-  price                 Decimal                 @db.Decimal(12, 2)
-  compareAt             Decimal?                @db.Decimal(12, 2)
-  currency              String                  @default("BDT")
+  price                 Decimal                    @db.Decimal(12, 2)
+  compareAt             Decimal?                   @db.Decimal(12, 2)
+  currency              String                     @default("BDT")
   image                 String
-  images                String[]                @default([])
-  stock                 Int                     @default(0)
-  isActive              Boolean                 @default(true)
-  isFeatured            Boolean                 @default(false)
+  images                String[]                   @default([])
+  stock                 Int                        @default(0)
+  isActive              Boolean                    @default(true)
+  isFeatured            Boolean                    @default(false)
   categoryId            String
   /// Optional subcategory (must belong to categoryId; cleared when the category changes).
   subcategoryId         String?
   vendorId              String?
-  createdAt             DateTime                @default(now())
-  updatedAt             DateTime                @updatedAt
-  isApproved            Boolean                 @default(true)
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
+  isApproved            Boolean                    @default(true)
   video                 String?
-  variants              String[]                @default([])
-  sku                   String?                 @unique
-  shippingWeight        Decimal?                @db.Decimal(10, 3)
-  shippingLength        Decimal?                @db.Decimal(10, 2)
-  shippingWidth         Decimal?                @db.Decimal(10, 2)
-  shippingHeight        Decimal?                @db.Decimal(10, 2)
-  vendorCost            Decimal?                @db.Decimal(12, 2)
-  wholesaleCost         Decimal?                @db.Decimal(12, 2)
-  stockAlertLevel       Int                     @default(5)
-  barcode               String?                 @unique
-  status                ProductStatus           @default(ACTIVE)
-  vendorPrice           Decimal?                @db.Decimal(12, 2)
-  itemLength            Decimal?                @db.Decimal(10, 2)
-  itemWidth             Decimal?                @db.Decimal(10, 2)
-  itemHeight            Decimal?                @db.Decimal(10, 2)
-  approvalStatus        ProductApprovalStatus   @default(APPROVED)
+  variants              String[]                   @default([])
+  sku                   String?                    @unique
+  shippingWeight        Decimal?                   @db.Decimal(10, 3)
+  shippingLength        Decimal?                   @db.Decimal(10, 2)
+  shippingWidth         Decimal?                   @db.Decimal(10, 2)
+  shippingHeight        Decimal?                   @db.Decimal(10, 2)
+  vendorCost            Decimal?                   @db.Decimal(12, 2)
+  wholesaleCost         Decimal?                   @db.Decimal(12, 2)
+  stockAlertLevel       Int                        @default(5)
+  barcode               String?                    @unique
+  status                ProductStatus              @default(ACTIVE)
+  vendorPrice           Decimal?                   @db.Decimal(12, 2)
+  itemLength            Decimal?                   @db.Decimal(10, 2)
+  itemWidth             Decimal?                   @db.Decimal(10, 2)
+  itemHeight            Decimal?                   @db.Decimal(10, 2)
+  approvalStatus        ProductApprovalStatus      @default(APPROVED)
   rejectionReason       String?
   reviewedAt            DateTime?
-  contactInfoMatches    String[]                @default([])
-  adultContentMatches   String[]                @default([])
-  imageModerationStatus String                  @default("NOT_REVIEWED")
+  contactInfoMatches    String[]                   @default([])
+  adultContentMatches   String[]                   @default([])
+  imageModerationStatus String                     @default("NOT_REVIEWED")
   brand                 String?
-  tags                  String[]                @default([])
+  tags                  String[]                   @default([])
   adminModifiedAt       DateTime?
   adminModifiedById     String?
-  shippingIncluded      Boolean                 @default(true)
+  shippingIncluded      Boolean                    @default(true)
   gender                String?
   ageGroup              String?
   hiddenAt              DateTime?
@@ -901,20 +901,20 @@ model Product {
   /// Admin "Delete" (soft delete): product is in the admin Trash, hidden everywhere, restorable.
   deletedAt             DateTime?
   deletedById           String?
-  weightUnit            String?                 @default("g")
-  lengthUnit            String?                 @default("cm")
-  widthUnit             String?                 @default("cm")
-  heightUnit            String?                 @default("cm")
+  weightUnit            String?                    @default("g")
+  lengthUnit            String?                    @default("cm")
+  widthUnit             String?                    @default("cm")
+  heightUnit            String?                    @default("cm")
   /// Optional promotional label shown top-right on product cards and the product page. Display only:
   /// never changes price, inventory or approval, and a vendor can change it without re-approval.
   promoBadge            ProductPromoBadge?
   affiliateLinks        AffiliateLink[]
   cartItems             CartItem[]
   orderItems            OrderItem[]
-  adminModifiedBy       User?                   @relation("ProductAdminEditor", fields: [adminModifiedById], references: [id])
-  category              Category                @relation(fields: [categoryId], references: [id])
-  subcategory           Subcategory?            @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
-  vendor                Vendor?                 @relation(fields: [vendorId], references: [id])
+  adminModifiedBy       User?                      @relation("ProductAdminEditor", fields: [adminModifiedById], references: [id])
+  category              Category                   @relation(fields: [categoryId], references: [id])
+  subcategory           Subcategory?               @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  vendor                Vendor?                    @relation(fields: [vendorId], references: [id])
   media                 ProductMedia[]
   productVariants       ProductVariant[]
   reviews               Review[]
@@ -929,6 +929,8 @@ model Product {
   shippingOptions       ProductShippingOption[]
   /// Admin-only DropBazar BD supplier link. Never exposed to customers.
   dropbazarLink         DropbazarProductLink?
+  /// Admin-only Dropshipping.com.bd (Mohasagor) supplier link. Separate from DropBazar. Never exposed to customers.
+  dropshippingBdLink    DropshippingBdProductLink?
 
   @@index([categoryId, isActive])
   @@index([subcategoryId])
@@ -1096,6 +1098,8 @@ model Order {
   reviewRequest              ReviewRequest?
   /// DropBazar BD supplier order (admin only).
   dropbazarOrder             DropbazarOrder?
+  /// Dropshipping.com.bd supplier order (admin only; sent manually by the Master Admin).
+  dropshippingBdOrder        DropshippingBdOrder?
   /// CJ Dropshipping fulfillment record (admin only).
   cjOrder                    CjOrder?
 
@@ -2905,4 +2909,153 @@ model DropbazarWebhookEvent {
   id         String   @id
   event      String
   receivedAt DateTime @default(now())
+}
+
+// ---- Dropshipping.com.bd (Mohasagor Group) — separate supplier, own identifiers and sync ----------
+// Credentials: DROPSHIPPING_BD_API_KEY, DROPSHIPPING_BD_SECRET_KEY, DROPSHIPPING_BD_RESELLER_ID (Vercel only).
+
+/// Singleton (id "default").
+model DropshippingBdSettings {
+  id                     String    @id @default("default")
+  enabled                Boolean   @default(true)
+  /// Used when the supplier's suggested price is below cost + 10%.
+  markupPercent          Int       @default(25)
+  /// Store pre-selected for imports (the admin can pick another store each time).
+  defaultVendorId        String?
+  /// The supplier shows only in stock / out of stock; this quantity is offered while in stock.
+  inStockQuantity        Int       @default(20)
+  /// Catalog copy: next page to fetch, and the updated_since cursor once a full pass is done.
+  catalogNextPage        Int       @default(1)
+  catalogLastPage        Int?
+  catalogTotal           Int?
+  catalogCursor          DateTime?
+  /// Start of the catalog pass in progress (becomes the next updated_since cursor when it finishes).
+  catalogPassStartedAt   DateTime?
+  catalogFullSyncAt      DateTime?
+  lastCatalogSyncAt      DateTime?
+  lastAvailabilitySyncAt DateTime?
+  lastOrderSyncAt        DateTime?
+  lastCitiesSyncAt       DateTime?
+  /// Supplier cities and areas (city_id / sub_city_id), refreshed weekly.
+  cities                 Json?
+  lastConnectionOkAt     DateTime?
+  lastConnectionError    String?
+  lastError              String?
+  updatedAt              DateTime  @updatedAt
+}
+
+/// Local copy of the supplier catalog, so admins can browse and search without using the 5/min API limit.
+model DropshippingBdCatalogItem {
+  productCode       Int       @id
+  supplierProductId Int?
+  name              String
+  category          String?
+  thumbnail         String?
+  images            Json      @default("[]")
+  variants          Json      @default("[]")
+  details           String?   @db.Text
+  /// Buying price (sale_price) and suggested retail price (price), whole Taka.
+  cost              Int
+  suggestedPrice    Int?
+  available         Boolean   @default(true)
+  inStock           Boolean   @default(true)
+  status            String?
+  videoUrl          String?
+  imageVersion      String?
+  supplierUpdatedAt DateTime?
+  fetchedAt         DateTime  @default(now())
+
+  @@index([category])
+  @@index([available, inStock])
+}
+
+model DropshippingBdProductLink {
+  id                String                      @id @default(cuid())
+  productId         String                      @unique
+  productCode       Int                         @unique
+  supplierProductId Int?
+  supplierName      String
+  costPrice         Int
+  suggestedPrice    Int?
+  /// An admin set the selling price: the sync never overwrites it.
+  priceLocked       Boolean                     @default(false)
+  /// The sync hid the product because the supplier stopped it; shown again when it is back.
+  hiddenBySync      Boolean                     @default(false)
+  syncStatus        String                      @default("OK")
+  lastError         String?
+  lastSyncedAt      DateTime?
+  importedById      String?
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+  product           Product                     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variants          DropshippingBdVariantLink[]
+
+  @@index([syncStatus])
+}
+
+model DropshippingBdVariantLink {
+  id                String                    @id @default(cuid())
+  linkId            String
+  supplierVariantId Int
+  attribute         String
+  value             String
+  productVariantId  String?                   @unique
+  link              DropshippingBdProductLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@unique([linkId, supplierVariantId])
+}
+
+/// One supplier order per GramerBazaar order (unique), so it can never be sent twice.
+/// status: SENDING, SENT, PENDING_REVIEW, PACKAGING, SHIPPED, DELIVERED, CANCELLED, RETURNED, FAILED, NEEDS_ATTENTION
+model DropshippingBdOrder {
+  id                 String    @id @default(cuid())
+  orderId            String    @unique
+  status             String    @default("SENDING")
+  supplierOrderId    String?   @unique
+  supplierStatus     String?
+  supplierStatusCode Int?
+  review             String?
+  courier            String?
+  trackingId         String?
+  trackingUrl        String?
+  cityId             Int?
+  subCityId          Int?
+  totalSent          Int?
+  attentionReason    String?
+  lastError          String?
+  sentById           String?
+  sentAt             DateTime?
+  lastSyncedAt       DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  order              Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+/// Audit / history: imports, price edits, settings, connection tests, syncs and orders.
+model DropshippingBdEvent {
+  id          String   @id @default(cuid())
+  type        String
+  ok          Boolean  @default(true)
+  productCode Int?
+  productId   String?
+  orderId     String?
+  actorId     String?
+  actorName   String?
+  message     String
+  detail      Json?
+  createdAt   DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([createdAt])
+}
+
+/// Recent supplier API calls (shared 5-per-minute limiter). Rows older than 10 minutes are deleted.
+model DropshippingBdApiCall {
+  id   String   @id @default(cuid())
+  kind String
+  at   DateTime @default(now())
+
+  @@index([at])
 }

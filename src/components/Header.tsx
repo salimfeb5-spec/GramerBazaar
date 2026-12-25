@@ -68,13 +68,19 @@ export function Header() {
           </div>
         </div>
         <nav className="category-nav" aria-label={t("Main navigation")}>
+          {/* Links scroll sideways on their own; the Sell button sits outside them so it is never pushed off screen. */}
+          <div className="category-nav-links">
           <Link href="/" className={pathname === "/" ? "is-active" : undefined}>{t("Home")}</Link>
           <Link href="/search">{t("Discover")}</Link>
           <Link href="/search">{t("Categories")}</Link>
           {categories.map((category) => <Link href={`/categories/${category.slug}`} key={category.slug} className={pathname === `/categories/${category.slug}` ? "is-active" : undefined}>{categoryLabel(category.slug, category.name, locale)}</Link>)}
           <Link href="/vendors" className={pathname.startsWith("/vendors") ? "is-active" : undefined}>{t("Vendors")}</Link>
-          <span className="nav-spacer" />
-          <Link className="nav-sell" href="/sell" prefetch={false}>{isVendor ? t("Sell Products") : t("Sell on GramerBazaar")}<span aria-hidden="true"> ↗</span></Link>
+          </div>
+          <Link className="nav-sell" href="/sell" prefetch={false} aria-label={isVendor ? t("Sell Products") : t("Sell on GramerBazaar")}>
+            <span className="nav-sell-full" aria-hidden="true">{isVendor ? t("Sell Products") : t("Sell on GramerBazaar")}</span>
+            <span className="nav-sell-short" aria-hidden="true">{t("Sell")}</span>
+            <span aria-hidden="true"> ↗</span>
+          </Link>
         </nav>
       </header>
     </>

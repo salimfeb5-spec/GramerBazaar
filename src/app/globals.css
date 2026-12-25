@@ -201,9 +201,12 @@ button { cursor: pointer; }
 .admin-profile-avatar { width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%; background: #e8f2f7; color: var(--primary-dark); font-size: 24px; font-weight: 800; }
 .category-nav { max-width: 1240px; margin: auto; padding: 0 28px 12px; display: flex; align-items: center; gap: 14px; color: #53637a; font-size: 11px; }
 .category-nav a { white-space: nowrap; }
-.category-nav::-webkit-scrollbar { display: none; }
+/* Links take the free space and scroll sideways when they don't fit; the Sell button never shrinks or moves off screen. */
+.category-nav-links { display: flex; align-items: center; gap: 14px; flex: 1 1 auto; min-width: 0; padding-block: 3px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; padding-inline-end: 22px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); }
+.category-nav-links::-webkit-scrollbar, .category-nav::-webkit-scrollbar { display: none; }
+.category-nav .nav-sell { flex: 0 0 auto; white-space: nowrap; margin-left: auto; }
+.nav-sell-short { display: none; }
 .category-nav a:hover, .footer-links a:hover { color: var(--primary-dark); }
-.category-nav .nav-spacer { flex: 1; }
 .nav-sell { display: inline-flex; align-items: center; gap: 3px; padding: 8px 13px; border: 1px solid #9de9fb; border-radius: 10px; color: #07395b; background: linear-gradient(135deg, #d9fbff, #88e5f8 55%, #c1f3fc); font-weight: 800; box-shadow: 0 4px 0 #08709c, 0 0 16px rgba(32, 205, 244, .35); transition: transform .16s ease, box-shadow .16s ease; }
 .nav-sell:hover { color: #052d4f; transform: translateY(2px); box-shadow: 0 2px 0 #08709c, 0 0 22px rgba(32, 205, 244, .52); }
 
@@ -447,8 +450,8 @@ button { cursor: pointer; }
   .brand-slogan { font-size: 8px; }
   .market-search { min-width: 0; flex: 1 0 100%; order: 2; }
   .header-actions { order: 1; margin-left: auto; }
-  .category-nav { overflow-x: auto; white-space: nowrap; padding: 0 20px 12px; gap: 20px; }
-  .category-nav .nav-spacer { display: none; }
+  .category-nav { white-space: nowrap; padding: 0 20px 12px; gap: 14px; }
+  .category-nav-links { gap: 20px; }
   .hero-carousel { margin: 18px 18px 0; min-height: 410px; }
   .hero-slide { min-height: 410px; }
   .section-wrap { padding: 49px 20px 0; }
@@ -1035,7 +1038,6 @@ main > * { animation: fade-in .5s ease both; }
 .shipping-estimator summary { cursor: pointer; font-weight: 700; }
 .shipping-estimator-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .product-vendor { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.category-nav { overflow-x: auto; }
 .vendor-image-card-actions button { min-width: 44px; min-height: 44px; }
 @media (max-width: 600px) {
   .vendor-image-grid { grid-template-columns: minmax(0, 1fr); }
@@ -2016,4 +2018,16 @@ html[lang^="bn"] .button-primary, html[lang^="bn"] .button-outline, html[lang^="
 /* Very small phones: keep the Sell (left) and AI (right) buttons from touching. */
 @media (max-width: 370px) {
   .floating-assistant { max-width: calc(100vw - 150px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+
+/* Narrow phones: short Sell label so the links keep room to scroll; full name stays in aria-label. */
+@media (max-width: 480px) {
+  .category-nav { gap: 10px; }
+  .nav-sell-full { display: none; }
+  .nav-sell-short { display: inline; }
+}
+/* Mid widths (tablet landscape / small laptop): the logo is 150px, so don't reserve 300px for it. */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .brand { min-width: 0; flex: 0 0 auto; }
+  .header-main { gap: 16px; }
 }

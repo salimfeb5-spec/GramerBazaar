@@ -108,7 +108,7 @@ export class CatalogPermissionError extends Error {
 /** Admin price edit. Supplier-linked prices are locked so the supplier sync no longer overwrites them. */
 export async function updateCatalogProduct(db: PrismaClient, productId: string, input: { name?: string; stock?: number | null; sellingPrice: number; originalPrice: number | null; categoryId?: string; subcategoryId?: string | null }, actor: Actor) {
   const fields = priceFields(input.sellingPrice, input.originalPrice);
-  const product = await db.product.findUnique({ where: { id: productId }, select: { id: true, categoryId: true, subcategoryId: true, productVariants: { select: { id: true } }, dropbazarLink: { select: { id: true } }, cjLink: { select: { id: true } } } });
+  const product = await db.product.findUnique({ where: { id: productId }, select: { id: true, categoryId: true, subcategoryId: true, productVariants: { select: { id: true } }, dropbazarLink: { select: { id: true } }, dropshippingBdLink: { select: { id: true } }, cjLink: { select: { id: true } } } });
   if (!product) throw new Error("That product could not be found.");
   // Main category → subcategory (optional; only sent by the edit window when it shows the pickers).
   let categoryFields: { categoryId?: string; subcategoryId?: string | null } = {};
@@ -124,7 +124,7 @@ export async function updateCatalogProduct(db: PrismaClient, productId: string, 
         ...fields,
         ...categoryFields,
         // Supplier imports keep vendorPrice = price (no marketplace fee on them), as at import time.
-        ...(product.dropbazarLink || product.cjLink ? { vendorPrice: fields.price } : {}),
+        ...(product.dropbazarLink || product.dropshippingBdLink || product.cjLink ? { vendorPrice: fields.price } : {}),
         ...(input.name ? { name: input.name } : {}),
         ...(input.stock !== undefined && input.stock !== null && !product.productVariants.length ? { stock: input.stock } : {}),
         adminModifiedAt: new Date(),
@@ -132,6 +132,7 @@ export async function updateCatalogProduct(db: PrismaClient, productId: string, 
       }
     });
     if (product.dropbazarLink) await tx.dropbazarProductLink.update({ where: { id: product.dropbazarLink.id }, data: { priceLocked: true } });
+    if (product.dropshippingBdLink) await tx.dropshippingBdProductLink.update({ where: { id: product.dropshippingBdLink.id }, data: { priceLocked: true } });
     if (product.cjLink) await tx.cjProductLink.update({ where: { id: product.cjLink.id }, data: { priceLocked: true } });
   });
   return fields;

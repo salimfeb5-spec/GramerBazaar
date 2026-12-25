@@ -41,6 +41,11 @@ export const CRON_JOBS = {
     covers: "DropBazar order forwarding retries, order status & courier tracking, stock and price refresh, automatic product import",
     critical: false
   },
+  "dropshipping-bd-sync": {
+    label: "Dropshipping.com.bd sync",
+    covers: "Dropshipping.com.bd order status & courier tracking (hourly), imported product stock and price (every 6 hours), catalog copy and delivery cities; never sends orders",
+    critical: false
+  },
   "vendor-engagement": {
     label: "Weekly vendor engagement emails",
     covers: "weekly \"keep your store active\" emails to vendors",
