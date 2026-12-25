@@ -21,6 +21,7 @@ import { onOrderPaidForCj } from "@/lib/cj/runtime";
 import { onOrderReadyForDropbazar } from "@/lib/dropbazar/runtime";
 import { ADMIN_ROLES } from "@/lib/admin-roles";
 import { MARKET_CURRENCY } from "@/lib/market";
+import { VENDOR_PAYABLE_ITEM } from "@/lib/supplier-payout";
 
 async function recordConnectedAccount(account: Stripe.Account) {
   await syncConnectedVendorAccount(account);
@@ -155,9 +156,11 @@ async function completePaidOrder(session: Stripe.Checkout.Session) {
   const transition = await prisma.$transaction(async (transaction) => {
     const order = await transaction.order.findUnique({
       where: { id: orderId },
-      select: { id: true, userId: true, orderNumber: true, total: true, status: true, paymentStatus: true, marketingCartRevisionId: true, affiliateAccountingEnabled: true }
+      select: { id: true, userId: true, orderNumber: true, total: true, status: true, paymentStatus: true, paymentMethod: true, marketingCartRevisionId: true, affiliateAccountingEnabled: true }
     });
     if (!order) throw new Error("Paid Checkout session references an unknown order.");
+    // Cash on Delivery orders become paid only through a confirmed courier settlement (cod-settlement.ts).
+    if (order.paymentMethod === "CASH_ON_DELIVERY") throw new Error(`Order ${order.orderNumber} is Cash on Delivery: a card payment cannot mark it paid.`);
     await lockMarketingCart(transaction, order.userId);
     if (session.amount_total !== Math.round(Number(order.total) * 100)) {
       throw new Error("Paid Checkout amount does not match the recorded order total.");
@@ -230,7 +233,7 @@ async function completePaidOrder(session: Stripe.Checkout.Session) {
 
   const items = await prisma.orderItem.findMany({
     // The GramerBazaar Official Store (CJ products) gets no vendor payout.
-    where: { orderId: transition.orderId, vendorId: { not: null, notIn: await noPayoutVendorIds() }, vendorEarnings: { gt: 0 } },
+    where: { orderId: transition.orderId, vendorId: { not: null, notIn: await noPayoutVendorIds() }, vendorEarnings: { gt: 0 }, ...VENDOR_PAYABLE_ITEM },
     include: { vendor: { select: { id: true, userId: true } } }
   });
   await recordPaidOrderLedger(transition.orderId, paymentIntentId);

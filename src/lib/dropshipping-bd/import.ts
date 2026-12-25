@@ -17,6 +17,7 @@ import { downloadSupplierImage, type StoredImage } from "@/lib/dropshipping-bd/i
 import { dsbdDefaultPrice, dsbdMinimumPrice, dsbdPriceProblem } from "@/lib/dropshipping-bd/pricing";
 import { cleanDsbdDescription, cleanDsbdTitle } from "@/lib/dropshipping-bd/sanitize";
 import { variantLabel } from "@/lib/product-variants";
+import { assertSupplierStore, SupplierStoreError } from "@/lib/supplier-payout";
 
 export const DSBD_MAX_IMAGES = 8;
 const MAX_VARIANTS = 50;
@@ -63,15 +64,18 @@ export function dsbdImportProblems(product: DsbdProduct, fresh?: DsbdAvailabilit
 
 /**
  * Store for an import: the store chosen for this import → the default store in settings.
- * The store must exist and be approved. Never the store of another integration by accident.
+ * The store must exist, be approved and be marketplace-owned (supplier payout safety: no vendor
+ * payout is ever made for supplier products, so they cannot go to an independent vendor store).
  */
 export async function resolveDsbdStore(db: PrismaClient, vendorId?: string | null) {
   const id = vendorId || (await db.dropshippingBdSettings.findUnique({ where: { id: "default" }, select: { defaultVendorId: true } }))?.defaultVendorId;
   if (!id) throw new DsbdImportError("NO_STORE", "Choose the store that will sell this product.");
-  const store = await db.vendor.findUnique({ where: { id }, select: { id: true, name: true, isApproved: true } });
-  if (!store) throw new DsbdImportError("NO_STORE", "The selected store no longer exists.");
-  if (!store.isApproved) throw new DsbdImportError("NO_STORE", `Store "${store.name}" is not approved, so its products would not be shown.`);
-  return { id: store.id, name: store.name };
+  try {
+    return await assertSupplierStore(db, id);
+  } catch (error) {
+    if (error instanceof SupplierStoreError) throw new DsbdImportError("NO_STORE", error.message);
+    throw error;
+  }
 }
 
 /** Category: the admin's choice, exact/keyword match on the supplier category and title, else Miscellaneous. */

@@ -23,4 +23,4 @@ export function isOwnerRole(role: string | null | undefined): boolean {
 }
 
 /** Admin pages a Sub-Admin cannot open (hidden from the admin menu; the pages redirect to /admin). */
-export const OWNER_ONLY_ADMIN_ROUTES: readonly string[] = ["/admin/payouts", "/admin/affiliate-payouts", "/admin/payments-health", "/admin/settings/sub-admins"];
+export const OWNER_ONLY_ADMIN_ROUTES: readonly string[] = ["/admin/payouts", "/admin/affiliate-payouts", "/admin/payments-health", "/admin/settings/sub-admins", "/admin/cod-settlements"];

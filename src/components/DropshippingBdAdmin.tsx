@@ -242,7 +242,7 @@ export function DsbdCatalogBrowser({ defaultStoreId, master }: { defaultStoreId:
     </form>
     <label className="dsb-field" style={{ marginBottom: 14, maxWidth: 520 }}>{t("Import into store")}
       <DsbdStoreSelect value={storeId} onChange={setStoreId} disabled={busy} />
-      <small>{master ? t("Shown to customers as \"Sold by\". Imports are published immediately.") : t("Shown to customers as \"Sold by\". Your imports wait for Master Admin approval.")}</small>
+      <small>{master ? t("Shown to customers as \"Sold by\". Imports are published immediately.") : t("Shown to customers as \"Sold by\". Your imports wait for Master Admin approval.")} {t("Only GramerBazaar-owned stores: no vendor payout is made for supplier products.")}</small>
     </label>
 
     {message ? <div style={{ marginBottom: 14 }}><Alert tone={message.tone}>{message.text}</Alert></div> : null}

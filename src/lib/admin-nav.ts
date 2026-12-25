@@ -5,7 +5,7 @@
 import { OWNER_ONLY_ADMIN_ROUTES } from "@/lib/admin-roles";
 
 export type AdminNavIcon =
-  | "overview" | "analytics" | "ai" | "orders" | "returns" | "disputes" | "health" | "coupon" | "support"
+  | "overview" | "analytics" | "ai" | "orders" | "returns" | "disputes" | "health" | "coupon" | "support" | "paymentSettings" | "codSettlements"
   | "users" | "vendors" | "stores" | "affiliates" | "affiliatePayouts" | "payouts" | "settings" | "subAdmins"
   | "products" | "addProduct" | "categories" | "approvals" | "shipping" | "cj" | "dropbazar" | "dropshippingBd" | "merchant"
   | "homepage" | "marketing" | "social" | "reviews" | "audit" | "security" | "password";
@@ -23,6 +23,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     { href: "/admin/orders", label: "Orders", icon: "orders" },
     { href: "/admin/returns", label: "Returns & Disputes", icon: "returns" },
     { href: "/admin/payment-disputes", label: "Payment Disputes", icon: "disputes" },
+    { href: "/admin/payment-settings", label: "Payment Settings", icon: "paymentSettings" },
+    { href: "/admin/cod-settlements", label: "COD Settlements", icon: "codSettlements" },
     { href: "/admin/payments-health", label: "Payments Health", icon: "health" },
     { href: "/admin/coupons", label: "Coupon", icon: "coupon" },
     { href: "/admin/support", label: "Support Center", icon: "support" }

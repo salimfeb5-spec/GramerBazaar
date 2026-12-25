@@ -17,7 +17,9 @@ const ALLOWED = [
   // Admin-only navigation (labels and icons of the admin menu; never rendered for customers).
   /^src\/lib\/admin-nav\.ts$/, /^src\/components\/AdminNav(Menu|Icon)\.tsx$/,
   // Non-throwing order hooks only.
-  /^src\/app\/api\/checkout\/route\.ts$/, /^src\/lib\/checkout-shipping\.ts$/, /^src\/app\/api\/stripe\/webhook\/route\.ts$/, /^src\/lib\/order-payment-completion\.ts$/
+  /^src\/app\/api\/checkout\/route\.ts$/, /^src\/lib\/checkout-shipping\.ts$/, /^src\/app\/api\/stripe\/webhook\/route\.ts$/, /^src\/lib\/order-payment-completion\.ts$/,
+  // Supplier payout safety (server only): no vendor payout for supplier products.
+  /^src\/lib\/supplier-payout\.ts$/
 ];
 
 test("concealment: only admin, machine and order-hook files import the DropBazar module", () => {

@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { protectMutation } from "@/lib/api-security";
 import { isAdminRole, isOwnerRole } from "@/lib/admin-roles";
 import { prisma } from "@/lib/prisma";
-import { applyCatalogAction, catalogActionAllowed, CatalogPermissionError, moveProductToStore, StoreTransferError, updateCatalogProduct } from "@/lib/admin-catalog";
+import { applyCatalogAction, catalogActionAllowed, CatalogPermissionError, CatalogPriceError, moveProductToStore, StoreTransferError, updateCatalogProduct } from "@/lib/admin-catalog";
 import { cjFulfilledVendorIds } from "@/lib/cj/official-store";
 import { SubcategoryError } from "@/lib/subcategories";
 import { removeFromFeaturedSlots } from "@/lib/home-settings";
@@ -56,6 +56,7 @@ export async function POST(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof SubcategoryError) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error instanceof CatalogPriceError) return NextResponse.json({ error: error.message }, { status: 400 });
     if (error instanceof StoreTransferError) return NextResponse.json({ error: error.message }, { status: 400 });
     if (error instanceof CatalogPermissionError) return NextResponse.json({ error: error.message }, { status: 403 });
     const message = error instanceof Error ? error.message : "Unexpected error.";

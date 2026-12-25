@@ -1100,6 +1100,8 @@ model Order {
   dropbazarOrder             DropbazarOrder?
   /// Dropshipping.com.bd supplier order (admin only; sent manually by the Master Admin).
   dropshippingBdOrder        DropshippingBdOrder?
+  /// Cash on Delivery: the courier settlement line that confirmed GramerBazaar received the money.
+  codSettlementLine          CodSettlementLine?
   /// CJ Dropshipping fulfillment record (admin only).
   cjOrder                    CjOrder?
 
@@ -1147,6 +1149,10 @@ model OrderItem {
   vendorId             String?
   marketplaceFee       Decimal                     @default(0) @db.Decimal(12, 2)
   vendorEarnings       Decimal                     @default(0) @db.Decimal(12, 2)
+  /// Supplier-sourced line ("DROPSHIPPING_BD" | "DROPBAZAR"): GramerBazaar pays the supplier, no vendor payout.
+  supplierSource       String?
+  /// Supplier cost per unit at the time of purchase (BDT snapshot). Gross difference = unitPrice − this.
+  supplierUnitCost     Decimal?                    @db.Decimal(12, 2)
   productVariantId     String?
   /// International delivery option the customer chose (products with delivery options only).
   shippingTier         ShippingTier?
@@ -3058,4 +3064,77 @@ model DropshippingBdApiCall {
   at   DateTime @default(now())
 
   @@index([at])
+}
+
+// ---- Cash on Delivery settlements (GramerBazaar courier account) ------------------------------------
+// A COD order becomes PAID only when the Master Admin confirms a settlement that shows GramerBazaar
+// actually received the money from the courier. Delivered status never marks an order paid.
+
+/// One courier payment to GramerBazaar (e.g. a Steadfast/Pathao/RedX payment invoice), covering 1+ orders.
+/// status: RECORDED (entered, not yet confirmed) → CONFIRMED (orders marked paid) | VOID (cancelled before confirmation)
+model CodSettlement {
+  id             String              @id @default(cuid())
+  courier        String
+  /// Courier settlement / invoice / payment reference, normalised (trimmed, upper case). Unique per courier.
+  reference      String
+  settledAt      DateTime
+  status         String              @default("RECORDED")
+  totalCollected Decimal             @db.Decimal(12, 2)
+  totalCharges   Decimal             @db.Decimal(12, 2)
+  totalReceived  Decimal             @db.Decimal(12, 2)
+  note           String?
+  recordedById   String
+  confirmedById  String?
+  confirmedAt    DateTime?
+  voidedById     String?
+  voidedAt       DateTime?
+  voidReason     String?
+  /// Lines of a voided settlement (kept for the audit trail; the orders can be settled again).
+  voidedLines    Json?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  lines          CodSettlementLine[]
+
+  @@unique([courier, reference])
+  @@index([status, createdAt])
+}
+
+/// One order in a courier settlement. orderId is unique: an order can be settled only once.
+model CodSettlementLine {
+  id              String        @id @default(cuid())
+  settlementId    String
+  orderId         String        @unique
+  /// Order total at the time of entry (the COD amount the courier had to collect).
+  expectedAmount  Decimal       @db.Decimal(12, 2)
+  amountCollected Decimal       @db.Decimal(12, 2)
+  /// Courier delivery + COD charges: a GramerBazaar expense (not deducted from vendor earnings).
+  courierCharges  Decimal       @db.Decimal(12, 2)
+  amountReceived  Decimal       @db.Decimal(12, 2)
+  /// Set when ledger, vendor earnings and held payouts were created after confirmation.
+  accountedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  settlement      CodSettlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  order           Order         @relation(fields: [orderId], references: [id])
+
+  @@index([settlementId])
+}
+
+// ---- Payment settings (future bKash / SSLCommerz) ---------------------------------------------------
+// Credentials are NEVER stored here: they live in Vercel environment variables (BKASH_*, SSLCOMMERZ_*).
+// bKash and SSLCommerz stay disabled until their checkout integrations are built and tested.
+
+/// Singleton (id "default").
+model PaymentGatewaySettings {
+  id                       String   @id @default("default")
+  bkashEnabled             Boolean  @default(false)
+  /// SANDBOX | LIVE
+  bkashMode                String   @default("SANDBOX")
+  bkashMerchantNumber      String?
+  /// NOT_APPLIED | APPLIED | APPROVED | REJECTED
+  bkashMerchantStatus      String   @default("NOT_APPLIED")
+  sslcommerzEnabled        Boolean  @default(false)
+  sslcommerzMode           String   @default("SANDBOX")
+  sslcommerzMerchantStatus String   @default("NOT_APPLIED")
+  updatedById              String?
+  updatedAt                DateTime @updatedAt
 }

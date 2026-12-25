@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BarChart } from "@/components/BarChart";
 import { analyticsSeries, analyticsSummary, parseRange, rangeStart, RANGES, topProductsAndVendors, trafficSources } from "@/lib/analytics-report";
 import { getT } from "@/lib/i18n/server";
+import { supplierGrossDifference } from "@/lib/supplier-payout";
 
 export const dynamic = "force-dynamic";
 
@@ -21,20 +22,24 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
     topProductsAndVendors(start)
   ]);
   const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
-  const [users, vendors, products, orders, paidOrders, paidFees, commissionReversals, refunds, vendorEarnings, vendorRefunds, vendorReplacementCosts, payouts] = await Promise.all([
+  const [users, vendors, products, orders, paidOrders, paidFees, commissionReversals, refunds, vendorEarnings, vendorRefunds, vendorReplacementCosts, payouts, supplierLines] = await Promise.all([
     prisma.user.count(),
     prisma.vendor.count(),
     prisma.product.count(),
     prisma.order.count(),
     prisma.order.aggregate({ where: { paymentStatus: "PAID" }, _sum: { total: true } }),
-    prisma.orderItem.aggregate({ where: { order: { paymentStatus: "PAID" } }, _sum: { marketplaceFee: true } }),
+    // Commission from vendor sales only: on supplier lines the marketplace keeps the whole line and pays the supplier.
+    prisma.orderItem.aggregate({ where: { order: { paymentStatus: "PAID" }, supplierSource: null }, _sum: { marketplaceFee: true } }),
     prisma.financialLedgerEntry.aggregate({ where: { accountType: "MARKETPLACE", type: "COMMISSION_REVERSAL" }, _sum: { amount: true } }),
     prisma.financialLedgerEntry.aggregate({ where: { accountType: "MARKETPLACE", type: { in: ["REFUND", "PARTIAL_REFUND"] } }, _sum: { amount: true } }),
     prisma.financialLedgerEntry.aggregate({ where: { accountType: "VENDOR", type: "SALE" }, _sum: { amount: true } }),
     prisma.financialLedgerEntry.aggregate({ where: { accountType: "VENDOR", type: "REFUND" }, _sum: { amount: true } }),
     prisma.financialLedgerEntry.aggregate({ where: { accountType: "VENDOR", type: "REPLACEMENT" }, _sum: { amount: true } }),
-    prisma.financialLedgerEntry.aggregate({ where: { accountType: "MARKETPLACE", type: "PAYOUT" }, _sum: { amount: true } })
+    prisma.financialLedgerEntry.aggregate({ where: { accountType: "MARKETPLACE", type: "PAYOUT" }, _sum: { amount: true } }),
+    // Supplier products (Dropshipping.com.bd, DropBazar BD) on paid orders, from the cost snapshot taken at checkout.
+    prisma.orderItem.findMany({ where: { order: { paymentStatus: "PAID" }, supplierSource: { not: null } }, select: { unitPrice: true, quantity: true, supplierUnitCost: true } })
   ]);
+  const supplier = supplierGrossDifference(supplierLines);
   return <main className="subpage">
     <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Marketplace operations")}</span>
     <h1>{t("Marketplace analytics")}</h1>
@@ -104,6 +109,8 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
       <article className="portal-card"><p>{t("Refunded")}</p><strong>{t.money(Math.abs(Number(refunds._sum.amount ?? 0)))}</strong></article>
       <article className="portal-card"><p>{t("Vendor earnings after adjustments")}</p><strong>{t.money(Number(vendorEarnings._sum.amount ?? 0) + Number(vendorRefunds._sum.amount ?? 0) + Number(vendorReplacementCosts._sum.amount ?? 0))}</strong></article>
       <article className="portal-card"><p>{t("Net vendor payouts")}</p><strong>{t.money(Math.abs(Number(payouts._sum.amount ?? 0)))}</strong></article>
+      <article className="portal-card"><p>{t("Supplier product sales")}</p><strong>{t.money(supplier.sales)}</strong><small>{t("Supplier cost")} {t.money(supplier.supplierCost)}</small></article>
+      <article className="portal-card"><p>{t("Supplier gross difference")}</p><strong>{t.money(supplier.grossDifference)}</strong><small>{t("Before delivery, payment fees, refunds and returns. Not final profit.")}</small></article>
     </div>
   </main>;
 }

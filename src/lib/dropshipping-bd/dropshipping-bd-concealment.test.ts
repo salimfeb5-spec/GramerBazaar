@@ -14,7 +14,11 @@ const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 const ALLOWED = [
   /^src\/lib\/dropshipping-bd\//, /^src\/app\/admin\/dropshipping-bd\//, /^src\/app\/api\/admin\/dropshipping-bd\//, /^src\/app\/api\/cron\/dropshipping-bd-sync\//,
   /^src\/components\/DropshippingBdAdmin\.tsx$/, /^src\/lib\/admin-catalog\.ts$/,
-  /^src\/lib\/admin-nav\.ts$/, /^src\/components\/AdminNav(Menu|Icon)\.tsx$/
+  /^src\/lib\/admin-nav\.ts$/, /^src\/components\/AdminNav(Menu|Icon)\.tsx$/,
+  // Admin → Products shows the supplier cost and suggested price of Dropshipping.com.bd products.
+  /^src\/app\/admin\/catalog\//, /^src\/app\/admin\/products\/page\.tsx$/,
+  // Supplier payout safety (server only): cost snapshot at checkout, no vendor payout for supplier products.
+  /^src\/lib\/supplier-payout\.ts$/, /^src\/app\/api\/checkout\/route\.ts$/, /^src\/lib\/order-payment-completion\.ts$/, /^src\/app\/admin\/analytics\//, /^src\/app\/admin\/cod-settlements\//
 ];
 
 test("concealment: only the integration's own admin, API and cron files import the Dropshipping.com.bd module", () => {
@@ -55,4 +59,12 @@ test("safety: orders are never sent by the scheduled sync", () => {
 test("separation: DropBazar BD files do not use the new module and the new module does not use DropBazar", () => {
   for (const file of files.filter((entry) => /dropbazar/i.test(entry))) assert.doesNotMatch(read(file), /dropshipping-bd|dropshippingBd/, file);
   for (const file of files.filter((entry) => /^src\/lib\/dropshipping-bd\//.test(entry))) assert.doesNotMatch(read(file), /@\/lib\/dropbazar\//, file);
+});
+
+test("pricing display: Admin → Products uses the supplier cost from the link, never the selling price", () => {
+  const page = read("src/app/admin/catalog/page.tsx");
+  assert.match(page, /dropshippingBdLink: \{ select: \{ costPrice: true, suggestedPrice: true, priceLocked: true \} \}/);
+  assert.match(page, /product\.dropshippingBdLink \? product\.dropshippingBdLink\.costPrice/);
+  assert.match(page, /source === "vendor" \? \{ dropbazarLink: \{ is: null \}, dropshippingBdLink: \{ is: null \}/);
+  assert.match(read("src/lib/admin-catalog.ts"), /CatalogPriceError\(`The supplier requires at least/);
 });

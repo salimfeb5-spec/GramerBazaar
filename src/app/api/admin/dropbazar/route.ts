@@ -8,6 +8,7 @@ import { DropbazarImportError, importDropbazarProduct } from "@/lib/dropbazar/im
 import { dropbazarLog, dropbazarSettings } from "@/lib/dropbazar/log";
 import { forwardDropbazarOrder, syncDropbazarOrder } from "@/lib/dropbazar/orders";
 import { dropbazarBlocked, dropbazarOrderDeps, runDropbazarSync } from "@/lib/dropbazar/runtime";
+import { assertSupplierStore, SUPPLIER_STORE_WHERE, SupplierStoreError } from "@/lib/supplier-payout";
 
 export const maxDuration = 300;
 
@@ -21,7 +22,8 @@ const errorText = (error: unknown) => {
 /** Approved stores an import can go to (marketplace-owned and Sub-Admin stores first). */
 async function importStores() {
   const stores = await prisma.vendor.findMany({
-    where: { isApproved: true },
+    // Supplier payout safety: imports only into marketplace-owned stores.
+    where: SUPPLIER_STORE_WHERE,
     select: { id: true, name: true, isMarketplaceOwned: true, user: { select: { role: true, isSubAdmin: true, name: true, email: true } }, _count: { select: { products: true } } },
     orderBy: { name: "asc" },
     take: 1000
@@ -75,12 +77,15 @@ export async function POST(request: Request) {
   const actor = guard.session.user.id;
 
   if (input.action === "settings" && input.defaultVendorId) {
-    const store = await prisma.vendor.findUnique({ where: { id: input.defaultVendorId }, select: { isApproved: true } });
-    if (!store?.isApproved) return NextResponse.json({ error: "Choose an approved store." }, { status: 400 });
+    try { await assertSupplierStore(prisma, input.defaultVendorId); } catch (error) {
+      return NextResponse.json({ error: error instanceof SupplierStoreError ? error.message : "Choose an approved store." }, { status: 400 });
+    }
   }
   if (input.action === "reassign") {
-    const store = await prisma.vendor.findUnique({ where: { id: input.vendorId }, select: { id: true, name: true, isApproved: true } });
-    if (!store?.isApproved) return NextResponse.json({ error: "Choose an approved store." }, { status: 400 });
+    let store: { id: string; name: string };
+    try { store = await assertSupplierStore(prisma, input.vendorId); } catch (error) {
+      return NextResponse.json({ error: error instanceof SupplierStoreError ? error.message : "Choose an approved store." }, { status: 400 });
+    }
     // Only DropBazar-imported products can be moved here.
     const moved = await prisma.product.updateMany({ where: { id: { in: input.productIds }, dropbazarLink: { isNot: null } }, data: { vendorId: store.id, adminModifiedById: actor, adminModifiedAt: new Date() } });
     await dropbazarLog("INFO", `Admin ${actor} moved ${moved.count} imported product(s) to store "${store.name}".`);

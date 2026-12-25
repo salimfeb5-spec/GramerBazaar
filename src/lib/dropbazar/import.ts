@@ -15,6 +15,7 @@ import { downloadSupplierImage, type StoredImage } from "@/lib/dropbazar/images"
 import { dropbazarPrices, variantCost } from "@/lib/dropbazar/pricing";
 import { cleanDropbazarDescription, cleanDropbazarTitle } from "@/lib/dropbazar/sanitize";
 import { variantLabel } from "@/lib/product-variants";
+import { assertSupplierStore, SUPPLIER_STORE_WHERE, SupplierStoreError } from "@/lib/supplier-payout";
 
 export const MAX_DROPBAZAR_IMAGES = 8;
 const MAX_VARIANTS = 50;
@@ -32,20 +33,23 @@ export function dropbazarShippingWeightGrams(product: { weightGrams?: number | n
  * A chosen store that does not exist or is not approved is refused rather than silently replaced.
  */
 export async function resolveImportStore(db: PrismaClient, input: { vendorId?: string | null; actorId?: string | null }) {
+  // Supplier payout safety: only marketplace-owned stores (no vendor payout is made for supplier products).
   if (input.vendorId) {
-    const chosen = await db.vendor.findUnique({ where: { id: input.vendorId }, select: { id: true, name: true, isApproved: true } });
-    if (!chosen) throw new DropbazarImportError("NO_STORE", "The selected store no longer exists.");
-    if (!chosen.isApproved) throw new DropbazarImportError("NO_STORE", `Store "${chosen.name}" is not approved, so its products would not be shown.`);
-    return { id: chosen.id, name: chosen.name };
+    try {
+      return await assertSupplierStore(db, input.vendorId);
+    } catch (error) {
+      if (error instanceof SupplierStoreError) throw new DropbazarImportError("NO_STORE", error.message);
+      throw error;
+    }
   }
   const settings = await db.dropbazarSettings.findUnique({ where: { id: "default" }, select: { defaultVendorId: true } });
   if (settings?.defaultVendorId) {
-    const store = await db.vendor.findFirst({ where: { id: settings.defaultVendorId, isApproved: true }, select: { id: true, name: true } });
+    const store = await db.vendor.findFirst({ where: { id: settings.defaultVendorId, ...SUPPLIER_STORE_WHERE }, select: { id: true, name: true } });
     if (store) return store;
   }
   if (input.actorId) {
-    const actor = await db.user.findUnique({ where: { id: input.actorId }, select: { role: true, isSubAdmin: true, vendor: { select: { id: true, name: true, isApproved: true } } } });
-    if ((actor?.role === "SUB_ADMIN" || actor?.isSubAdmin) && actor.vendor?.isApproved) return { id: actor.vendor.id, name: actor.vendor.name };
+    const actor = await db.user.findUnique({ where: { id: input.actorId }, select: { role: true, isSubAdmin: true, vendor: { select: { id: true, name: true, isApproved: true, isMarketplaceOwned: true } } } });
+    if ((actor?.role === "SUB_ADMIN" || actor?.isSubAdmin) && actor.vendor?.isApproved && actor.vendor.isMarketplaceOwned) return { id: actor.vendor.id, name: actor.vendor.name };
   }
   return ensureOfficialStore(db);
 }

@@ -10,6 +10,7 @@ import { matchDsbdCategory } from "@/lib/dropshipping-bd/categories";
 import { planProductUpdate } from "@/lib/dropshipping-bd/sync";
 import { buildDsbdOrderBody, dsbdLocalPhone, guessDsbdCity, mapDsbdStatus } from "@/lib/dropshipping-bd/orders";
 import { dsbdImportProblems } from "@/lib/dropshipping-bd/import";
+import { profitPreview } from "@/app/admin/catalog/AdminCatalog";
 
 const ENV = { DROPSHIPPING_BD_API_KEY: "test-api-key-123456", DROPSHIPPING_BD_SECRET_KEY: "test-secret-key-654321", DROPSHIPPING_BD_RESELLER_ID: "1001" };
 type Seen = { url: string; method: string; headers: Record<string, string>; body: string | undefined };
@@ -217,4 +218,10 @@ test("order helpers: phone, city guess, status codes", () => {
   assert.deepEqual(guessDsbdCity(CITIES, { district: "Nowhere" }), { cityId: null, subCityId: null });
   assert.deepEqual([1, 2, 3, 8, 4, 5, 6, 7, 9, 99].map((code) => mapDsbdStatus(code)), ["SENT", "SENT", "SENT", "PACKAGING", "SHIPPED", "DELIVERED", "CANCELLED", "RETURNED", "RETURNED", null]);
   assert.equal(mapDsbdStatus(2, "price below minimum"), "PENDING_REVIEW");
+});
+
+test("profit: supplier cost ৳1,470, selling ৳1,950 → profit ৳480, margin 24.6% (product 10134)", () => {
+  assert.deepEqual(profitPreview(1950, 1470), { customerPrice: 1950, profit: 480, margin: 24.6 });
+  assert.equal(dsbdMinimumPrice(1470), 1617);
+  assert.equal(dsbdPriceProblem(1950, 1470), null);
 });

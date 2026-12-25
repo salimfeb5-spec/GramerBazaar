@@ -21,6 +21,7 @@ import { noPayoutVendorIds } from "@/lib/cj/payout-guard";
 import { onOrderPaidForCj } from "@/lib/cj/runtime";
 import { onOrderReadyForDropbazar } from "@/lib/dropbazar/runtime";
 import { MARKET_CURRENCY } from "@/lib/market";
+import { VENDOR_PAYABLE_ITEM } from "@/lib/supplier-payout";
 
 export class PaymentVerificationError extends Error {
   constructor(message: string) {
@@ -161,10 +162,14 @@ export async function completeExternalPaidOrder(payment: ExternalPayment) {
  * Payout = vendor item earnings + shipping collected for that vendor. Routed by the vendor's payout
  * settings (Stripe Connect by default), not by how the customer paid — see payout-routing.ts.
  */
-async function allocateVendorPayouts(orderId: string, orderNumber: string) {
+/**
+ * options.vendorShipping=false (Cash on Delivery through GramerBazaar's courier account): the delivery fee the
+ * customer paid stays with GramerBazaar, which paid the courier, so it is not added to the vendor payout.
+ */
+export async function allocateVendorPayouts(orderId: string, orderNumber: string, options: { vendorShipping?: boolean } = {}) {
   const items = await prisma.orderItem.findMany({
-    // The GramerBazaar Official Store (CJ products) gets no vendor payout.
-    where: { orderId, vendorId: { not: null, notIn: await noPayoutVendorIds() }, vendorEarnings: { gt: 0 } },
+    // The GramerBazaar Official Store (CJ products) gets no vendor payout; supplier products (Dropshipping.com.bd, DropBazar BD) never do.
+    where: { orderId, vendorId: { not: null, notIn: await noPayoutVendorIds() }, vendorEarnings: { gt: 0 }, ...VENDOR_PAYABLE_ITEM },
     include: { vendor: { select: { id: true, userId: true, paypalEmail: true, venmoUsername: true, stripeAccountId: true, payoutMethod: true } } }
   });
   const order = await prisma.order.findUniqueOrThrow({
@@ -173,7 +178,7 @@ async function allocateVendorPayouts(orderId: string, orderNumber: string) {
   });
   // Shipping collected for a vendor's items belongs to that vendor (they buy the label); no commission on it.
   const shippingByVendor = new Map<string, number>();
-  for (const allocation of order.vendorShippingAllocations) {
+  for (const allocation of options.vendorShipping === false ? [] : order.vendorShippingAllocations) {
     shippingByVendor.set(allocation.vendorId, (shippingByVendor.get(allocation.vendorId) ?? 0) + Number(allocation.shippingCost));
   }
   const earnings = new Map<string, { amount: number; shipping: number; userId: string; route: ReturnType<typeof resolvePayoutRoute> }>();

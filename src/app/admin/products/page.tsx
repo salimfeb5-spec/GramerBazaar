@@ -52,6 +52,7 @@ export default async function AdminProductsPage() {
         createdAt: true,
         vendor: { select: { name: true } },
         category: { select: { name: true } },
+        dropshippingBdLink: { select: { costPrice: true } },
         productVariants: { select: { size: true, color: true, attributes: true, sku: true, priceAdjustment: true, stock: true }, orderBy: [{ size: "asc" }, { color: "asc" }] }
       },
       orderBy: { createdAt: "asc" }
@@ -124,7 +125,7 @@ export default async function AdminProductsPage() {
         <div className="admin-product-summary">
           <h2><span className={product.contactInfoMatches.length || product.adultContentMatches.length ? "admin-moderation-highlight" : undefined}>{product.name}</span></h2>
           <p>{product.vendor?.name ?? t("Vendor")} · {product.category.name}{" "}{t("· Submitted")}{" "}{t.date(product.createdAt, { year: "numeric", month: "numeric", day: "numeric" })}</p>
-          <p>{t("Awaiting Admin Approval ·")}{" "}{t.num(product.stock)}{" "}{t("in stock · Listing")}{" "}{t.money(Number(product.price))}{product.vendorPrice !== null ? ` · Vendor price ${t.money(Number(product.vendorPrice))}` : ""}</p>
+          <p>{t("Awaiting Admin Approval ·")}{" "}{t.num(product.stock)}{" "}{t("in stock · Listing")}{" "}{t.money(Number(product.price))}{product.dropshippingBdLink ? ` · ${t("Supplier cost")} ${t.money(product.dropshippingBdLink.costPrice)}` : product.vendorPrice !== null ? ` · Vendor price ${t.money(Number(product.vendorPrice))}` : ""}</p>
           {product.adminModifiedAt && <p>{t("Last modified by Admin")}{" "}{product.adminModifiedBy?.name ?? product.adminModifiedBy?.email ?? t("Admin")} · {t.date(product.adminModifiedAt, { dateStyle: "short", timeStyle: "medium" })}</p>}
           {(product.contactInfoMatches.length > 0 || product.adultContentMatches.length > 0) && <p className="admin-moderation-highlight" style={{ whiteSpace: "pre-line" }}>{productDescriptionText(product.description)}</p>}
         </div>

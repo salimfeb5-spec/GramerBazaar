@@ -9,6 +9,7 @@ import { dsbdCredentialStatus, dsbdDisabledByEnv } from "@/lib/dropshipping-bd/c
 import { dsbdMinimumPrice } from "@/lib/dropshipping-bd/pricing";
 import { dsbdSettings } from "@/lib/dropshipping-bd/runtime";
 import { getT } from "@/lib/i18n/server";
+import { supplierGrossDifference } from "@/lib/supplier-payout";
 import "./dropshipping-bd.css";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ export default async function DropshippingBdAdminPage() {
       prisma.order.findMany({
         where: { items: { some: { product: { dropshippingBdLink: { isNot: null } } } }, createdAt: { gte: ordersSince() } },
         orderBy: { createdAt: "desc" }, take: 50,
-        select: { id: true, orderNumber: true, total: true, status: true, paymentMethod: true, paymentStatus: true, createdAt: true, city: true, district: true, dropshippingBdOrder: true, items: { select: { product: { select: { dropshippingBdLink: { select: { id: true } } } } } } }
+        select: { id: true, orderNumber: true, total: true, status: true, paymentMethod: true, paymentStatus: true, createdAt: true, city: true, district: true, dropshippingBdOrder: true, items: { select: { unitPrice: true, quantity: true, supplierUnitCost: true, product: { select: { dropshippingBdLink: { select: { id: true } } } } } } }
       }),
       prisma.dropshippingBdEvent.findMany({ orderBy: { createdAt: "desc" }, take: 40, select: { id: true, type: true, ok: true, message: true, actorName: true, createdAt: true } }),
       prisma.dropshippingBdOrder.groupBy({ by: ["status"], _count: { _all: true } })
@@ -74,7 +75,7 @@ export default async function DropshippingBdAdminPage() {
         <div>
           <span className="eyebrow" style={{ color: "var(--primary-dark)" }}>{t("Admin · Products & Fulfillment")}</span>
           <h1>{t("Dropshipping.com.bd")}</h1>
-          <p>{t("Browse the supplier catalog, import products into any store and send orders to the supplier by hand. Separate from DropBazar BD. Customers never see the supplier.")}</p>
+          <p>{t("Browse the supplier catalog, import products into a GramerBazaar-owned store and send orders to the supplier by hand. Separate from DropBazar BD. Customers never see the supplier.")}</p>
         </div>
         <span className={`dsb-badge ${running ? "ok" : "bad"}`} style={{ fontSize: 13, padding: "6px 12px" }}>{running ? t("Running") : envOff ? t("Off (environment)") : !allSet ? t("Credentials missing") : t("Paused")}</span>
       </header>
@@ -150,7 +151,7 @@ export default async function DropshippingBdAdminPage() {
         <div className="dsb-card-head"><div><h2 id="dsb-orders"><Truck size={18} aria-hidden />{t("Orders")}</h2><p>{t("Orders with Dropshipping.com.bd products (last 60 days). Nothing is sent automatically; the Master Admin sends each order. Status and tracking update hourly.")}</p></div></div>
         {orders.length === 0 ? <p className="dsb-empty">{t("No orders with Dropshipping.com.bd products yet.")}</p> : <div className="dsb-table-wrap">
           <table className="dsb-table">
-            <thead><tr><th>{t("Order")}</th><th>{t("Placed")}</th><th>{t("Total")}</th><th>{t("Supplier order")}</th><th>{t("Status")}</th><th>{t("Courier / tracking")}</th><th>{t("Notes")}</th><th>{t("Actions")}</th></tr></thead>
+            <thead><tr><th>{t("Order")}</th><th>{t("Placed")}</th><th>{t("Total")}</th><th>{t("Supplier gross difference")}</th><th>{t("Supplier order")}</th><th>{t("Status")}</th><th>{t("Courier / tracking")}</th><th>{t("Notes")}</th><th>{t("Actions")}</th></tr></thead>
             <tbody>{orders.map((order) => {
               const row = order.dropshippingBdOrder;
               const mixed = order.items.some((item) => !item.product.dropshippingBdLink);
@@ -158,6 +159,7 @@ export default async function DropshippingBdAdminPage() {
                 <td><Link href="/admin/orders"><strong>{order.orderNumber}</strong></Link><br /><small>{order.paymentMethod} · {order.paymentStatus} · {order.status}</small></td>
                 <td>{when(order.createdAt)}<br /><small>{[order.city, order.district].filter(Boolean).join(", ")}</small></td>
                 <td>৳{Number(order.total).toLocaleString("en-US")}</td>
+                <td>{(() => { const gross = supplierGrossDifference(order.items); return gross.supplierCost ? <>৳{gross.grossDifference.toLocaleString("en-US")}<br /><small>{t("Supplier cost")} ৳{gross.supplierCost.toLocaleString("en-US")} · {t("before delivery & fees")}</small></> : <small>—</small>; })()}</td>
                 <td>{row?.supplierOrderId ?? "—"}{row?.supplierStatus ? <><br /><small>{row.supplierStatus}</small></> : null}</td>
                 <td>{row ? <span className={`dsb-badge ${TONE[row.status] ?? ""}`}>{row.status.replace(/_/g, " ")}</span> : <span className="dsb-badge">{t("Not sent")}</span>}</td>
                 <td>{row?.courier ?? "—"}{row?.trackingId ? <><br /><small>{row.trackingUrl ? <a href={row.trackingUrl} target="_blank" rel="noreferrer">{row.trackingId}</a> : row.trackingId}</small></> : null}</td>

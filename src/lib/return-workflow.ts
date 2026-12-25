@@ -613,7 +613,7 @@ export async function failReturnRefund(refundRecordId: string, reason: string) {
   await notifyAdmins("Refund failed", `Refund ${record.stripeRefundId ?? record.id} failed for return case ${record.caseId}.`);
 }
 
-export async function recordPaidOrderLedger(orderId: string, stripePaymentIntentId: string) {
+export async function recordPaidOrderLedger(orderId: string, stripePaymentIntentId: string, options: { vendorShipping?: boolean } = {}) {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: { items: true, vendorShippingAllocations: true }
@@ -668,7 +668,8 @@ export async function recordPaidOrderLedger(orderId: string, stripePaymentIntent
     }
   }
   // Shipping collected for a vendor is the vendor's (they buy the label); no commission on shipping.
-  for (const allocation of order.vendorShippingAllocations) {
+  // Cash on Delivery through GramerBazaar's courier account (vendorShipping=false): it stays with GramerBazaar.
+  for (const allocation of options.vendorShipping === false ? [] : order.vendorShippingAllocations) {
     if (new Prisma.Decimal(allocation.shippingCost).lessThanOrEqualTo(0)) continue;
     entries.push({
       orderId,

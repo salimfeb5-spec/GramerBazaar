@@ -10,13 +10,14 @@ import { DsbdBusyError } from "@/lib/dropshipping-bd/limiter";
 import { DsbdOrderError, guessDsbdCity, resolveDsbdOrder, sendDsbdOrder, syncDsbdOrders } from "@/lib/dropshipping-bd/orders";
 import { dsbdBlocked, dsbdCall, dsbdErrorText, dsbdEvent, dsbdSettings, guardDsbd } from "@/lib/dropshipping-bd/runtime";
 import { refreshCities, syncCatalogPages, syncImportedProducts } from "@/lib/dropshipping-bd/sync";
+import { assertSupplierStore, SUPPLIER_STORE_WHERE, SupplierStoreError } from "@/lib/supplier-payout";
 
 export const maxDuration = 300;
 
-/** Approved stores an import can go to. */
+/** Stores an import can go to: approved and marketplace-owned only (supplier payout safety). */
 async function importStores() {
   const stores = await prisma.vendor.findMany({
-    where: { isApproved: true },
+    where: SUPPLIER_STORE_WHERE,
     select: { id: true, name: true, isMarketplaceOwned: true, user: { select: { role: true, isSubAdmin: true, name: true, email: true } }, _count: { select: { products: true } } },
     orderBy: { name: "asc" },
     take: 1000
@@ -105,8 +106,9 @@ export async function POST(request: Request) {
 
   if (input.action === "settings") {
     if (input.defaultVendorId) {
-      const store = await prisma.vendor.findUnique({ where: { id: input.defaultVendorId }, select: { isApproved: true } });
-      if (!store?.isApproved) return NextResponse.json({ error: "Choose an approved store." }, { status: 400 });
+      try { await assertSupplierStore(prisma, input.defaultVendorId); } catch (error) {
+        return NextResponse.json({ error: error instanceof SupplierStoreError ? error.message : "Choose an approved store." }, { status: 400 });
+      }
     }
     const { action: _action, ...data } = input;
     await dsbdSettings(prisma);

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { currentVisitFor, recordOrderConversion } from "@/lib/analytics";
 import { PAYMENT_METHODS } from "@/lib/payment-methods";
 import { OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
+import { lineShares, supplierSnapshot } from "@/lib/supplier-payout";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { optionalPhoneSchema } from "@/lib/phone";
@@ -229,7 +230,7 @@ export async function POST(request: Request) {
       const marketingCartRevisionId = await checkoutMarketingCartRevision(transaction, customerId, items);
       const products = await transaction.product.findMany({
         where: { id: { in: [...quantities.keys()] }, status: "ACTIVE", isActive: true, isApproved: true, stock: { gt: 0 } },
-        select: { id: true, name: true, price: true, vendorPrice: true, stock: true, vendorId: true, variants: true, productVariants: { select: { id: true, size: true, color: true, attributes: true, priceAdjustment: true, stock: true } } }
+        select: { id: true, name: true, price: true, vendorPrice: true, stock: true, vendorId: true, variants: true, productVariants: { select: { id: true, size: true, color: true, attributes: true, priceAdjustment: true, stock: true } }, dropbazarLink: { select: { costPrice: true, variants: { select: { productVariantId: true, costPrice: true } } } }, dropshippingBdLink: { select: { costPrice: true } } }
       });
       if (products.length !== quantities.size) throw new CheckoutError("One or more products are no longer available.");
       const productById = new Map(products.map((product) => [product.id, product]));
@@ -338,6 +339,11 @@ export async function POST(request: Request) {
               const feeBase = product.vendorPrice === null
                 ? Number(product.price) * commissionRate / 100
                 : Number(product.price) - Number(product.vendorPrice);
+              const variantId = product.productVariants.some((variant) => variant.id === item.variant) ? item.variant : null;
+              // Supplier products (Dropshipping.com.bd / DropBazar BD): vendor 0, marketplace keeps the line, supplier cost snapshot.
+              const supplier = supplierSnapshot(product, variantId);
+              const unitPrice = Number(variantUnitPrice(Number(product.price), adjustment).toFixed(2));
+              const shares = lineShares({ lineTotal: unitPrice * item.quantity, vendorShare: (vendorBase + adjustment) * item.quantity, marketplaceShare: feeBase * item.quantity, hasVendor: Boolean(product.vendorId), supplier: Boolean(supplier) });
               return {
                 productId: product.id,
                 ...(product.productVariants.some((variant) => variant.id === item.variant) ? { productVariantId: item.variant } : {}),
@@ -349,8 +355,9 @@ export async function POST(request: Request) {
                   const delivery = lineDelivery.get(product.id)!;
                   return { shippingTier: delivery.tier, shippingMethod: delivery.methodName, shippingCost: new Prisma.Decimal((delivery.unitFee * item.quantity).toFixed(2)) };
                 })() : {}),
-                marketplaceFee: new Prisma.Decimal((product.vendorId ? feeBase * item.quantity : 0).toFixed(2)),
-                vendorEarnings: new Prisma.Decimal((product.vendorId ? (vendorBase + adjustment) * item.quantity : 0).toFixed(2))
+                marketplaceFee: new Prisma.Decimal(shares.marketplaceFee.toFixed(2)),
+                vendorEarnings: new Prisma.Decimal(shares.vendorEarnings.toFixed(2)),
+                ...(supplier ? { supplierSource: supplier.source, supplierUnitCost: new Prisma.Decimal(supplier.unitCost.toFixed(2)) } : {})
               };
             })
           }

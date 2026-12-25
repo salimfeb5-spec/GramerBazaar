@@ -16,6 +16,7 @@ import { noPayoutVendorIds } from "@/lib/cj/payout-guard";
 import type Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { getCommissionRate } from "@/lib/commission";
+import { VENDOR_PAYABLE_ITEM } from "@/lib/supplier-payout";
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -116,13 +117,13 @@ export async function logPayout(client: Client, entry: PayoutLogEntry) {
  * that vendor's payout. Values come from the order lines priced at checkout; nothing is recalculated
  * later. Idempotent: safe for webhook retries.
  */
-export async function recordOrderEarnings(orderId: string) {
+export async function recordOrderEarnings(orderId: string, options: { vendorShipping?: boolean } = {}) {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     select: {
       id: true, currency: true, paymentMethod: true, paymentStatus: true, subtotal: true, tax: true,
       // The GramerBazaar Official Store (CJ products) has no vendor earnings records.
-      items: { where: { vendorId: { not: null, notIn: await noPayoutVendorIds() } }, select: { vendorId: true, unitPrice: true, quantity: true, marketplaceFee: true, vendorEarnings: true, affiliateEarning: { select: { amount: true } } } },
+      items: { where: { vendorId: { not: null, notIn: await noPayoutVendorIds() }, ...VENDOR_PAYABLE_ITEM }, select: { vendorId: true, unitPrice: true, quantity: true, marketplaceFee: true, vendorEarnings: true, affiliateEarning: { select: { amount: true } } } },
       vendorShippingAllocations: { select: { vendorId: true, shippingCost: true } },
       payouts: { select: { id: true, vendorId: true, amount: true, status: true } }
     }
@@ -142,7 +143,8 @@ export async function recordOrderEarnings(orderId: string) {
   let created = 0;
   for (const [vendorId, totals] of byVendor) {
     const payout = order.payouts.find((entry) => entry.vendorId === vendorId);
-    const shipping = order.vendorShippingAllocations.filter((entry) => entry.vendorId === vendorId).reduce((sum, entry) => sum.add(entry.shippingCost), new Prisma.Decimal(0));
+    // Cash on Delivery through GramerBazaar's courier account: the delivery fee stays with GramerBazaar (vendorShipping=false).
+    const shipping = options.vendorShipping === false ? new Prisma.Decimal(0) : order.vendorShippingAllocations.filter((entry) => entry.vendorId === vendorId).reduce((sum, entry) => sum.add(entry.shippingCost), new Prisma.Decimal(0));
     // Tax is attributed to vendors in proportion to their share of the product subtotal.
     const tax = subtotal.greaterThan(0) ? new Prisma.Decimal(order.tax).mul(totals.gross).div(subtotal).toDecimalPlaces(2) : new Prisma.Decimal(0);
     const rate = totals.gross.greaterThan(0) ? Prisma.Decimal.min(new Prisma.Decimal("99.99"), totals.fee.div(totals.gross).mul(100).toDecimalPlaces(2)) : new Prisma.Decimal(0);

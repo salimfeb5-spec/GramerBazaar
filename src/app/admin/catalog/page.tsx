@@ -7,6 +7,7 @@ import { listSubcategories } from "@/lib/subcategories";
 import { requireAdmin } from "@/lib/portal-access";
 import { isOwnerRole } from "@/lib/admin-roles";
 import { prisma } from "@/lib/prisma";
+import { dsbdMinimumPrice } from "@/lib/dropshipping-bd/pricing";
 import { getT } from "@/lib/i18n/server";
 import "../dropbazar/dropbazar.css";
 
@@ -24,7 +25,7 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
   const requested: View = VIEWS.includes(params.view as View) ? params.view as View : "all";
   const view: View = requested === "trash" && !isOwner ? "all" : requested;
   const q = (params.q ?? "").trim().slice(0, 100);
-  const source = ["dropbazar", "cj", "vendor"].includes(params.source ?? "") ? params.source! : "";
+  const source = ["dropbazar", "dropshippingBd", "cj", "vendor"].includes(params.source ?? "") ? params.source! : "";
   const page = Math.max(1, Number(params.page) || 1);
   // Admin → Stores → Manage store → "Products": one store's products.
   const storeFilter = (params.store ?? "").trim().slice(0, 60);
@@ -34,7 +35,7 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
     ...(storeFilter ? { vendorId: storeFilter } : {}),
     ...(view === "live" ? { isApproved: true, isActive: true, status: "ACTIVE" } : {}),
     ...(view === "unpublished" ? { status: { in: ["HIDDEN", "SUSPENDED", "DRAFT"] } } : {}),
-    ...(source === "dropbazar" ? { dropbazarLink: { isNot: null } } : source === "cj" ? { cjLink: { isNot: null } } : source === "vendor" ? { dropbazarLink: { is: null }, cjLink: { is: null } } : {}),
+    ...(source === "dropbazar" ? { dropbazarLink: { isNot: null } } : source === "dropshippingBd" ? { dropshippingBdLink: { isNot: null } } : source === "cj" ? { cjLink: { isNot: null } } : source === "vendor" ? { dropbazarLink: { is: null }, dropshippingBdLink: { is: null }, cjLink: { is: null } } : {}),
     ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { sku: { contains: q, mode: "insensitive" } }, { vendor: { name: { contains: q, mode: "insensitive" } } }] } : {})
   };
   const [total, records, counts] = await Promise.all([
@@ -50,6 +51,8 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
         vendor: { select: { name: true, slug: true } },
         _count: { select: { productVariants: true } },
         dropbazarLink: { select: { costPrice: true, priceLocked: true } },
+        // Dropshipping.com.bd: the supplier cost and suggested price live on the link (vendorPrice = selling price).
+        dropshippingBdLink: { select: { costPrice: true, suggestedPrice: true, priceLocked: true } },
         cjLink: { select: { cjProductCostBdt: true, cjProductCost: true, priceLocked: true } }
       }
     }),
@@ -62,8 +65,9 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
   ]);
 
   const rows: CatalogRow[] = records.map((product) => {
-    const source = product.dropbazarLink ? "dropbazar" as const : product.cjLink ? "cj" as const : "vendor" as const;
+    const source = product.dropbazarLink ? "dropbazar" as const : product.dropshippingBdLink ? "dropshippingBd" as const : product.cjLink ? "cj" as const : "vendor" as const;
     const cost = product.dropbazarLink ? product.dropbazarLink.costPrice
+      : product.dropshippingBdLink ? product.dropshippingBdLink.costPrice
       : product.cjLink ? Number(product.cjLink.cjProductCostBdt ?? 0) || null
         : product.vendorPrice !== null ? Number(product.vendorPrice) : null;
     const compareAt = product.compareAt === null ? null : Number(product.compareAt);
@@ -74,17 +78,18 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
       storeId: product.vendorId, categoryId: product.categoryId, subcategoryId: product.subcategoryId,
       sellingPrice: price, originalPrice: compareAt !== null && compareAt > price ? compareAt : null, price, stock: product.stock, hasVariants: product._count.productVariants > 0,
       status: product.deletedAt ? "DELETED" : product.status, live: !product.deletedAt && product.isApproved && product.isActive && product.status === "ACTIVE",
-      priceLocked: Boolean(product.dropbazarLink?.priceLocked || product.cjLink?.priceLocked)
+      priceLocked: Boolean(product.dropbazarLink?.priceLocked || product.dropshippingBdLink?.priceLocked || product.cjLink?.priceLocked),
+      ...(product.dropshippingBdLink ? { suggestedPrice: product.dropshippingBdLink.suggestedPrice, minimumPrice: dsbdMinimumPrice(product.dropshippingBdLink.costPrice) } : {})
     };
   });
 
   // Product transfer (Master Admin): every approved store; CJ products only to CJ-fulfilled stores.
   const stores: StoreOption[] = isOwner ? await (async () => {
     const [list, cjStores] = await Promise.all([
-      prisma.vendor.findMany({ where: { isApproved: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      prisma.vendor.findMany({ where: { isApproved: true }, select: { id: true, name: true, isMarketplaceOwned: true }, orderBy: { name: "asc" } }),
       cjFulfilledVendorIds(prisma)
     ]);
-    return list.map((store) => ({ id: store.id, name: store.name, cj: cjStores.includes(store.id) }));
+    return list.map((store) => ({ id: store.id, name: store.name, cj: cjStores.includes(store.id), owned: store.isMarketplaceOwned }));
   })() : [];
 
   // Main category → subcategory pickers in the edit window.
@@ -124,6 +129,7 @@ export default async function AdminCatalogPage({ searchParams }: { searchParams:
             <select className="dbz-select" name="source" defaultValue={source}>
               <option value="">{t("All sources")}</option>
               <option value="dropbazar">{t("DropBazar BD")}</option>
+              <option value="dropshippingBd">{t("Dropshipping.com.bd")}</option>
               <option value="cj">{t("CJ Dropshipping")}</option>
               <option value="vendor">{t("Vendor products")}</option>
             </select>
