@@ -65,6 +65,6 @@ test("pricing display: Admin → Products uses the supplier cost from the link, 
   const page = read("src/app/admin/catalog/page.tsx");
   assert.match(page, /dropshippingBdLink: \{ select: \{ costPrice: true, suggestedPrice: true, priceLocked: true \} \}/);
   assert.match(page, /product\.dropshippingBdLink \? product\.dropshippingBdLink\.costPrice/);
-  assert.match(page, /source === "vendor" \? \{ dropbazarLink: \{ is: null \}, dropshippingBdLink: \{ is: null \}/);
+  assert.match(page, /source === "vendor" \? \{ dropbazarLink: \{ is: null \}, dropshippingBdLink: \{ is: null \}, resellapiLink: \{ is: null \}/);
   assert.match(read("src/lib/admin-catalog.ts"), /CatalogPriceError\(`The supplier requires at least/);
 });

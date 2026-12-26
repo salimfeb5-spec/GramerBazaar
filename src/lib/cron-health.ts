@@ -46,6 +46,11 @@ export const CRON_JOBS = {
     covers: "Dropshipping.com.bd order status & courier tracking (hourly), imported product stock and price (every 6 hours), catalog copy and delivery cities; never sends orders",
     critical: false
   },
+  "resellapi-sync": {
+    label: "ResellAPI sync",
+    covers: "ResellAPI price & stock changes (hourly), imported product details (every 12 hours) and catalog copy (daily); product data only, never sends orders",
+    critical: false
+  },
   "vendor-engagement": {
     label: "Weekly vendor engagement emails",
     covers: "weekly \"keep your store active\" emails to vendors",

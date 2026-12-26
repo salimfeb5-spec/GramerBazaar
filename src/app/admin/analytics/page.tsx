@@ -36,7 +36,7 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
     prisma.financialLedgerEntry.aggregate({ where: { accountType: "VENDOR", type: "REFUND" }, _sum: { amount: true } }),
     prisma.financialLedgerEntry.aggregate({ where: { accountType: "VENDOR", type: "REPLACEMENT" }, _sum: { amount: true } }),
     prisma.financialLedgerEntry.aggregate({ where: { accountType: "MARKETPLACE", type: "PAYOUT" }, _sum: { amount: true } }),
-    // Supplier products (Dropshipping.com.bd, DropBazar BD) on paid orders, from the cost snapshot taken at checkout.
+    // Supplier products (Dropshipping.com.bd, DropBazar BD, ResellAPI) on paid orders, from the cost snapshot taken at checkout.
     prisma.orderItem.findMany({ where: { order: { paymentStatus: "PAID" }, supplierSource: { not: null } }, select: { unitPrice: true, quantity: true, supplierUnitCost: true } })
   ]);
   const supplier = supplierGrossDifference(supplierLines);

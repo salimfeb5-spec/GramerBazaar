@@ -7,7 +7,7 @@ import { OWNER_ONLY_ADMIN_ROUTES } from "@/lib/admin-roles";
 export type AdminNavIcon =
   | "overview" | "analytics" | "ai" | "orders" | "returns" | "disputes" | "health" | "coupon" | "support" | "paymentSettings" | "codSettlements"
   | "users" | "vendors" | "stores" | "affiliates" | "affiliatePayouts" | "payouts" | "settings" | "subAdmins"
-  | "products" | "addProduct" | "categories" | "approvals" | "shipping" | "cj" | "dropbazar" | "dropshippingBd" | "merchant"
+  | "products" | "addProduct" | "categories" | "approvals" | "shipping" | "cj" | "dropbazar" | "dropshippingBd" | "resellapi" | "merchant"
   | "homepage" | "marketing" | "social" | "reviews" | "audit" | "security" | "password";
 
 export type AdminNavItem = { href: string; label: string; icon: AdminNavIcon };
@@ -48,6 +48,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     { href: "/admin/cj", label: "CJ Shipping", icon: "cj" },
     { href: "/admin/dropbazar", label: "DropBazar BD", icon: "dropbazar" },
     { href: "/admin/dropshipping-bd", label: "Dropshipping.com.bd", icon: "dropshippingBd" },
+    { href: "/admin/resellapi", label: "ResellAPI", icon: "resellapi" },
     { href: "/admin/marketing/google-merchant", label: "Google Merchant", icon: "merchant" }
   ] },
   { id: "content", label: "Marketing & Content", items: [

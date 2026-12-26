@@ -12,8 +12,8 @@ import { Alert } from "@/components/AdminAlert";
 
 export type CatalogRow = {
   id: string; name: string; slug: string; image: string | null; store: string | null; storeSlug: string | null;
-  source: "dropbazar" | "dropshippingBd" | "cj" | "vendor"; cost: number | null; costLabel: "Supplier cost" | "Vendor price";
-  /** Dropshipping.com.bd only: supplier's suggested retail price and its minimum selling price (cost + 10%). */
+  source: "dropbazar" | "dropshippingBd" | "resellapi" | "cj" | "vendor"; cost: number | null; costLabel: "Supplier cost" | "Vendor price";
+  /** Dropshipping.com.bd (minimum = cost + 10%) and ResellAPI (minimum = above cost): suggested retail price and minimum selling price. */
   suggestedPrice?: number | null; minimumPrice?: number;
   storeId: string | null; categoryId: string; subcategoryId: string | null;
   /** Selling Price = what customers pay (Product.price). Original Price = Product.compareAt (null = no discount). */
@@ -129,12 +129,12 @@ function EditDialog({ row, stores, isOwner, categories, subcategories, onClose, 
       <label className="dbz-field">{t("Subcategory")}<select className="dbz-input" value={subcategoryId} onChange={(event) => setSubcategoryId(event.target.value)} disabled={!subOptions.length}><option value="">{subOptions.length ? t("No subcategory") : t("No subcategories in this category")}</option>{subOptions.map((sub) => <option key={sub.id} value={sub.id}>{subcategoryLabel(sub, locale)}</option>)}</select></label>
     </div>
     <div className="dbz-field">{t("Store Name")}
-      {isOwner && stores.length ? <StorePicker stores={stores} value={storeId} onChange={setStoreId} cjOnly={row.source === "cj"} ownedOnly={row.source === "dropbazar" || row.source === "dropshippingBd"} /> : <input className="dbz-input" value={row.store ?? "—"} readOnly aria-readonly="true" />}
+      {isOwner && stores.length ? <StorePicker stores={stores} value={storeId} onChange={setStoreId} cjOnly={row.source === "cj"} ownedOnly={row.source === "dropbazar" || row.source === "dropshippingBd" || row.source === "resellapi"} /> : <input className="dbz-input" value={row.store ?? "—"} readOnly aria-readonly="true" />}
       <small>{isOwner ? t("Moves only this product to the chosen store. Other products, the stores, orders, payouts and reviews do not change.") : t("Only the Master Admin can move a product to another store.")}</small>
     </div>
     <div className="dbz-fields">
       <label className="dbz-field">{t(row.costLabel)}<input className="dbz-input" value={row.cost === null ? "—" : String(row.cost)} readOnly aria-readonly="true" /><small>{t("Read only")}</small></label>
-      {row.source === "dropshippingBd" ? <label className="dbz-field">{t("Suggested selling price")}<input className="dbz-input" value={row.suggestedPrice == null ? "—" : String(row.suggestedPrice)} readOnly aria-readonly="true" /><small>{t("Read only")} · {t("Minimum")} {taka(row.minimumPrice ?? null)}</small></label> : null}
+      {row.source === "dropshippingBd" || row.source === "resellapi" ? <label className="dbz-field">{t("Suggested selling price")}<input className="dbz-input" value={row.suggestedPrice == null ? "—" : String(row.suggestedPrice)} readOnly aria-readonly="true" /><small>{t("Read only")} · {t("Minimum")} {taka(row.minimumPrice ?? null)}</small></label> : null}
       <label className="dbz-field">{t("Original Price (Compare Price)")} (৳)<input className="dbz-input" type="number" min={1} step="0.01" value={original} onChange={(event) => setOriginal(event.target.value)} placeholder={t("Optional")} /><small>{t("Shown crossed out when it is higher than the selling price.")}</small></label>
       <label className="dbz-field">{t("Selling Price")} (৳)<input className="dbz-input" type="number" min={1} step="0.01" value={selling} onChange={(event) => setSelling(event.target.value)} required /><small>{t("Customers pay this price.")}</small></label>
       {!row.hasVariants ? <label className="dbz-field">{t("Stock")}<input className="dbz-input" type="number" min={0} max={100000} value={stock} onChange={(event) => setStock(event.target.value)} /></label> : null}
@@ -147,6 +147,7 @@ function EditDialog({ row, stores, isOwner, categories, subcategories, onClose, 
     </div>
     {originalTooLow ? <Alert tone="warn">{t("The original price must be higher than the selling price (or leave it empty).")}</Alert> : null}
     {row.source === "dropshippingBd" && row.minimumPrice !== undefined && sellingValue > 0 && sellingValue < row.minimumPrice ? <Alert tone="warn">{t("The supplier requires at least {price} (supplier cost + 10%).", { price: taka(row.minimumPrice) })}</Alert> : null}
+    {row.source === "resellapi" && row.minimumPrice !== undefined && sellingValue > 0 && sellingValue < row.minimumPrice ? <Alert tone="warn">{t("The selling price must be above the supplier cost (at least {price}).", { price: taka(row.minimumPrice) })}</Alert> : null}
     {preview.profit !== null && preview.profit < 0 ? <Alert tone="warn">{row.source === "dropbazar" ? t("Below the supplier cost: DropBazar will refuse orders at this price.") : t("This price is below the cost.")}</Alert> : null}
     {row.source !== "vendor" ? <small style={{ color: "var(--muted)" }}>{t("Saving locks this price, so the supplier price sync no longer changes it. Stock still syncs.")}</small> : null}
     {error ? <Alert tone="bad">{t(error)}</Alert> : null}
@@ -213,7 +214,7 @@ export function AdminCatalogTable({ rows, view, isOwner, stores, categories, sub
           const off = discountPercent(row.originalPrice, row.sellingPrice);
           return <tr key={row.id}>
             <td><input className="dbz-check" type="checkbox" aria-label={`${t("Select")} ${row.name}`} checked={selected.includes(row.id)} onChange={() => setSelected((current) => current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id])} /></td>
-            <td><div className="catalog-product">{row.image ? <img className="catalog-thumb" src={row.image} alt="" loading="lazy" /> : <span className="catalog-thumb" />}<span>{row.live ? <a href={`/products/${row.slug}`} target="_blank" rel="noreferrer">{row.name}</a> : <strong>{row.name}</strong>}<br /><small>{row.source === "dropbazar" ? t("DropBazar BD") : row.source === "dropshippingBd" ? t("Dropshipping.com.bd") : row.source === "cj" ? t("CJ Dropshipping") : t("Vendor product")}{row.priceLocked ? ` · ${t("price locked")}` : ""}</small></span></div></td>
+            <td><div className="catalog-product">{row.image ? <img className="catalog-thumb" src={row.image} alt="" loading="lazy" /> : <span className="catalog-thumb" />}<span>{row.live ? <a href={`/products/${row.slug}`} target="_blank" rel="noreferrer">{row.name}</a> : <strong>{row.name}</strong>}<br /><small>{row.source === "dropbazar" ? t("DropBazar BD") : row.source === "dropshippingBd" ? t("Dropshipping.com.bd") : row.source === "resellapi" ? t("ResellAPI") : row.source === "cj" ? t("CJ Dropshipping") : t("Vendor product")}{row.priceLocked ? ` · ${t("price locked")}` : ""}</small></span></div></td>
             <td>{row.store ?? "—"}</td>
             <td>{taka(row.cost)}<br /><small>{t(row.costLabel)}</small></td>
             <td className="catalog-price"><strong>{taka(row.price)}</strong>{off > 0 ? <><s>{taka(row.originalPrice)}</s> <span className="catalog-discount">-{off}%</span></> : null}</td>

@@ -1,5 +1,5 @@
 /**
- * Supplier payout safety (Dropshipping.com.bd and DropBazar BD).
+ * Supplier payout safety (Dropshipping.com.bd, DropBazar BD and ResellAPI).
  *
  * Supplier-sourced products are GramerBazaar's own sales: the customer pays GramerBazaar, GramerBazaar
  * pays the supplier, and no third-party vendor is paid for them.
@@ -16,14 +16,14 @@
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
 
-export const SUPPLIER_SOURCES = ["DROPSHIPPING_BD", "DROPBAZAR"] as const;
+export const SUPPLIER_SOURCES = ["DROPSHIPPING_BD", "DROPBAZAR", "RESELLAPI"] as const;
 export type SupplierSource = (typeof SUPPLIER_SOURCES)[number];
 
 export class SupplierStoreError extends Error {
   constructor(message: string) { super(message); this.name = "SupplierStoreError"; }
 }
 
-export const SUPPLIER_STORE_RULE = "Supplier products (Dropshipping.com.bd, DropBazar BD) can only be in a GramerBazaar-owned store, because GramerBazaar pays the supplier and no vendor payout is made for them.";
+export const SUPPLIER_STORE_RULE = "Supplier products (Dropshipping.com.bd, DropBazar BD, ResellAPI) can only be in a GramerBazaar-owned store, because GramerBazaar pays the supplier and no vendor payout is made for them.";
 
 /** Store filter for import / transfer pickers: approved, marketplace-owned stores only. */
 export const SUPPLIER_STORE_WHERE = { isApproved: true, isMarketplaceOwned: true } satisfies Prisma.VendorWhereInput;
@@ -40,17 +40,22 @@ export async function assertSupplierStore(db: Pick<PrismaClient, "vendor">, vend
 /** Order items that can create a vendor payout: not supplier-sourced (snapshot) and not linked to a supplier product. */
 export const VENDOR_PAYABLE_ITEM = {
   supplierSource: null,
-  product: { dropbazarLink: { is: null }, dropshippingBdLink: { is: null } }
+  product: { dropbazarLink: { is: null }, dropshippingBdLink: { is: null }, resellapiLink: { is: null } }
 } satisfies Prisma.OrderItemWhereInput;
 
 type SupplierProduct = {
   dropbazarLink?: { costPrice: number; variants: Array<{ productVariantId: string | null; costPrice: number }> } | null;
   dropshippingBdLink?: { costPrice: number } | null;
+  resellapiLink?: { costPrice: number; variants: Array<{ productVariantId: string | null; costPrice: number | null }> } | null;
 };
 
 /** Supplier source and unit cost (whole Taka) for a checkout line, or null for a normal vendor product. */
 export function supplierSnapshot(product: SupplierProduct, productVariantId: string | null | undefined): { source: SupplierSource; unitCost: number } | null {
   if (product.dropshippingBdLink) return { source: "DROPSHIPPING_BD", unitCost: product.dropshippingBdLink.costPrice };
+  if (product.resellapiLink) {
+    const variant = productVariantId ? product.resellapiLink.variants.find((entry) => entry.productVariantId === productVariantId) : null;
+    return { source: "RESELLAPI", unitCost: variant?.costPrice ?? product.resellapiLink.costPrice };
+  }
   if (product.dropbazarLink) {
     const variant = productVariantId ? product.dropbazarLink.variants.find((entry) => entry.productVariantId === productVariantId) : null;
     return { source: "DROPBAZAR", unitCost: variant?.costPrice ?? product.dropbazarLink.costPrice };

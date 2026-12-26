@@ -47,6 +47,10 @@
     {
       "path": "/api/cron/dropshipping-bd-sync",
       "schedule": "7,22,37,52 * * * *"
+    },
+    {
+      "path": "/api/cron/resellapi-sync",
+      "schedule": "14,44 * * * *"
     }
   ]
 }

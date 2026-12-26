@@ -931,6 +931,8 @@ model Product {
   dropbazarLink         DropbazarProductLink?
   /// Admin-only Dropshipping.com.bd (Mohasagor) supplier link. Separate from DropBazar. Never exposed to customers.
   dropshippingBdLink    DropshippingBdProductLink?
+  /// Admin-only ResellAPI.com supplier link (separate integration). Never exposed to customers.
+  resellapiLink         ResellapiProductLink?
 
   @@index([categoryId, isActive])
   @@index([subcategoryId])
@@ -3137,4 +3139,126 @@ model PaymentGatewaySettings {
   sslcommerzMerchantStatus String   @default("NOT_APPLIED")
   updatedById              String?
   updatedAt                DateTime @updatedAt
+}
+
+// ---- ResellAPI.com (read-only Bangladeshi product data API) — separate supplier, own identifiers and sync -----
+// Credential: RESELLAPI_API_KEY (Vercel, Sensitive). No order API: supplier orders are fulfilled manually.
+
+/// Singleton (id "default").
+model ResellapiSettings {
+  id                    String    @id @default("default")
+  enabled               Boolean   @default(true)
+  markupPercent         Int       @default(25)
+  defaultVendorId       String?
+  /// Stock shown when ResellAPI says "in stock" without a quantity.
+  inStockQuantity       Int       @default(20)
+  catalogNextPage       Int       @default(1)
+  catalogTotal          Int?
+  catalogPassStartedAt  DateTime?
+  catalogFullSyncAt     DateTime?
+  lastCatalogSyncAt     DateTime?
+  lastChangesSyncAt     DateTime?
+  lastDetailSyncAt      DateTime?
+  lastConnectionOkAt    DateTime?
+  lastConnectionError   String?
+  lastError             String?
+  subscriptionActive    Boolean?
+  subscriptionPlan      String?
+  subscriptionExpiresAt DateTime?
+  /// Response fields seen in the last connection test (dashboard → Field Permissions).
+  fieldReport           Json?
+  sources               Json?
+  categories            Json?
+  updatedAt             DateTime  @updatedAt
+}
+
+/// Local copy of the catalog, so browsing/searching does not spend API calls.
+model ResellapiCatalogItem {
+  slug              String    @id
+  supplierId        String?
+  name              String
+  category          String?
+  categorySlug      String?
+  source            String?
+  sourceSlug        String?
+  sourceProductId   String?
+  /// Dropshipper price (our cost) and suggested price, whole Taka; null when the API does not return them.
+  cost              Int?
+  suggestedPrice    Int?
+  inStock           Boolean?
+  stock             Int?
+  status            String?
+  images            Json      @default("[]")
+  variants          Json      @default("[]")
+  description       String?   @db.Text
+  supplierUpdatedAt DateTime?
+  fetchedAt         DateTime  @default(now())
+
+  @@index([sourceSlug])
+  @@index([category])
+}
+
+model ResellapiProductLink {
+  id              String                 @id @default(cuid())
+  productId       String                 @unique
+  /// ResellAPI product slug (its identifier in every endpoint). Unique: one import per supplier product.
+  slug            String                 @unique
+  supplierId      String?
+  source          String?
+  sourceSlug      String?
+  sourceProductId String?
+  supplierName    String
+  costPrice       Int
+  suggestedPrice  Int?
+  priceLocked     Boolean                @default(false)
+  hiddenBySync    Boolean                @default(false)
+  syncStatus      String                 @default("OK")
+  lastError       String?
+  lastSyncedAt    DateTime?
+  importedById    String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  product         Product                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variants        ResellapiVariantLink[]
+
+  @@index([syncStatus])
+  @@index([sourceSlug])
+}
+
+model ResellapiVariantLink {
+  id               String               @id @default(cuid())
+  linkId           String
+  variantKey       String
+  label            String
+  costPrice        Int?
+  productVariantId String?              @unique
+  link             ResellapiProductLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@unique([linkId, variantKey])
+}
+
+/// Audit / import history: imports, price edits, settings, connection tests and syncs.
+model ResellapiEvent {
+  id        String   @id @default(cuid())
+  type      String
+  ok        Boolean  @default(true)
+  slug      String?
+  productId String?
+  actorId   String?
+  actorName String?
+  message   String
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([createdAt])
+}
+
+/// Recent ResellAPI calls (shared limiter). Rows older than 10 minutes are deleted.
+model ResellapiApiCall {
+  id   String   @id @default(cuid())
+  kind String
+  at   DateTime @default(now())
+
+  @@index([at])
 }

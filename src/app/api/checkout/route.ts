@@ -230,7 +230,7 @@ export async function POST(request: Request) {
       const marketingCartRevisionId = await checkoutMarketingCartRevision(transaction, customerId, items);
       const products = await transaction.product.findMany({
         where: { id: { in: [...quantities.keys()] }, status: "ACTIVE", isActive: true, isApproved: true, stock: { gt: 0 } },
-        select: { id: true, name: true, price: true, vendorPrice: true, stock: true, vendorId: true, variants: true, productVariants: { select: { id: true, size: true, color: true, attributes: true, priceAdjustment: true, stock: true } }, dropbazarLink: { select: { costPrice: true, variants: { select: { productVariantId: true, costPrice: true } } } }, dropshippingBdLink: { select: { costPrice: true } } }
+        select: { id: true, name: true, price: true, vendorPrice: true, stock: true, vendorId: true, variants: true, productVariants: { select: { id: true, size: true, color: true, attributes: true, priceAdjustment: true, stock: true } }, dropbazarLink: { select: { costPrice: true, variants: { select: { productVariantId: true, costPrice: true } } } }, dropshippingBdLink: { select: { costPrice: true } }, resellapiLink: { select: { costPrice: true, variants: { select: { productVariantId: true, costPrice: true } } } } }
       });
       if (products.length !== quantities.size) throw new CheckoutError("One or more products are no longer available.");
       const productById = new Map(products.map((product) => [product.id, product]));

@@ -37,12 +37,12 @@ test("store rule: only approved marketplace-owned stores", async () => {
 });
 
 test("payout safety is wired into every payout path and the checkout", () => {
-  assert.deepEqual(VENDOR_PAYABLE_ITEM, { supplierSource: null, product: { dropbazarLink: { is: null }, dropshippingBdLink: { is: null } } });
+  assert.deepEqual(VENDOR_PAYABLE_ITEM, { supplierSource: null, product: { dropbazarLink: { is: null }, dropshippingBdLink: { is: null }, resellapiLink: { is: null } } });
   for (const file of ["src/lib/order-payment-completion.ts", "src/app/api/stripe/webhook/route.ts", "src/lib/payout-management.ts"]) assert.match(read(file), /vendorId: \{ not: null, notIn: await noPayoutVendorIds\(\) \}(, vendorEarnings: \{ gt: 0 \})?, \.\.\.VENDOR_PAYABLE_ITEM \}/, file);
   const checkout = read("src/app/api/checkout/route.ts");
   assert.match(checkout, /const supplier = supplierSnapshot\(product, variantId\)/);
   assert.match(checkout, /supplierSource: supplier\.source, supplierUnitCost/);
-  assert.match(read("src/lib/admin-catalog.ts"), /\(product\.dropbazarLink \|\| product\.dropshippingBdLink\) && !target\.isMarketplaceOwned/);
+  assert.match(read("src/lib/admin-catalog.ts"), /\(product\.dropbazarLink \|\| product\.dropshippingBdLink \|\| product\.resellapiLink\) && !target\.isMarketplaceOwned/);
   assert.match(read("src/lib/dropbazar/import.ts"), /return await assertSupplierStore\(db, input\.vendorId\)/);
   assert.match(read("src/lib/dropshipping-bd/import.ts"), /return await assertSupplierStore\(db, id\)/);
   // CJ keeps its own rule.

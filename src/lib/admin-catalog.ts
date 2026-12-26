@@ -112,10 +112,12 @@ export class CatalogPermissionError extends Error {
 /** Admin price edit. Supplier-linked prices are locked so the supplier sync no longer overwrites them. */
 export async function updateCatalogProduct(db: PrismaClient, productId: string, input: { name?: string; stock?: number | null; sellingPrice: number; originalPrice: number | null; categoryId?: string; subcategoryId?: string | null }, actor: Actor) {
   const fields = priceFields(input.sellingPrice, input.originalPrice);
-  const product = await db.product.findUnique({ where: { id: productId }, select: { id: true, categoryId: true, subcategoryId: true, productVariants: { select: { id: true } }, dropbazarLink: { select: { id: true } }, dropshippingBdLink: { select: { id: true, costPrice: true } }, cjLink: { select: { id: true } } } });
+  const product = await db.product.findUnique({ where: { id: productId }, select: { id: true, categoryId: true, subcategoryId: true, productVariants: { select: { id: true } }, dropbazarLink: { select: { id: true } }, dropshippingBdLink: { select: { id: true, costPrice: true } }, resellapiLink: { select: { id: true, costPrice: true } }, cjLink: { select: { id: true } } } });
   if (!product) throw new Error("That product could not be found.");
   // Dropshipping.com.bd: the supplier holds orders priced below its cost + 10% for review.
   if (product.dropshippingBdLink && fields.price < Math.ceil(product.dropshippingBdLink.costPrice * 1.1 - 1e-9)) throw new CatalogPriceError(`The supplier requires at least ৳${Math.ceil(product.dropshippingBdLink.costPrice * 1.1 - 1e-9)} (supplier cost ৳${product.dropshippingBdLink.costPrice} + 10%).`);
+  // ResellAPI: GramerBazaar's own rule — never sell below the supplier cost.
+  if (product.resellapiLink && fields.price <= product.resellapiLink.costPrice) throw new CatalogPriceError(`The selling price must be above the supplier cost ৳${product.resellapiLink.costPrice}.`);
   // Main category → subcategory (optional; only sent by the edit window when it shows the pickers).
   let categoryFields: { categoryId?: string; subcategoryId?: string | null } = {};
   if (input.categoryId !== undefined) {
@@ -130,7 +132,7 @@ export async function updateCatalogProduct(db: PrismaClient, productId: string, 
         ...fields,
         ...categoryFields,
         // Supplier imports keep vendorPrice = price (no marketplace fee on them), as at import time.
-        ...(product.dropbazarLink || product.dropshippingBdLink || product.cjLink ? { vendorPrice: fields.price } : {}),
+        ...(product.dropbazarLink || product.dropshippingBdLink || product.resellapiLink || product.cjLink ? { vendorPrice: fields.price } : {}),
         ...(input.name ? { name: input.name } : {}),
         ...(input.stock !== undefined && input.stock !== null && !product.productVariants.length ? { stock: input.stock } : {}),
         adminModifiedAt: new Date(),
@@ -139,6 +141,7 @@ export async function updateCatalogProduct(db: PrismaClient, productId: string, 
     });
     if (product.dropbazarLink) await tx.dropbazarProductLink.update({ where: { id: product.dropbazarLink.id }, data: { priceLocked: true } });
     if (product.dropshippingBdLink) await tx.dropshippingBdProductLink.update({ where: { id: product.dropshippingBdLink.id }, data: { priceLocked: true } });
+    if (product.resellapiLink) await tx.resellapiProductLink.update({ where: { id: product.resellapiLink.id }, data: { priceLocked: true } });
     if (product.cjLink) await tx.cjProductLink.update({ where: { id: product.cjLink.id }, data: { priceLocked: true } });
   });
   return fields;
@@ -157,14 +160,14 @@ export class StoreTransferError extends Error {
 export async function moveProductToStore(db: PrismaClient, productId: string, vendorId: string, actor: Actor, deps: { cjStores: (db: PrismaClient) => Promise<string[]> }) {
   if (!actor.isOwner) throw new StoreTransferError("Only the Master Admin can move a product to another store.");
   const [product, target] = await Promise.all([
-    db.product.findUnique({ where: { id: productId }, select: { id: true, name: true, status: true, vendorId: true, vendor: { select: { name: true } }, cjLink: { select: { id: true } }, dropbazarLink: { select: { id: true } }, dropshippingBdLink: { select: { id: true } } } }),
+    db.product.findUnique({ where: { id: productId }, select: { id: true, name: true, status: true, vendorId: true, vendor: { select: { name: true } }, cjLink: { select: { id: true } }, dropbazarLink: { select: { id: true } }, dropshippingBdLink: { select: { id: true } }, resellapiLink: { select: { id: true } } } }),
     db.vendor.findUnique({ where: { id: vendorId }, select: { id: true, name: true, isApproved: true, isMarketplaceOwned: true } })
   ]);
   if (!product) throw new StoreTransferError("That product could not be found.");
   if (!target || !target.isApproved) throw new StoreTransferError("Choose an existing, approved store.");
   if (product.vendorId === target.id) return { moved: false, storeName: target.name };
   // Supplier payout safety: supplier products stay in marketplace-owned stores (no vendor payout for them).
-  if ((product.dropbazarLink || product.dropshippingBdLink) && !target.isMarketplaceOwned) {
+  if ((product.dropbazarLink || product.dropshippingBdLink || product.resellapiLink) && !target.isMarketplaceOwned) {
     throw new StoreTransferError(`“${target.name}” is an independent vendor store. ${SUPPLIER_STORE_RULE}`);
   }
   if (product.cjLink && !(await deps.cjStores(db)).includes(target.id)) {
